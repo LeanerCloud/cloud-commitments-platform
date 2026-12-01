@@ -36,11 +36,31 @@ export interface AccountRegistration {
   updated_at: string;
 }
 
+// The server returns at most this many registrations per request; keep in
+// step with maxRegistrationsPageSize in internal/api/handler_registrations_limits.go.
+export const REGISTRATIONS_PAGE_SIZE = 50;
+// Upper bound on requests per list, so a server that ignores limit/offset
+// cannot keep the loop running.
+export const REGISTRATIONS_MAX_PAGES = 200;
+
 export async function listRegistrations(status?: string): Promise<AccountRegistration[]> {
-  const params = new URLSearchParams();
-  if (status) params.set('status', status);
-  const query = params.toString();
-  return apiRequest<AccountRegistration[]>(`/registrations${query ? '?' + query : ''}`);
+  const all: AccountRegistration[] = [];
+  let firstId: string | undefined;
+  for (let pageNo = 0; pageNo < REGISTRATIONS_MAX_PAGES; pageNo++) {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    params.set('limit', String(REGISTRATIONS_PAGE_SIZE));
+    params.set('offset', String(pageNo * REGISTRATIONS_PAGE_SIZE));
+    const page = await apiRequest<AccountRegistration[]>(`/registrations?${params.toString()}`);
+    const pageFirstId = page[0]?.id;
+    if (pageNo === 0) firstId = pageFirstId;
+    else if (pageFirstId !== undefined && pageFirstId === firstId) {
+      throw new Error('Registrations list did not advance: the server ignored offset');
+    }
+    all.push(...page);
+    if (page.length < REGISTRATIONS_PAGE_SIZE) return all;
+  }
+  throw new Error(`Registrations list exceeded ${REGISTRATIONS_MAX_PAGES} pages`);
 }
 
 export async function getRegistration(id: string): Promise<AccountRegistration> {
