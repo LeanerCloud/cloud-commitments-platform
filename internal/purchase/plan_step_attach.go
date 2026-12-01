@@ -24,10 +24,7 @@ var errNoRecommendationSource = errors.New("purchase manager has no recommendati
 var errPlanStepSkipped = fmt.Errorf("%w: step skipped", errExecutionNotNotifiable)
 
 // stepResolver resolves the recommendations a plan's next step would buy.
-type stepResolver interface {
-	Resolve(ctx context.Context, plan *config.PurchasePlan, accountIDs []string, step int,
-		baseline config.PlanRampBaseline, committed map[string]config.PlanRampQuantity) (planstep.Result, error)
-}
+type stepResolver = planstep.Resolver
 
 type planstepResolver struct {
 	src   planstep.Source
@@ -196,13 +193,9 @@ func (m *Manager) attachWithinCap(ctx context.Context, tx pgx.Tx, locked *config
 }
 
 // resolveCumulative reads the frozen baseline and the plan's own ledger in the
-// claim's transaction (both locks are held, so no concurrent tick can change
-// them) and resolves the step against them. At step 1 it freezes the baseline
-// from what the step saw, including when nothing sized to a purchase: a base
-// whose target floors to 0 still has to be frozen or step 2 would find no
-// baseline and strand. In that case the step is judged again against the
-// frozen baseline, so "target met" and "hidden" are told apart exactly as at
-// any later step.
+// claim's transaction and resolves the step through planstep.ResolveStep, which
+// owns the step-1 freeze rule. Both locks are held, so no concurrent tick can
+// change the reads.
 func (m *Manager) resolveCumulative(ctx context.Context, tx pgx.Tx, locked *config.PurchasePlan, step int, ids []string) (planstep.Result, error) {
 	baseline, err := m.config.GetPlanRampBaselineTx(ctx, tx, locked.ID)
 	if err != nil {
@@ -212,21 +205,10 @@ func (m *Manager) resolveCumulative(ctx context.Context, tx pgx.Tx, locked *conf
 	if err != nil {
 		return planstep.Result{}, err
 	}
-	res, err := m.resolver.Resolve(ctx, locked, ids, step, baseline, committed)
-	if step != 1 || baseline != nil || len(res.Baseline) == 0 {
-		return res, err
-	}
-	wrote, setErr := m.config.SetPlanRampBaselineTx(ctx, tx, locked.ID, res.Baseline)
-	if setErr != nil {
-		return planstep.Result{}, setErr
-	}
-	if !wrote {
-		return planstep.Result{}, config.ErrRampLedgerUntrusted
-	}
-	if errors.Is(err, planstep.ErrNoMatch) {
-		return m.resolver.Resolve(ctx, locked, ids, step, res.Baseline, committed)
-	}
-	return res, err
+	return planstep.ResolveStep(ctx, m.resolver, locked, ids, step, baseline, committed,
+		func(b config.PlanRampBaseline) (bool, error) {
+			return m.config.SetPlanRampBaselineTx(ctx, tx, locked.ID, b)
+		})
 }
 
 // skippedNote names the identities left out for lack of a baseline.
