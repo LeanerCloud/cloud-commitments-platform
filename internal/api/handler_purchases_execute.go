@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"strings"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/auth"
@@ -327,6 +329,7 @@ func (h *Handler) currentExecutionStatus(ctx context.Context, executionID string
 // both.
 func validateAndTotalRecommendations(recs []config.RecommendationRecord) (upfront, savings float64, err error) {
 	const maxAmount = 10_000_000 // $10M sanity cap
+	var total float64
 	for i := range recs {
 		rec := recs[i]
 		if rec.UpfrontCost < 0 {
@@ -337,9 +340,22 @@ func validateAndTotalRecommendations(recs []config.RecommendationRecord) (upfron
 		}
 		upfront += rec.UpfrontCost
 		savings += rec.Savings
+		// No FX conversion: only a provably non-USD code (non-empty, not USD)
+		// is compared by its upfront leg alone. An unset (unknown) currency
+		// counts in full, so the cap fails closed for it.
+		if strings.TrimSpace(rec.CommitmentCurrency) != "" && !config.IsUSDCommitmentCurrency(rec.CommitmentCurrency) {
+			total += rec.UpfrontCost
+		} else {
+			total += rec.TotalCommitment()
+		}
 	}
-	if upfront > maxAmount {
-		return 0, 0, NewClientError(400, fmt.Sprintf("total upfront cost %.2f exceeds maximum allowed (%.2f)", upfront, float64(maxAmount)))
+	// Upfront alone is $0 for no-upfront commitments, so the cap must see the
+	// recurring cost over the term too.
+	if math.IsNaN(total) || math.IsInf(total, 0) {
+		return 0, 0, NewClientError(400, fmt.Sprintf("total commitment is not a finite amount (%v); refresh the recommendations", total))
+	}
+	if total > maxAmount {
+		return 0, 0, NewClientError(400, fmt.Sprintf("total commitment %.2f (upfront %.2f plus recurring cost over the term) exceeds maximum allowed (%.2f); split the purchase into smaller batches (a persisted execution above the cap cannot be retried)", total, upfront, float64(maxAmount)))
 	}
 	if savings > maxAmount {
 		return 0, 0, NewClientError(400, fmt.Sprintf("total estimated savings %.2f exceeds maximum allowed (%.2f)", savings, float64(maxAmount)))

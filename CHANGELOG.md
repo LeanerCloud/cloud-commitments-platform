@@ -112,6 +112,13 @@ are the full record until the next release.
 
 ### Fixed
 
+- The $10M purchase sanity cap now applies to the total commitment (upfront
+  plus recurring cost over the term). It used to check upfront cost only, so a
+  no-upfront purchase of any size passed. Such requests are refused with a 400
+  naming the total and the cap; split the purchase into smaller batches. The
+  cap is fixed (not configurable), a persisted execution above it cannot be
+  retried, and only a recommendation with a known non-USD currency counts its
+  upfront cost alone, as before (an unset currency counts in full).
 - Account scopes match `allowed_accounts` entries by account ID only. A
   display-name entry used to grant whichever account was later created or
   renamed to that name. Group writes now store the ID of the one account a
