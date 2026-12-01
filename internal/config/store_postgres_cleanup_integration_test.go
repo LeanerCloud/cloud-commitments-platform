@@ -97,3 +97,56 @@ func TestPostgresStoreDB_CleanupOldExecutions_ExpiryBranchDeletesOnlySettledRows
 	require.NoError(t, rows.Err())
 	require.Equal(t, want, got, "live, health-scored, unexpired and TTL-less rows survive")
 }
+
+// TestPostgresStoreDB_CleanupOldExecutions_KeepsRetrySuccessorOfFailedRow
+// reproduces the lost "already retried" link: a failed row is retried, the
+// successor completes and ages past retention, and the sweep used to delete it.
+// The self-FK is ON DELETE SET NULL, so the failed row's retry_execution_id was
+// cleared and the retry guards, which read that column, allowed a second retry.
+// Fail-before: the successor is deleted and the link is NULL.
+func TestPostgresStoreDB_CleanupOldExecutions_KeepsRetrySuccessorOfFailedRow(t *testing.T) {
+	conn := setupTestContainerDB(t)
+	cleanupTestData(t, conn)
+	store := NewPostgresStore(conn)
+	ctx := context.Background()
+
+	insertOld := func(status string) string {
+		var id string
+		require.NoError(t, store.db.QueryRow(ctx, `
+			INSERT INTO purchase_executions (status, scheduled_date, updated_at, expires_at)
+			VALUES ($1, NOW() - INTERVAL '90 days', NOW() - INTERVAL '90 days', NOW() - INTERVAL '90 days')
+			RETURNING execution_id::text`, status).Scan(&id))
+		return id
+	}
+	link := func(predID, succID string) {
+		_, err := store.db.Exec(ctx, `UPDATE purchase_executions SET retry_execution_id = $2 WHERE execution_id = $1`, predID, succID)
+		require.NoError(t, err)
+	}
+
+	// One failed row per successor status, so each retention branch (completed,
+	// canceled, expired TTL) is shown to spare a linked successor.
+	kept := map[string]string{} // failed id -> successor id
+	for _, st := range []string{"completed", "canceled", "expired"} {
+		failedID, succID := insertOld("failed"), insertOld(st)
+		link(failedID, succID)
+		kept[failedID] = succID
+	}
+	unlinkedID := insertOld("completed")
+	// A non-failed predecessor does not protect its successor.
+	completedPred, completedSucc := insertOld("completed"), insertOld("completed")
+	link(completedPred, completedSucc)
+
+	deleted, err := store.CleanupOldExecutions(ctx, 30)
+	require.NoError(t, err)
+	require.EqualValues(t, 3, deleted, "unlinked row, completed predecessor and its successor go")
+
+	for failedID, succID := range kept {
+		var got *string
+		require.NoError(t, store.db.QueryRow(ctx, `SELECT retry_execution_id::text FROM purchase_executions WHERE execution_id = $1`, failedID).Scan(&got))
+		require.NotNil(t, got, "the failed row must still be marked as retried")
+		require.Equal(t, succID, *got)
+	}
+	var n int
+	require.NoError(t, store.db.QueryRow(ctx, `SELECT count(*) FROM purchase_executions WHERE execution_id IN ($1, $2, $3)`, unlinkedID, completedPred, completedSucc).Scan(&n))
+	require.Zero(t, n)
+}

@@ -89,6 +89,15 @@ import (
 //     still hold non-NULL values on legacy imported rows, which is why the
 //     exclusion is written defensively rather than omitted.
 //
+// A row that a failed row names in retry_execution_id is never deleted, in any
+// branch. The foreign key is ON DELETE SET NULL, and both "already retried"
+// guards read that column, so deleting a completed retry successor would
+// reopen the failed row for another retry. Failed rows are never swept, so the
+// successor stays until the failed row itself is gone. That includes a canceled
+// or expired successor, which used to age out after the retention window: the
+// failed row now keeps answering "already retried" for as long as it exists.
+// Fail-closed by design.
+//
 // The branches are OR'd: a row that qualifies under ANY is deleted,
 // regardless of the other columns. An earlier revision of this function
 // incorrectly AND'd the `scheduled_date` gate with both branches, which
@@ -112,8 +121,8 @@ func (s *PostgresStore) CleanupOldExecutions(ctx context.Context, retentionDays 
 	// rechecked against the whole predicate once that transaction commits,
 	// so a row that leaves the allowlist while the DELETE waits survives.
 	query := `
-		DELETE FROM purchase_executions
-		WHERE (
+		DELETE FROM purchase_executions AS pe
+		WHERE ((
 		        status = 'completed'
 		    AND scheduled_date < NOW() - INTERVAL '1 day' * $1
 		      )
@@ -126,6 +135,11 @@ func (s *PostgresStore) CleanupOldExecutions(ctx context.Context, retentionDays 
 		    AND status <> ALL($3)
 		    AND expires_at IS NOT NULL
 		    AND expires_at     < NOW() - INTERVAL '1 day' * $1
+		      ))
+		  AND NOT EXISTS (
+		        SELECT 1 FROM purchase_executions AS pred
+		        WHERE pred.retry_execution_id = pe.execution_id
+		          AND pred.status = 'failed'
 		      )
 	`
 

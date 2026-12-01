@@ -3488,6 +3488,7 @@ func TestPGXMock_CleanupOldExecutions_RetainsCanceledOnUpdatedAt(t *testing.T) {
 	anchors := map[string]string{
 		"canceled branch retains on updated_at":      `(?s)status = 'canceled'\s+AND updated_at`,
 		"completed branch retains on scheduled_date": `(?s)status = 'completed'\s+AND scheduled_date`,
+		"guard wraps all three branches":             `(?s)^\s*DELETE FROM purchase_executions AS pe\s+WHERE \(\(\s*status = 'completed'.*status = 'canceled'.*expires_at IS NOT NULL.*\)\)\s+AND NOT EXISTS\s+\(\s*SELECT 1 FROM purchase_executions AS pred\s+WHERE pred\.retry_execution_id = pe\.execution_id\s+AND pred\.status = 'failed'`,
 		"expires_at branch allowlists settled rows":  `(?s)status = ANY\(\$2\)\s+AND status <> ALL\(\$3\)\s+AND expires_at IS NOT NULL`,
 	}
 
