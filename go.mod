@@ -87,10 +87,10 @@ require (
 	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/reservations/armreservations v1.1.0
 	github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/azkeys v1.5.0
 	github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/azsecrets v1.5.1
-	github.com/LeanerCloud/cloud-commitments-go/pkg v0.0.0-20261201021507-f4d3743da01a
-	github.com/LeanerCloud/cloud-commitments-go/providers/aws v0.0.0-20261201021507-f4d3743da01a
-	github.com/LeanerCloud/cloud-commitments-go/providers/azure v0.0.0-20261201021507-f4d3743da01a
-	github.com/LeanerCloud/cloud-commitments-go/providers/gcp v0.0.0-20261201021507-f4d3743da01a
+	github.com/LeanerCloud/cloud-commitments-go/pkg v0.0.0-20261201114615-5439dc8c49cc
+	github.com/LeanerCloud/cloud-commitments-go/providers/aws v0.0.0-20261201114615-5439dc8c49cc
+	github.com/LeanerCloud/cloud-commitments-go/providers/azure v0.0.0-20261201114615-5439dc8c49cc
+	github.com/LeanerCloud/cloud-commitments-go/providers/gcp v0.0.0-20261201114615-5439dc8c49cc
 	github.com/aws/aws-lambda-go v1.55.1
 	github.com/aws/aws-sdk-go-v2/service/kms v1.62.6
 	github.com/aws/aws-sdk-go-v2/service/lambda v1.115.0

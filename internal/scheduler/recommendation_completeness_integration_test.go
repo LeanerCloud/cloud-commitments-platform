@@ -174,7 +174,7 @@ func (f *completenessHTTP) savingsPlansResponse(input completenessRequest) (any,
 func completenessProvider(t *testing.T, fixture *completenessHTTP) *MockProvider {
 	t.Helper()
 	client := awsprovider.NewRecommendationsClient(aws.Config{
-		Region: "us-east-1", HTTPClient: fixture, Retryer: func() aws.Retryer { return aws.NopRetryer{} },
+		Region: "us-east-1", HTTPClient: spCoverageGuard{fixture}, Retryer: func() aws.Retryer { return aws.NopRetryer{} },
 		Credentials: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
 			return aws.Credentials{AccessKeyID: "synthetic", SecretAccessKey: "synthetic"}, nil
 		}),
