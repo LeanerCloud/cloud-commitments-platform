@@ -234,6 +234,7 @@ func TestAuthServiceAdapter_ChangePasswordAPI(t *testing.T) {
 		Email:        "test@example.com",
 		PasswordHash: "$2a$10$invalidhash",
 	}, nil)
+	mockStore.On("RecordFailedLogin", ctx, "user-1").Return(nil)
 
 	err := adapter.ChangePasswordAPI(ctx, "user-1", "oldpass", "newpass")
 	// Will fail on password verification

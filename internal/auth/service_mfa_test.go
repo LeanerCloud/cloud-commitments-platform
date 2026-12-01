@@ -280,6 +280,7 @@ func TestMFASetup_WrongPassword(t *testing.T) {
 
 	user := createTestUser(t, "SecurePass@123")
 	mockStore.On("GetUserByID", ctx, user.ID).Return(user, nil)
+	mockStore.On("RecordFailedLogin", ctx, user.ID).Return(nil).Once()
 
 	_, err := service.MFASetup(ctx, user.ID, "WrongPassword!@#")
 	require.Error(t, err)
@@ -440,6 +441,7 @@ func TestMFADisable_WrongPassword(t *testing.T) {
 	user.MFAEnabled = true
 	user.MFASecret = "JBSWY3DPEHPK3PXP"
 	mockStore.On("GetUserByID", ctx, user.ID).Return(user, nil)
+	mockStore.On("RecordFailedLogin", ctx, user.ID).Return(nil).Once()
 
 	err := service.MFADisable(ctx, user.ID, "wrong", "000000")
 	require.Error(t, err)
@@ -494,6 +496,7 @@ func TestMFASetup_WrongPasswordWhileEnabled_ReportsPassword(t *testing.T) {
 	user := createTestUser(t, "SecurePass@123")
 	user.MFAEnabled = true
 	mockStore.On("GetUserByID", ctx, user.ID).Return(user, nil)
+	mockStore.On("RecordFailedLogin", ctx, user.ID).Return(nil).Once()
 
 	_, err := service.MFASetup(ctx, user.ID, "WrongPassword!@#")
 	require.ErrorIs(t, err, ErrMFAInvalidPassword)
@@ -627,6 +630,7 @@ func TestMFASetup_WrongPassword_ReturnsSentinel(t *testing.T) {
 
 	user := createTestUser(t, "SecurePass@123")
 	mockStore.On("GetUserByID", ctx, user.ID).Return(user, nil)
+	mockStore.On("RecordFailedLogin", ctx, user.ID).Return(nil).Once()
 
 	_, err := service.MFASetup(ctx, user.ID, "WrongPassword!@#")
 	require.Error(t, err)
@@ -698,6 +702,7 @@ func TestMFADisable_WrongPassword_ReturnsSentinel(t *testing.T) {
 	user.MFAEnabled = true
 	user.MFASecret = "JBSWY3DPEHPK3PXP"
 	mockStore.On("GetUserByID", ctx, user.ID).Return(user, nil)
+	mockStore.On("RecordFailedLogin", ctx, user.ID).Return(nil).Once()
 
 	err := service.MFADisable(ctx, user.ID, "wrong", "000000")
 	require.Error(t, err)

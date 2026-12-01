@@ -50,7 +50,7 @@ func (s *Service) CreateAPIKey(ctx context.Context, userID, name, password strin
 		return "", nil, err
 	}
 
-	if err := s.validateCreateAPIKeyRequest(user, password, name, permissions, expiresAt); err != nil {
+	if err := s.validateCreateAPIKeyRequest(ctx, user, password, name, permissions, expiresAt); err != nil {
 		return "", nil, err
 	}
 
@@ -115,9 +115,9 @@ func (s *Service) CreateAPIKey(ctx context.Context, userID, name, password strin
 // permissions scope, and the mandatory, capped expiry (issues #61, #102).
 // Extracted out of CreateAPIKey to keep its cyclomatic complexity under the
 // repo's gocyclo gate.
-func (s *Service) validateCreateAPIKeyRequest(user *User, password, name string, permissions []Permission, expiresAt *time.Time) error {
-	if !s.verifyPassword(password, user.PasswordHash) {
-		return fmt.Errorf("%w", ErrAPIKeyInvalidPassword)
+func (s *Service) validateCreateAPIKeyRequest(ctx context.Context, user *User, password, name string, permissions []Permission, expiresAt *time.Time) error {
+	if err := s.verifyCurrentPassword(ctx, user, password, ErrAPIKeyInvalidPassword); err != nil {
+		return err
 	}
 	if name == "" {
 		return fmt.Errorf("API key name is required")

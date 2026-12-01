@@ -16,8 +16,9 @@ func (s *Service) UpdateUserProfile(ctx context.Context, userID, email, currentP
 		return err
 	}
 
-	if !s.verifyPassword(currentPassword, user.PasswordHash) {
-		return ErrCurrentPasswordIncorrect
+	err = s.verifyCurrentPassword(ctx, user, currentPassword, ErrCurrentPasswordIncorrect)
+	if err != nil {
+		return err
 	}
 	readEmail, readPasswordHash := user.Email, user.PasswordHash
 

@@ -247,6 +247,30 @@ func (s *Service) invalidateUserCredentialsBestEffort(ctx context.Context, userI
 	}
 }
 
+// verifyCurrentPassword is the single "re-enter your password" check for
+// profile update, password change, API key creation and MFA setup and
+// disable. It shares the login lockout: a locked account is refused before any
+// hash compare and a wrong password counts toward the lock. A correct password
+// does not clear the count (only a real login does), or a no-op profile save
+// would reset the budget that wrong MFA codes draw on. If the failure cannot
+// be recorded the check fails closed, so a store outage does not turn it into
+// an unlimited guessing oracle. wrong is the error returned for a mismatch, so
+// each caller keeps its own mapping. The MFA callers refuse a locked user
+// first (rejectLockedMFAUser), so the lock branch is unreachable for them.
+func (s *Service) verifyCurrentPassword(ctx context.Context, user *User, password string, wrong error) error {
+	if accountLocked(user) {
+		logging.Warnf("Password re-verification refused for locked account (locked for %v more)", time.Until(*user.LockedUntil).Round(time.Minute))
+		return ErrPasswordReverifyLocked
+	}
+	if s.verifyPassword(password, user.PasswordHash) {
+		return nil
+	}
+	if err := s.store.RecordFailedLogin(ctx, user.ID); err != nil {
+		return fmt.Errorf("failed to record incorrect password attempt: %w", err)
+	}
+	return wrong
+}
+
 // ChangePassword allows a user to change their password.
 func (s *Service) ChangePassword(ctx context.Context, userID string, req ChangePasswordRequest) error {
 	user, err := s.loadUser(ctx, userID)
@@ -255,8 +279,9 @@ func (s *Service) ChangePassword(ctx context.Context, userID string, req ChangeP
 	}
 
 	// Verify current password
-	if !s.verifyPassword(req.CurrentPassword, user.PasswordHash) {
-		return fmt.Errorf("current password is incorrect")
+	err = s.verifyCurrentPassword(ctx, user, req.CurrentPassword, ErrCurrentPasswordIncorrect)
+	if err != nil {
+		return err
 	}
 
 	// Validate new password against requirements

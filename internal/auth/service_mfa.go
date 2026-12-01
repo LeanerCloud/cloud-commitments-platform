@@ -186,8 +186,12 @@ func (s *Service) MFASetup(ctx context.Context, userID, password string) (*MFASe
 	if user == nil {
 		return nil, fmt.Errorf("%w", ErrMFAAuthFailed)
 	}
-	if !s.verifyPassword(password, user.PasswordHash) {
-		return nil, fmt.Errorf("%w", ErrMFAInvalidPassword)
+	if lockErr := s.rejectLockedMFAUser(user); lockErr != nil {
+		return nil, lockErr
+	}
+	err = s.verifyCurrentPassword(ctx, user, password, ErrMFAInvalidPassword)
+	if err != nil {
+		return nil, err
 	}
 	if user.MFAEnabled {
 		return nil, fmt.Errorf("%w", ErrMFAAlreadyEnabled)
@@ -369,8 +373,9 @@ func (s *Service) MFADisable(ctx context.Context, userID, password, codeOrRecove
 	if lockErr := s.rejectLockedMFAUser(user); lockErr != nil {
 		return lockErr
 	}
-	if !s.verifyPassword(password, user.PasswordHash) {
-		return fmt.Errorf("%w", ErrMFAInvalidPassword)
+	err = s.verifyCurrentPassword(ctx, user, password, ErrMFAInvalidPassword)
+	if err != nil {
+		return err
 	}
 	if !user.MFAEnabled {
 		return s.disableMFAAlreadyOff(ctx, user)

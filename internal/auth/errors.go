@@ -87,6 +87,11 @@ var (
 	// credential, so a precise message is safe -- issue #929).
 	ErrCurrentPasswordIncorrect = errors.New("current password is incorrect")
 
+	// ErrPasswordReverifyLocked is returned when a flow that re-asks for the
+	// current password (profile update, password change, API key creation) is
+	// refused because failed attempts locked the account. Mapped to 429.
+	ErrPasswordReverifyLocked = errors.New("too many incorrect password attempts, please try again later")
+
 	// ErrEmptyAPIKeyPermissions is returned by CreateAPIKey when the request
 	// carries zero permissions. An unscoped key used to silently inherit the
 	// owner's full permission set at request time; requiring at least one

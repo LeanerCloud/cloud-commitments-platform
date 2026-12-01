@@ -1236,6 +1236,7 @@ func TestService_UpdateUserProfile(t *testing.T) {
 		}
 
 		mockStore.On("GetUserByID", ctx, "user-123").Return(testUser, nil).Once()
+		mockStore.On("RecordFailedLogin", ctx, "user-123").Return(nil).Once()
 
 		err := service.UpdateUserProfile(ctx, "user-123", "new@example.com", "WrongPassword", "SecureTest@456")
 		assert.Error(t, err)

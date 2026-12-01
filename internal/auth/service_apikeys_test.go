@@ -119,6 +119,7 @@ func TestService_CreateAPIKey(t *testing.T) {
 		}
 
 		mockStore.On("GetUserByID", ctx, "user-123").Return(user, nil)
+		mockStore.On("RecordFailedLogin", ctx, "user-123").Return(nil).Once()
 
 		apiKey, keyInfo, err := service.CreateAPIKey(ctx, "user-123", "Test Key", "wrong-password", []Permission{}, &validExpiry)
 

@@ -47,6 +47,7 @@ func TestService_ChangePassword(t *testing.T) {
 		testUser := createTestUser(t, "OldSecure123!")
 
 		mockStore.On("GetUserByID", ctx, "user-123").Return(testUser, nil).Once()
+		mockStore.On("RecordFailedLogin", ctx, "user-123").Return(nil).Once()
 
 		req := ChangePasswordRequest{
 			CurrentPassword: "WrongSecure123!",

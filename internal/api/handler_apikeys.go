@@ -99,6 +99,8 @@ func mapCreateAPIKeyError(err error) error {
 	switch {
 	case errors.Is(err, auth.ErrAPIKeyInvalidPassword):
 		return NewClientError(401, err.Error())
+	case errors.Is(err, auth.ErrPasswordReverifyLocked):
+		return NewClientError(429, err.Error())
 	case errors.Is(err, auth.ErrEmptyAPIKeyPermissions),
 		errors.Is(err, auth.ErrAPIKeyExpiresAtRequired),
 		errors.Is(err, auth.ErrAPIKeyExpiresAtTooFar),

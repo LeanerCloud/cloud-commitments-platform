@@ -64,12 +64,26 @@ func mapProfileUpdateError(err error) error {
 	switch {
 	case errors.Is(err, auth.ErrCurrentPasswordIncorrect):
 		return NewClientError(401, err.Error())
+	case errors.Is(err, auth.ErrPasswordReverifyLocked):
+		return NewClientError(429, err.Error())
 	case errors.Is(err, auth.ErrEmailInUse):
 		return NewClientError(409, "Unable to update email")
 	case errors.Is(err, auth.ErrUserChanged):
 		return NewClientError(409, auth.ErrUserChanged.Error())
 	case errors.Is(err, auth.ErrInvalidEmail):
 		return NewClientError(400, auth.ErrInvalidEmail.Error())
+	}
+	return err
+}
+
+// mapChangePasswordError renders the password-change service errors that are
+// the caller's to correct; anything else passes through for a 500.
+func mapChangePasswordError(err error) error {
+	if errors.Is(err, auth.ErrUserChanged) {
+		return NewClientError(409, err.Error())
+	}
+	if errors.Is(err, auth.ErrCurrentPasswordIncorrect) || errors.Is(err, auth.ErrPasswordReverifyLocked) {
+		return mapProfileUpdateError(err)
 	}
 	return err
 }
@@ -137,11 +151,8 @@ func (h *Handler) changePassword(ctx context.Context, req *events.LambdaFunction
 	}
 
 	err = h.auth.ChangePasswordAPI(ctx, session.UserID, currentPassword, newPassword)
-	if errors.Is(err, auth.ErrUserChanged) {
-		return nil, NewClientError(409, err.Error())
-	}
 	if err != nil {
-		return nil, err
+		return nil, mapChangePasswordError(err)
 	}
 
 	return map[string]string{"status": "password changed"}, nil
