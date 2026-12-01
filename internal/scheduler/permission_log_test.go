@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 
+	gcpprovider "github.com/LeanerCloud/cloud-commitments-go/providers/gcp"
 	"google.golang.org/api/googleapi"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -39,6 +40,25 @@ func TestIsAccountPermissionError(t *testing.T) {
 			err: fmt.Errorf("get recommendations: failed to get regions: %w",
 				forbidden403("missing role")),
 			want: true,
+		},
+		{
+			name:          "GCP googleapi 403 rateLimitExceeded → ERROR (quota, not a role gap)",
+			providerLabel: "GCP",
+			err: &googleapi.Error{Code: 403, Message: "rate limit",
+				Errors: []googleapi.ErrorItem{{Reason: "rateLimitExceeded"}}},
+			want: false,
+		},
+		{
+			name:          "GCP bare googleapi 403 → ERROR (no permission reason)",
+			providerLabel: "GCP",
+			err:           &googleapi.Error{Code: 403, Message: "no reason"},
+			want:          false,
+		},
+		{
+			name:          "GCP typed PermissionDeniedError → WARN",
+			providerLabel: "GCP",
+			err:           &gcpprovider.PermissionDeniedError{ProjectID: "p", Err: forbidden403("missing role")},
+			want:          true,
 		},
 		{
 			name:          "GCP grpc PermissionDenied → WARN",

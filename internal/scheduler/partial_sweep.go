@@ -77,6 +77,14 @@ type skipKinder interface {
 // a Partial() error and records how many were skipped. Any other error is
 // returned unchanged.
 func tolerateSkippedRecommendations(providerName string, err error) (*sweepGap, error) {
+	// Checked first: a partial that names failed regions also satisfies
+	// partialResult below, and reading it as skips-only would evict those
+	// regions' stored rows.
+	if pr, ok := gcpprovider.AsPartialResult(err); ok && len(pr.FailedRegions()) > 0 {
+		logging.Warnf("%s recommendations incomplete: regions not collected: %s; keeping the rest and holding back stale-row eviction: %v",
+			providerName, strings.Join(pr.FailedRegions(), ", "), err)
+		return gapFromGCPPartial(pr), nil
+	}
 	var p partialResult
 	if err == nil || !errors.As(err, &p) || !p.Partial() {
 		return nil, err
@@ -170,6 +178,26 @@ func gapFromPartialSubscriptions(p *azureprovider.PartialSubscriptionFailureErro
 	return g
 }
 
+// gapFromGCPPartial summarizes a GCP partial that lost whole regions. The
+// reasons come from the per-region causes the library exposes through
+// Unwrap() []error; skippedOnly stays false so the account's rows are held.
+func gapFromGCPPartial(pr gcpprovider.PartialResult) *sweepGap {
+	failed := len(pr.FailedRegions())
+	g := &sweepGap{reasons: map[string]int{}, failedScopes: failed}
+	g.recordSkips(pr.SkippedCount(), nil)
+	var causes []error
+	if u, ok := pr.(interface{ Unwrap() []error }); ok {
+		causes = u.Unwrap()
+	}
+	for _, cause := range causes {
+		g.reasons[classifySweepCause(cause)]++
+	}
+	if missing := failed - len(causes); missing > 0 {
+		g.reasons[config.PartialReasonOther] += missing
+	}
+	return g
+}
+
 // forAccount marks the gap as one account's incomplete sweep. Scope-level
 // gaps (for example the AWS primary fetch and its fallback for the same
 // account) are merged first and counted as an account once, here.
@@ -242,6 +270,12 @@ func classifySweepCause(err error) string {
 	case gcpprovider.IsPermissionError(err):
 		return config.PartialReasonPermissionDenied
 	}
+	// IsPermissionError is false for every remaining GCP 403, so read the
+	// reason instead of the status: quota 403s are throttling, not a role gap.
+	var gErr *googleapi.Error
+	if errors.As(err, &gErr) && gErr.Code == http.StatusForbidden {
+		return reasonForGCP403(gErr)
+	}
 	// AWS throttling and access errors arrive as HTTP 400 with a telling
 	// error code, so the code is checked before the status.
 	if reason := reasonForErrorCode(err); reason != "" {
@@ -299,6 +333,16 @@ func httpStatusOf(err error) (int, bool) {
 		return awsErr.HTTPStatusCode(), true
 	}
 	return 0, false
+}
+
+func reasonForGCP403(gErr *googleapi.Error) string {
+	for _, e := range gErr.Errors {
+		switch e.Reason {
+		case "rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded":
+			return config.PartialReasonThrottled
+		}
+	}
+	return config.PartialReasonOther
 }
 
 func reasonForHTTPStatus(code int) string {

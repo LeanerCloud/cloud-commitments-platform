@@ -235,7 +235,9 @@ func fanOutPerAccount(
 // every scheduler tick (~15 min) and drowns out other log signals.
 //
 // Currently dispatches per provider:
-//   - "GCP": gcpprovider.IsPermissionError (HTTP 403 / gRPC PermissionDenied)
+//   - "GCP": gcpprovider.IsPermissionError (a 403 with reason forbidden or
+//     insufficientPermissions, or gRPC PermissionDenied; a bare 403 or a
+//     rateLimitExceeded 403 is a genuine failure)
 //   - other providers: false (existing ERROR behavior preserved until
 //     analogous predicates are added for AWS/Azure)
 func isAccountPermissionError(providerLabel string, err error) bool {
