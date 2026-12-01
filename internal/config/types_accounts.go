@@ -126,4 +126,11 @@ type AccountRegistrationFilter struct {
 	Status   *string
 	Provider *string
 	Search   string
+	// Limit and Offset page the result; Limit 0 means MaxListLimit.
+	Limit  int
+	Offset int
 }
+
+// MaxRegistrationDescriptionLen caps a registration description at submit and
+// in list results, so a row stored before the cap cannot bloat the list.
+const MaxRegistrationDescriptionLen = 2000

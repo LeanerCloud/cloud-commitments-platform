@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
@@ -183,6 +184,11 @@ func (h *Handler) getRegistrationStatus(ctx context.Context, token string) (any,
 // listRegistrations handles GET /api/registrations.
 func (h *Handler) listRegistrations(ctx context.Context, req *events.LambdaFunctionURLRequest) (any, error) {
 	filter := buildRegistrationFilter(req.QueryStringParameters)
+	limit, offset, err := parseRegistrationsPage(req.QueryStringParameters)
+	if err != nil {
+		return nil, err
+	}
+	filter.Limit, filter.Offset = limit, offset
 
 	regs, err := h.config.ListAccountRegistrations(ctx, filter)
 	if err != nil {
@@ -264,6 +270,9 @@ func (h *Handler) rejectRegistration(ctx context.Context, httpReq *events.Lambda
 		}
 	}
 
+	if utf8.RuneCountInString(body.Reason) > config.MaxRegistrationDescriptionLen {
+		return nil, NewClientError(400, fmt.Sprintf("reason must be at most %d characters", config.MaxRegistrationDescriptionLen))
+	}
 	reg.Status = "rejected"
 	reg.RejectionReason = body.Reason
 	h.setReviewMetadata(ctx, reg, httpReq)
@@ -313,7 +322,7 @@ func (h *Handler) deleteRegistration(ctx context.Context, id string) (any, error
 // maxAccountNameLen caps the persisted/displayed account name length as a
 // defense-in-depth measure against abuse of the unauthenticated registration
 // endpoint (#544 / #401).
-const maxAccountNameLen = 256
+const maxAccountNameLen = 255 // account_registrations.account_name is VARCHAR(255)
 
 // validateRegistrationRequest checks required fields for a registration
 // submission, and the optional credential with parseRegistrationCredential,
@@ -329,6 +338,9 @@ func validateRegistrationRequest(req *RegistrationRequest) error {
 	}
 	if !validAccountProviders[req.Provider] {
 		return NewClientError(400, "provider must be one of: aws, azure, gcp")
+	}
+	if err := validateRegistrationFieldLengths(req); err != nil {
+		return err
 	}
 	if req.ExternalID == "" {
 		return NewClientError(400, "external_id is required")

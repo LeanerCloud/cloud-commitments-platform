@@ -3182,7 +3182,7 @@ func TestPGXMock_ListAccountRegistrations_SearchEscapesPercent(t *testing.T) {
 		AddRow(minimalRegRow("reg-1", "%foo Corp", "%foo@example.com")...)
 	// The query must contain ESCAPE to prove the clause was updated.
 	mock.ExpectQuery(`ESCAPE`).
-		WithArgs("%"+escapedArg+"%", MaxListLimit).
+		WithArgs("%"+escapedArg+"%", MaxListLimit, 0).
 		WillReturnRows(rows)
 
 	filter := AccountRegistrationFilter{Search: rawSearch}
@@ -3208,7 +3208,7 @@ func TestPGXMock_ListAccountRegistrations_SearchEscapesUnderscore(t *testing.T) 
 	rows := pgxmock.NewRows(registrationCols()).
 		AddRow(minimalRegRow("reg-2", "foo_bar Inc", "foo_bar@example.com")...)
 	mock.ExpectQuery(`ESCAPE`).
-		WithArgs("%"+escapedArg+"%", MaxListLimit).
+		WithArgs("%"+escapedArg+"%", MaxListLimit, 0).
 		WillReturnRows(rows)
 
 	filter := AccountRegistrationFilter{Search: rawSearch}
@@ -3236,7 +3236,7 @@ func TestPGXMock_ListAccountRegistrations_SearchEscapesBackslash(t *testing.T) {
 		AddRow(minimalRegRow("reg-3", `foo\bar Ltd`, `foo\bar@example.com`)...)
 	// The query must contain ESCAPE to prove the clause was updated.
 	mock.ExpectQuery(`ESCAPE`).
-		WithArgs("%"+escapedArg+"%", MaxListLimit).
+		WithArgs("%"+escapedArg+"%", MaxListLimit, 0).
 		WillReturnRows(rows)
 
 	filter := AccountRegistrationFilter{Search: rawSearch}

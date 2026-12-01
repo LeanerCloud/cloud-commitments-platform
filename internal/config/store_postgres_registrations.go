@@ -145,12 +145,24 @@ func (s *PostgresStore) ListAccountRegistrations(ctx context.Context, filter Acc
 		idx++
 	}
 
-	query := `SELECT ` + registrationColumns() + ` FROM account_registrations`
+	// The list shows only a prefix of the description and rejection reason and never the
+	// encrypted credential blob; the full row stays available from
+	// GetAccountRegistration. Column order must match registrationColumns.
+	listColumns := strings.NewReplacer(
+		"description,", fmt.Sprintf("LEFT(description, %d) AS description,", MaxRegistrationDescriptionLen),
+		"reg_credential_payload,", "NULL::text AS reg_credential_payload,",
+		"rejection_reason,", fmt.Sprintf("LEFT(rejection_reason, %d) AS rejection_reason,", MaxRegistrationDescriptionLen),
+	).Replace(registrationColumns())
+	limit := filter.Limit
+	if limit <= 0 || limit > MaxListLimit {
+		limit = MaxListLimit
+	}
+	query := `SELECT ` + listColumns + ` FROM account_registrations`
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
-	query += fmt.Sprintf(" ORDER BY created_at DESC, id LIMIT $%d", idx)
-	args = append(args, MaxListLimit)
+	query += fmt.Sprintf(" ORDER BY created_at DESC, id LIMIT $%d OFFSET $%d", idx, idx+1)
+	args = append(args, limit, max(filter.Offset, 0))
 
 	rows, err := s.db.Query(ctx, query, args...)
 	if err != nil {

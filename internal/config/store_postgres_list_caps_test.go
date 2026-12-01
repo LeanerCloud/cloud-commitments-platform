@@ -19,15 +19,18 @@ func TestPGXMock_ListAccountRegistrations_ClampsToMaxListLimit(t *testing.T) {
 	status, provider := "pending", "aws"
 	cases := []struct {
 		name    string
-		filter  AccountRegistrationFilter
 		pattern string
 		args    []any
+		filter  AccountRegistrationFilter
 	}{
-		{"no filter", AccountRegistrationFilter{}, `ORDER BY created_at DESC, id LIMIT \$1$`, []any{MaxListLimit}},
-		{"status and provider", AccountRegistrationFilter{Status: &status, Provider: &provider},
-			`status = \$1 AND provider = \$2 ORDER BY created_at DESC, id LIMIT \$3$`, []any{status, provider, MaxListLimit}},
-		{"every filter", AccountRegistrationFilter{Status: &status, Provider: &provider, Search: "acme"},
-			`ESCAPE '\\'\) ORDER BY created_at DESC, id LIMIT \$4$`, []any{status, provider, "%acme%", MaxListLimit}},
+		{"no filter", `ORDER BY created_at DESC, id LIMIT \$1 OFFSET \$2$`, []any{MaxListLimit, 0}, AccountRegistrationFilter{}},
+		{"page", `LIMIT \$1 OFFSET \$2$`, []any{25, 50}, AccountRegistrationFilter{Limit: 25, Offset: 50}},
+		{"limit above cap", `LIMIT \$1 OFFSET \$2$`, []any{MaxListLimit, 0}, AccountRegistrationFilter{Limit: MaxListLimit + 1}},
+		{"truncated description", `LEFT\(description, 2000\) AS description, source_provider`, []any{MaxListLimit, 0}, AccountRegistrationFilter{}},
+		{"status and provider", `status = \$1 AND provider = \$2 ORDER BY created_at DESC, id LIMIT \$3 OFFSET \$4$`,
+			[]any{status, provider, MaxListLimit, 0}, AccountRegistrationFilter{Status: &status, Provider: &provider}},
+		{"every filter", `ESCAPE '\\'\) ORDER BY created_at DESC, id LIMIT \$4 OFFSET \$5$`,
+			[]any{status, provider, "%acme%", MaxListLimit, 0}, AccountRegistrationFilter{Status: &status, Provider: &provider, Search: "acme"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -94,5 +97,20 @@ func TestPGXMock_ListActiveSuppressions_ReturnsEveryRowAboveMaxListLimit(t *test
 	sups, err := store.ListActiveSuppressions(context.Background())
 	require.NoError(t, err)
 	assert.Len(t, sups, MaxListLimit+5)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// A description stored before the submit cap can be up to 1 MiB. The list
+// query must read only a prefix so one such row cannot break the page.
+func TestPGXMock_ListAccountRegistrations_ReadsDescriptionPrefixOnly(t *testing.T) {
+	t.Parallel()
+	mock := newMock(t)
+	store := storeWith(mock)
+	mock.ExpectQuery(`SELECT [^|]*LEFT\(description, 2000\) AS description.*NULL::text AS reg_credential_payload.* FROM account_registrations`).
+		WithArgs(MaxListLimit, 0).
+		WillReturnRows(pgxmock.NewRows(registrationCols()))
+
+	_, err := store.ListAccountRegistrations(context.Background(), AccountRegistrationFilter{})
+	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
