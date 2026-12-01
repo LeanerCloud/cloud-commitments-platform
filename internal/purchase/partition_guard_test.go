@@ -131,7 +131,7 @@ func TestExecutePurchase_SingleAccount_AWSChinaSavingsPlanRefused(t *testing.T) 
 		ID: acctID, Provider: "aws", ExternalID: "123456789012",
 		AWSAuthMode: "role_arn", AWSRoleARN: awsCNRoleARN, AWSExternalID: "ext-id-placeholder",
 	}, nil)
-	mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
+	mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
 	// The EC2 rec is the control: it must still reach the provider. Registered
 	// before newAWSCNManager's catch-all so it matches first.
 	mockFactory.On("CreateAndValidateProvider", mock.Anything, "aws", mock.Anything).Return(mockProviderInst, nil).Once()
@@ -142,7 +142,7 @@ func TestExecutePurchase_SingleAccount_AWSChinaSavingsPlanRefused(t *testing.T) 
 	).Return(common.PurchaseResult{Success: true, CommitmentID: "ri-cn"}, nil).Once()
 	mockEmail := new(MockEmailSender)
 	assertMocksOnCleanup(t, mockStore, mockFactory, mockProviderInst, mockEmail)
-	mockEmail.On("SendPurchaseConfirmation", ctx, mock.AnythingOfType("email.NotificationData")).Return(nil)
+	mockEmail.On("SendPurchaseConfirmation", mock.Anything, mock.AnythingOfType("email.NotificationData")).Return(nil)
 	m := newAWSCNManager(mockStore, mockFactory, mockEmail)
 
 	exec := &config.PurchaseExecution{

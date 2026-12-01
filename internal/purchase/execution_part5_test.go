@@ -126,8 +126,8 @@ func TestExecuteMultiAccount_RunsAccountsInParallel(t *testing.T) {
 			}
 		}).Twice()
 
-	mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil).Twice()
-	mockEmail.On("SendPurchaseConfirmation", ctx, mock.AnythingOfType("email.NotificationData")).Return(nil).Twice()
+	mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil).Twice()
+	mockEmail.On("SendPurchaseConfirmation", mock.Anything, mock.AnythingOfType("email.NotificationData")).Return(nil).Twice()
 
 	credStore := &MockCredentialStore{
 		LoadRawFn: func(_ context.Context, _, _ string) ([]byte, error) {
@@ -254,8 +254,8 @@ func TestExecuteMultiAccount_PartialFailure_IsolatesAccounts(t *testing.T) {
 	).Return(common.PurchaseResult{Success: true, CommitmentID: commitmentV}, nil).Once()
 
 	// Only account-V triggers history + notification.
-	mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil).Once()
-	mockEmail.On("SendPurchaseConfirmation", ctx, mock.AnythingOfType("email.NotificationData")).Return(nil).Once()
+	mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil).Once()
+	mockEmail.On("SendPurchaseConfirmation", mock.Anything, mock.AnythingOfType("email.NotificationData")).Return(nil).Once()
 
 	// Credential store: V gets valid key JSON; I gets nil (no credentials stored).
 	credStore := &MockCredentialStore{

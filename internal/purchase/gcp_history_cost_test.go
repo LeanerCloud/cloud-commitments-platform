@@ -63,7 +63,7 @@ func TestSavePurchaseHistory_GCPRecordsNoUpfront(t *testing.T) {
 	store := new(MockConfigStore)
 	assertMocksOnCleanup(t, store)
 	var saved *config.PurchaseHistoryRecord
-	store.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
+	store.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
 		Run(func(args mock.Arguments) { saved = args.Get(1).(*config.PurchaseHistoryRecord) }).
 		Return(nil)
 	m := &Manager{config: store}
@@ -132,7 +132,7 @@ func TestSavePurchaseHistory_AdoptedGCPRecordsZeroUpfront(t *testing.T) {
 	store := new(MockConfigStore)
 	assertMocksOnCleanup(t, store)
 	var saved *config.PurchaseHistoryRecord
-	store.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
+	store.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
 		Run(func(args mock.Arguments) { saved = args.Get(1).(*config.PurchaseHistoryRecord) }).
 		Return(nil)
 	m := &Manager{config: store}

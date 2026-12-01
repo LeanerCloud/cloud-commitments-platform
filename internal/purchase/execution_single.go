@@ -54,7 +54,10 @@ func (m *Manager) savePurchaseHistory(ctx context.Context, exec *config.Purchase
 	if rec.Provider == string(common.ProviderAWS) && (svc == common.ServiceEC2 || svc == common.ServiceCompute) {
 		historyRecord.OfferingClass = historyOfferingClass(result, offeringClass)
 	}
-	if err := m.config.SavePurchaseHistory(ctx, historyRecord); err != nil {
+	// The commitment already exists: a run context that ended must not drop its row.
+	saveCtx, cancel := m.detachedPostPurchaseCtx(ctx)
+	defer cancel()
+	if err := m.config.SavePurchaseHistory(saveCtx, historyRecord); err != nil {
 		logging.Errorf("Failed to save history: %v", err)
 		return err
 	}
@@ -63,7 +66,9 @@ func (m *Manager) savePurchaseHistory(ctx context.Context, exec *config.Purchase
 
 func (m *Manager) sendPurchaseNotification(ctx context.Context, exec *config.PurchaseExecution, plan *config.PurchasePlan, totalSavings, totalUpfront float64) error {
 	data := m.buildPurchaseConfirmationData(exec, plan, totalSavings, totalUpfront)
-	return m.email.SendPurchaseConfirmation(ctx, data)
+	sendCtx, cancel := m.detachedPostPurchaseCtx(ctx)
+	defer cancel()
+	return m.email.SendPurchaseConfirmation(sendCtx, data)
 }
 
 func (m *Manager) buildPurchaseConfirmationData(exec *config.PurchaseExecution, plan *config.PurchasePlan, totalSavings, totalUpfront float64) email.NotificationData {

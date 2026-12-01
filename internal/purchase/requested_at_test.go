@@ -46,8 +46,8 @@ func runFanOutCapturingOptsWithJournal(t *testing.T, service common.ServiceType,
 		Recommendations: []config.RecommendationRecord{mk("acct-A"), mk("acct-B")},
 	}
 	mockStore.SavePurchaseExecutionFn = func(context.Context, *config.PurchaseExecution) error { return nil }
-	mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
-	mockEmail.On("SendPurchaseConfirmation", ctx, mock.AnythingOfType("email.NotificationData")).Return(nil)
+	mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
+	mockEmail.On("SendPurchaseConfirmation", mock.Anything, mock.AnythingOfType("email.NotificationData")).Return(nil)
 	mockFactory.On("CreateAndValidateProvider", mock.Anything, "aws", mock.Anything).Return(mockProviderInst, nil)
 	mockProviderInst.On("GetServiceClient", mock.Anything, service, mock.Anything).Return(mockServiceClient, nil)
 

@@ -49,7 +49,7 @@ func captureIdempotencyTokens(t *testing.T, exec *config.PurchaseExecution) map[
 	plan := &config.PurchasePlan{Name: "Direct purchase"}
 
 	mockStore.SavePurchaseExecutionFn = func(_ context.Context, _ *config.PurchaseExecution) error { return nil }
-	mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
+	mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
 	// No SendPurchaseConfirmation expectation: processPurchaseRecommendations
 	// never sends it (its callers do), so mockEmail must see no call at all.
 
@@ -114,7 +114,7 @@ func TestOfferingClassStampedOnHistoryMatchesPurchase(t *testing.T) {
 
 			mockStore.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{OfferingClass: tc.configured}, nil)
 			var history *config.PurchaseHistoryRecord
-			mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
+			mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
 				Run(func(args mock.Arguments) { history = args.Get(1).(*config.PurchaseHistoryRecord) }).
 				Return(nil).Once()
 			mockFactory.On("CreateAndValidateProvider", mock.Anything, "aws", mock.Anything).Return(mockProviderInst, nil)
@@ -272,8 +272,8 @@ func TestMultiAccountSeedsStablePerAccountKey(t *testing.T) {
 			mu.Unlock()
 			return nil
 		}
-		mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
-		mockEmail.On("SendPurchaseConfirmation", ctx, mock.AnythingOfType("email.NotificationData")).Return(nil)
+		mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
+		mockEmail.On("SendPurchaseConfirmation", mock.Anything, mock.AnythingOfType("email.NotificationData")).Return(nil)
 
 		mockFactory.On("CreateAndValidateProvider", mock.Anything, "aws", mock.Anything).Return(mockProviderInst, nil)
 		mockProviderInst.On("GetServiceClient", mock.Anything, common.ServiceEC2, mock.Anything).Return(mockServiceClient, nil)
@@ -814,8 +814,8 @@ func TestRootKeyStillFansOutThroughExecutePurchase(t *testing.T) {
 		mu.Unlock()
 		return nil
 	}
-	mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
-	mockEmail.On("SendPurchaseConfirmation", ctx, mock.AnythingOfType("email.NotificationData")).Return(nil)
+	mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil)
+	mockEmail.On("SendPurchaseConfirmation", mock.Anything, mock.AnythingOfType("email.NotificationData")).Return(nil)
 	mockFactory.On("CreateAndValidateProvider", mock.Anything, "aws", mock.Anything).Return(mockProviderInst, nil)
 	mockProviderInst.On("GetServiceClient", mock.Anything, common.ServiceEC2, mock.Anything).Return(mockServiceClient, nil)
 	mockServiceClient.On("PurchaseCommitment", mock.Anything, mock.Anything, mock.Anything).
@@ -908,8 +908,8 @@ func TestPlanLessExecutionRefusesAmbiguousAccountScope(t *testing.T) {
 			// completes and the negative assertions below carry the failure.
 			mockStore.On("GetCloudAccount", ctx, mock.AnythingOfType("string")).
 				Return(&config.CloudAccount{ID: acctA, Provider: "aws", AWSAuthMode: "access_keys", ExternalID: "111111111111"}, nil).Maybe()
-			mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil).Maybe()
-			mockEmail.On("SendPurchaseConfirmation", ctx, mock.AnythingOfType("email.NotificationData")).Return(nil).Maybe()
+			mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).Return(nil).Maybe()
+			mockEmail.On("SendPurchaseConfirmation", mock.Anything, mock.AnythingOfType("email.NotificationData")).Return(nil).Maybe()
 			mockSTS.On("GetCallerIdentity", ctx, mock.AnythingOfType("*sts.GetCallerIdentityInput")).
 				Return(&sts.GetCallerIdentityOutput{Account: aws.String(hostAccount)}, nil).Maybe()
 			mockFactory.On("CreateAndValidateProvider", mock.Anything, "aws", mock.Anything).Return(mockProviderInst, nil).Maybe()

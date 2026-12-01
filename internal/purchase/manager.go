@@ -264,11 +264,12 @@ func isMultiAccountAckable(execErr error) bool {
 
 const (
 	// The budgets are anchored on the execution deadline E (3m30s), not on
-	// when the previous phase ended: account rows save by E+T/2, the root and
-	// the skip rows by E+T, and one batched email for the skipped and late
-	// accounts goes out by E+T+N, so the worst case is 3m30s + 30s + 30s =
-	// 270s however many accounts are in flight at E (#1672). A late account
-	// sends no email of its own (executeForAccountLate). On AWS Lambda the function timeout
+	// when the previous phase ended: account rows, purchase history rows and
+	// the confirmation email save by E+T/2, the root and the skip rows by E+T,
+	// and one batched failure email for the skipped and late accounts goes out
+	// by E+T+N, so the worst case is 3m30s + 30s + 30s = 270s however many
+	// accounts are in flight at E (#1672). A late failed account sends no
+	// email of its own (executeForAccountLate). On AWS Lambda the function timeout
 	// ends the invocation whatever these deadlines say, so the Lambda timeout
 	// must cover that sum plus a 30s margin (lambda_timeout >= 300, enforced by
 	// Terraform validation and TestLambdaTimeoutCoversPurchaseBudget, #913,

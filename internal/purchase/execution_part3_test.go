@@ -310,10 +310,10 @@ func TestExecuteForAccount_PartialSuccess(t *testing.T) {
 		savedExec = &c
 		return nil
 	}
-	mockStore.On("SavePurchaseHistory", ctx, mock.MatchedBy(func(r *config.PurchaseHistoryRecord) bool {
+	mockStore.On("SavePurchaseHistory", mock.Anything, mock.MatchedBy(func(r *config.PurchaseHistoryRecord) bool {
 		return r.ResourceType == "m5.large"
 	})).Return(nil).Once()
-	mockEmail.On("SendPurchaseConfirmation", ctx, mock.AnythingOfType("email.NotificationData")).Return(nil).Once()
+	mockEmail.On("SendPurchaseConfirmation", mock.Anything, mock.AnythingOfType("email.NotificationData")).Return(nil).Once()
 
 	credStore := &MockCredentialStore{
 		LoadRawFn: func(_ context.Context, _, _ string) ([]byte, error) {

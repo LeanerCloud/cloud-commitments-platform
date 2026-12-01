@@ -302,19 +302,28 @@ func (m *Manager) saveExecutionStatusBestEffort(ctx context.Context, exec *confi
 // every account in flight when the run ends shares one slice and the root keeps
 // the other half. A row that misses it is logged as AUDIT LOSS.
 func (m *Manager) saveAccountRow(ctx context.Context, exec *config.PurchaseExecution) error {
-	deadline := time.Now().Add(m.budgets.terminalSaveTimeout())
-	if runDeadline, ok := ctx.Deadline(); ok {
-		// ctx is the run context. Without a deadline (tests, callers outside
-		// executeAndFinalize) the fallback is a fresh full budget.
-		deadline = runDeadline.Add(m.budgets.terminalSaveTimeout() / 2)
-	}
-	saveCtx, cancel := ctxutil.DetachedWithDeadline(ctx, deadline)
+	saveCtx, cancel := m.detachedPostPurchaseCtx(ctx)
 	defer cancel()
 	err := m.config.SavePurchaseExecution(saveCtx, exec)
 	if err != nil {
 		logging.Errorf("AUDIT LOSS: failed to save the record of execution %s for account %s: %v", exec.ExecutionID, accountIDOf(exec), err)
 	}
 	return err
+}
+
+// detachedPostPurchaseCtx is the context for writes that record a purchase
+// that already happened (account row, history rows, confirmation email): the
+// run's values without its cancellation, ending at the run deadline plus half
+// the terminal-save budget. Without a deadline (tests, callers outside
+// executeAndFinalize) it is a fresh full budget. The caller must cancel it.
+// History rows are written before the account row on this same slice, so a
+// very slow store can leave the account row less time.
+func (m *Manager) detachedPostPurchaseCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	deadline := time.Now().Add(m.budgets.terminalSaveTimeout())
+	if runDeadline, ok := ctx.Deadline(); ok {
+		deadline = runDeadline.Add(m.budgets.terminalSaveTimeout() / 2)
+	}
+	return ctxutil.DetachedWithDeadline(ctx, deadline)
 }
 
 // accountIDOf is the row's cloud account ID for log lines ("" for a root row).

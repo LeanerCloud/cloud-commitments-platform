@@ -113,11 +113,11 @@ func TestManager_ExecutePurchase_SingleAccount_StampsTargetAccount(t *testing.T)
 
 			// Capture the stamped AccountID on the history row.
 			var stampedAccount string
-			mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
+			mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
 				Run(func(args mock.Arguments) {
 					stampedAccount = args.Get(1).(*config.PurchaseHistoryRecord).AccountID
 				}).Return(nil).Once()
-			mockEmail.On("SendPurchaseConfirmation", ctx, mock.AnythingOfType("email.NotificationData")).Return(nil)
+			mockEmail.On("SendPurchaseConfirmation", mock.Anything, mock.AnythingOfType("email.NotificationData")).Return(nil)
 			// Ambient STS — if the host account leaks onto history this is where
 			// it would come from; it must NOT be the stamped value.
 			mockSTS.On("GetCallerIdentity", ctx, mock.AnythingOfType("*sts.GetCallerIdentityInput")).

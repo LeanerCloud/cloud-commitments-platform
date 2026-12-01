@@ -3,6 +3,7 @@ package purchase
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -178,12 +179,43 @@ func TestExecuteAndFinalize_ExpiredCallerDeadline_UsesOwnBudgets(t *testing.T) {
 	// so a run that finishes at once has almost 3m30s + 30s left.
 	assert.LessOrEqual(t, f.saveRemaining, 4*time.Minute)
 	assert.Greater(t, f.saveRemaining, 3*time.Minute+59*time.Second)
-	// SavePurchaseHistory runs inside executePurchase, so it sees the run ctx.
+	// SavePurchaseHistory runs on a context detached from the run: it ends
+	// half the save budget (15s) after the 3m30s run deadline.
 	_, ok = f.histCtx.Deadline()
-	require.True(t, ok, "run ctx needs a deadline")
-	assert.LessOrEqual(t, f.historyRemaining, 3*time.Minute+30*time.Second)
-	assert.Greater(t, f.historyRemaining, 3*time.Minute+29*time.Second)
+	require.True(t, ok, "history save needs a deadline")
+	assert.LessOrEqual(t, f.historyRemaining, 3*time.Minute+45*time.Second)
+	assert.Greater(t, f.historyRemaining, 3*time.Minute+44*time.Second)
 	assert.Equal(t, []string{"completed"}, f.saved)
+}
+
+// A run that hits its budget right after a provider purchase must still
+// record the purchase and send the confirmation: both honor a dead context
+// like a real store and mail client do, so they only succeed when detached.
+func TestExecuteAndFinalize_RunBudgetExpiredAfterPurchase_HistoryAndEmailStillWritten(t *testing.T) {
+	f := newDetachFixture(t)
+	f.manager.budgets = purchaseBudgets{execTimeout: 200 * time.Millisecond, terminalSave: 4 * time.Second, perRec: 4 * time.Second}
+	store := f.manager.config.(*MockConfigStore)
+	mailer := f.manager.email.(*MockEmailSender)
+	store.ExpectedCalls = slices.DeleteFunc(store.ExpectedCalls, func(c *mock.Call) bool { return c.Method == "SavePurchaseHistory" })
+	mailer.ExpectedCalls = slices.DeleteFunc(mailer.ExpectedCalls, func(c *mock.Call) bool { return c.Method == "SendPurchaseConfirmation" })
+	live := mock.MatchedBy(func(c context.Context) bool { return c.Err() == nil })
+	var saved, mailed atomic.Int32
+	store.On("SavePurchaseHistory", live, mock.Anything).Run(func(mock.Arguments) { saved.Add(1) }).Return(nil).Once()
+	store.On("SavePurchaseHistory", mock.Anything, mock.Anything).Return(context.DeadlineExceeded).Maybe()
+	mailer.On("SendPurchaseConfirmation", live, mock.Anything).Run(func(mock.Arguments) { mailed.Add(1) }).Return(nil).Once()
+	mailer.On("SendPurchaseConfirmation", mock.Anything, mock.Anything).Return(context.DeadlineExceeded).Maybe()
+	f.svc.On("PurchaseCommitment", mock.Anything, mock.Anything, mock.Anything).
+		Run(func(mock.Arguments) { time.Sleep(400 * time.Millisecond) }).
+		Return(common.PurchaseResult{Success: true, CommitmentID: "ri-late"}, nil).Once()
+
+	require.NoError(t, f.manager.executeAndFinalize(context.Background(), f.exec))
+
+	assert.Equal(t, int32(1), saved.Load(), "history row of a bought commitment must be written")
+	assert.Equal(t, int32(1), mailed.Load(), "confirmation must be sent")
+	assert.Equal(t, []string{"completed"}, f.saved)
+	for _, r := range f.exec.Recommendations {
+		assert.True(t, r.Purchased)
+	}
 }
 
 // Test C: a failed purchase with a canceled caller still persists "failed".
@@ -202,6 +234,23 @@ func TestExecuteAndFinalize_ProviderErrorWithCanceledCaller_PersistsFailed(t *te
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, config.ErrAuditLoss)
 	assert.Equal(t, []string{"failed"}, f.saved)
+}
+
+type ctxKey struct{}
+
+// The detached context must keep the run's values (request IDs, tracing).
+func TestDetachedPostPurchaseCtx_KeepsValuesDropsCancel(t *testing.T) {
+	m := &Manager{}
+	parent, cancel := context.WithCancel(context.WithValue(context.Background(), ctxKey{}, "run-1"))
+	cancel()
+
+	ctx, release := m.detachedPostPurchaseCtx(parent)
+	defer release()
+
+	assert.Equal(t, "run-1", ctx.Value(ctxKey{}))
+	require.NoError(t, ctx.Err())
+	_, ok := ctx.Deadline()
+	assert.True(t, ok)
 }
 
 func TestEnoughTimeFor(t *testing.T) {

@@ -41,7 +41,7 @@ func runECExecutionWithBudgets(t *testing.T, api *fakeElastiCacheAPI, budgets pu
 	store, sender, factory, prov := new(MockConfigStore), new(MockEmailSender), new(MockProviderFactory), new(MockProvider)
 	assertMocksOnCleanup(t, store, sender, factory, prov)
 	store.SavePurchaseExecutionFn = func(context.Context, *config.PurchaseExecution) error { return nil }
-	store.On("SavePurchaseHistory", ctx, mock.Anything).Return(nil).Maybe()
+	store.On("SavePurchaseHistory", mock.Anything, mock.Anything).Return(nil).Maybe()
 	factory.On("CreateAndValidateProvider", mock.Anything, "aws", mock.Anything).Return(prov, nil)
 
 	if len(recs) == 0 {

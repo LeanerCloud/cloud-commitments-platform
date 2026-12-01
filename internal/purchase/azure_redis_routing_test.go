@@ -21,7 +21,7 @@ func purchaseCacheRecThrough(t *testing.T, prov *MockProvider, providerName, reg
 	store, sender, factory, svc := new(MockConfigStore), new(MockEmailSender), new(MockProviderFactory), new(MockServiceClient)
 	assertMocksOnCleanup(t, store, sender, factory, prov, svc)
 	store.SavePurchaseExecutionFn = func(context.Context, *config.PurchaseExecution) error { return nil }
-	store.On("SavePurchaseHistory", ctx, mock.Anything).Return(nil)
+	store.On("SavePurchaseHistory", mock.Anything, mock.Anything).Return(nil)
 	factory.On("CreateAndValidateProvider", mock.Anything, providerName, mock.Anything).Return(prov, nil)
 	prov.On("GetServiceClient", mock.Anything, want, region).Return(provider.ServiceClient(svc), nil)
 	expectNoExistingCommitments(svc)

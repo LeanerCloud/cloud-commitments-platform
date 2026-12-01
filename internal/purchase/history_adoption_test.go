@@ -49,7 +49,7 @@ func TestAdoptedOfferingClassRecordedInHistory(t *testing.T) {
 
 			mockStore.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{OfferingClass: tc.configured}, nil)
 			var history *config.PurchaseHistoryRecord
-			mockStore.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
+			mockStore.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
 				Run(func(args mock.Arguments) { history = args.Get(1).(*config.PurchaseHistoryRecord) }).
 				Return(nil).Once()
 			mockFactory.On("CreateAndValidateProvider", mock.Anything, "aws", mock.Anything).Return(mockProviderInst, nil)
@@ -88,7 +88,7 @@ func TestAdoptedOfferingClassIgnoredOutsideAWSEC2(t *testing.T) {
 			store := new(MockConfigStore)
 			assertMocksOnCleanup(t, store)
 			var saved *config.PurchaseHistoryRecord
-			store.On("SavePurchaseHistory", ctx, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
+			store.On("SavePurchaseHistory", mock.Anything, mock.AnythingOfType("*config.PurchaseHistoryRecord")).
 				Run(func(args mock.Arguments) { saved = args.Get(1).(*config.PurchaseHistoryRecord) }).
 				Return(nil)
 			m := &Manager{config: store}
