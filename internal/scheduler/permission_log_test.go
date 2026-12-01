@@ -10,6 +10,10 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+func forbidden403(msg string) *googleapi.Error {
+	return &googleapi.Error{Code: 403, Message: msg, Errors: []googleapi.ErrorItem{{Reason: "forbidden"}}}
+}
+
 // TestIsAccountPermissionError verifies that the scheduler routes
 // per-account collection errors to the correct log severity. Issue #57:
 // GCP 403 / PermissionDenied must downgrade to WARN so a single
@@ -26,14 +30,14 @@ func TestIsAccountPermissionError(t *testing.T) {
 		{
 			name:          "GCP googleapi 403 → WARN",
 			providerLabel: "GCP",
-			err:           &googleapi.Error{Code: 403, Message: "Required 'compute.regions.list' permission"},
+			err:           forbidden403("Required 'compute.regions.list' permission"),
 			want:          true,
 		},
 		{
 			name:          "GCP wrapped 403 → WARN",
 			providerLabel: "GCP",
 			err: fmt.Errorf("get recommendations: failed to get regions: %w",
-				&googleapi.Error{Code: 403, Message: "missing role"}),
+				forbidden403("missing role")),
 			want: true,
 		},
 		{
