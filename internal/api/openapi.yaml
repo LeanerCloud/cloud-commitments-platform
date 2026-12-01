@@ -5174,8 +5174,28 @@ paths:
       operationId: listRegistrations
       tags: [Registrations]
       summary: List account registrations (admin only)
-      description: Returns matching registrations, newest first. Filters combine with AND.
+      description: >
+        Returns matching registrations, newest first. Filters combine with AND.
+        At most 50 rows are returned per request; page with limit and offset
+        until a page has fewer rows than limit. Each row's description is
+        shortened to its first 2000 characters (GET /api/registrations/{id}
+        returns the full text).
       parameters:
+        - name: limit
+          in: query
+          description: Page size, 1 to 50.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+        - name: offset
+          in: query
+          description: Number of matching rows to skip.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
         - name: status
           in: query
           description: Exact status match.
@@ -5204,6 +5224,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/AccountRegistration'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -8949,43 +8971,58 @@ components:
           enum: [aws, azure, gcp]
         external_id:
           type: string
+          maxLength: 255
           description: Provider account identifier (AWS account ID, Azure subscription ID or GCP project ID). No control characters.
         account_name:
           type: string
           description: >
             Display name. Line breaks are stripped, surrounding whitespace is
-            trimmed, and the result is truncated to 256 characters; it must
+            trimmed, and the result is truncated to 255 characters; it must
             then be non-empty and free of control characters.
         contact_email:
           type: string
+          maxLength: 255
           description: Address notified of the decision. Must contain @ and be at least 5 characters.
         description:
           type: string
+          maxLength: 2000
         source_provider:
           type: string
+          maxLength: 32
           description: Cloud whose identity CUDly uses to reach this account.
         aws_role_arn:
           type: string
+          maxLength: 2048
         aws_auth_mode:
           type: string
+          maxLength: 64
         aws_external_id:
           type: string
+          maxLength: 255
         azure_subscription_id:
           type: string
+          maxLength: 255
         azure_tenant_id:
           type: string
+          maxLength: 255
         azure_client_id:
           type: string
+          maxLength: 255
         azure_auth_mode:
           type: string
+          maxLength: 64
         gcp_project_id:
           type: string
+          maxLength: 255
         gcp_client_email:
           type: string
+          maxLength: 255
         gcp_auth_mode:
           type: string
+          maxLength: 64
         gcp_wif_audience:
           type: string
+          maxLength: 512
           description: Full Workload Identity Pool provider resource name (federated path only).
         credential_type:
           type: string
@@ -9102,7 +9139,8 @@ components:
       properties:
         reason:
           type: string
-          description: Shown to the registrant via GET /api/register/{token} and in the decision email.
+          maxLength: 2000
+          description: Shown to the registrant via GET /api/register/{token} and in the decision email. At most 2000 characters.
 
     RejectRegistrationResponse:
       type: object
