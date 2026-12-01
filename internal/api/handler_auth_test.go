@@ -874,7 +874,7 @@ func TestHandler_updateProfile_Success(t *testing.T) {
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 	mockAuth.On("UpdateUserProfile", ctx, "12345678-1234-1234-1234-123456789abc", "new@example.com", "currentpass", "newpass").Return(nil)
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	// Passwords must be base64-encoded
 	currentPass := base64.StdEncoding.EncodeToString([]byte("currentpass"))
@@ -917,7 +917,7 @@ func TestHandler_updateProfile_NoToken(t *testing.T) {
 	ctx := context.Background()
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	req := &events.LambdaFunctionURLRequest{
 		Headers: map[string]string{},
@@ -938,7 +938,7 @@ func TestHandler_updateProfile_InvalidSession(t *testing.T) {
 
 	mockAuth.On("ValidateSession", ctx, "invalid-token").Return(nil, errors.New("invalid session"))
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	req := &events.LambdaFunctionURLRequest{
 		Headers: map[string]string{
@@ -1044,7 +1044,7 @@ func TestHandler_updateProfile_InvalidJSON(t *testing.T) {
 	session := &Session{UserID: "12345678-1234-1234-1234-123456789abc"}
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	req := &events.LambdaFunctionURLRequest{
 		Headers: map[string]string{"Authorization": "Bearer test-token"},
@@ -1071,7 +1071,7 @@ func TestHandler_updateProfile_RejectsInvalidEmail(t *testing.T) {
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 	// UpdateUserProfile must NOT be called — validation should short-circuit first.
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	req := &events.LambdaFunctionURLRequest{
 		Headers: map[string]string{"Authorization": "Bearer test-token"},
@@ -1101,7 +1101,7 @@ func TestHandler_updateProfile_AcceptsValidEmail(t *testing.T) {
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 	mockAuth.On("UpdateUserProfile", ctx, "12345678-1234-1234-1234-123456789abc", "new@example.com", "", "").Return(nil)
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	req := &events.LambdaFunctionURLRequest{
 		Headers: map[string]string{"Authorization": "Bearer test-token"},
@@ -1130,7 +1130,7 @@ func TestHandler_updateProfile_WrongCurrentPassword(t *testing.T) {
 	mockAuth.On("UpdateUserProfile", mock.MatchedBy(func(c context.Context) bool { return c != nil }), "12345678-1234-1234-1234-123456789abc", "", "wrongpass", "").
 		Return(auth.ErrCurrentPasswordIncorrect)
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	encoded := base64.StdEncoding.EncodeToString([]byte("wrongpass"))
 	req := &events.LambdaFunctionURLRequest{
@@ -1160,7 +1160,7 @@ func TestHandler_updateProfile_DuplicateEmail(t *testing.T) {
 	mockAuth.On("UpdateUserProfile", mock.MatchedBy(func(c context.Context) bool { return c != nil }), "12345678-1234-1234-1234-123456789abc", "taken@example.com", "mypass", "").
 		Return(auth.ErrEmailInUse)
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	encoded := base64.StdEncoding.EncodeToString([]byte("mypass"))
 	req := &events.LambdaFunctionURLRequest{
@@ -1193,7 +1193,7 @@ func TestHandler_updateProfile_DisplayNameEmailIs400(t *testing.T) {
 	mockAuth.On("UpdateUserProfile", mock.Anything, session.UserID, "Me <me@example.com>", "mypass", "").
 		Return(auth.ErrInvalidEmail)
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 	encoded := base64.StdEncoding.EncodeToString([]byte("mypass"))
 	req := &events.LambdaFunctionURLRequest{
 		Headers: map[string]string{"Authorization": "Bearer test-token"},

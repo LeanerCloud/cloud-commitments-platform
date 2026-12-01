@@ -55,6 +55,11 @@ func getDefaultRateLimits() map[string]RateLimitConfig {
 		// recovery code. Applied per IP AND per session user (#94), so rotating
 		// source IPs does not reset one account's guessing budget.
 		"mfa": NewRateLimitConfig(10, 15*60), // 10 attempts / 15 minutes / IP and / user (#94)
+		// password_reverify is the one budget for every "re-enter your current
+		// password" route (profile update, change password, API key creation),
+		// applied per IP and per session user, so a stolen session cannot
+		// guess the password by rotating IPs or by alternating routes.
+		"password_reverify": NewRateLimitConfig(10, 15*60), // 10 attempts / 15 minutes / IP and / user
 		// login_mfa is Login's TOTP / recovery-code leg, keyed per account email
 		// on top of the per-IP login bucket, so rotating source IPs does not
 		// reset one account's code-guessing budget (#442).

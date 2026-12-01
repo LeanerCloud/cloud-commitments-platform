@@ -79,7 +79,7 @@ func newAPIKeyRoundtripHandler(t *testing.T) (*Handler, *authtest.MockStore, **a
 	mockAuth.grantAdmin()
 
 	service := auth.NewService(auth.ServiceConfig{Store: store, CSRFKey: authtest.TestCSRFKey()})
-	return &Handler{auth: &realAPIKeyAuth{MockAuthService: mockAuth, service: service}}, store, stored
+	return &Handler{auth: &realAPIKeyAuth{MockAuthService: mockAuth, service: service}, rateLimiter: NewInMemoryRateLimiter()}, store, stored
 }
 
 func apiKeyRoundtripRequest(t *testing.T, h *Handler, method, body string) *events.LambdaFunctionURLResponse {

@@ -396,19 +396,35 @@ func (h *Handler) requireMFASession(ctx context.Context, req *events.LambdaFunct
 	if err != nil {
 		return nil, err
 	}
-	// checkRateLimitStrict refuses a nil limiter, so h.rateLimiter is set below.
-	if limitErr := h.checkRateLimitStrict(ctx, req, endpoint); limitErr != nil {
+	if limitErr := h.checkIPAndUserRateLimitStrict(ctx, req, session.UserID, endpoint); limitErr != nil {
 		return nil, limitErr
 	}
-	allowed, err := h.rateLimiter.AllowWithUser(ctx, session.UserID, endpoint)
+	return session, nil
+}
+
+// requirePasswordReverify applies the shared "password_reverify" budget, per
+// IP and per user and fail-closed, to a route that re-verifies the current
+// password. Call it before decoding or verifying the password.
+func (h *Handler) requirePasswordReverify(ctx context.Context, req *events.LambdaFunctionURLRequest, session *Session) error {
+	return h.checkIPAndUserRateLimitStrict(ctx, req, session.UserID, "password_reverify")
+}
+
+// checkIPAndUserRateLimitStrict spends one attempt of endpoint's bucket for the
+// client IP and then for userID. Both checks fail closed.
+func (h *Handler) checkIPAndUserRateLimitStrict(ctx context.Context, req *events.LambdaFunctionURLRequest, userID, endpoint string) error {
+	// checkRateLimitStrict refuses a nil limiter, so h.rateLimiter is set below.
+	if limitErr := h.checkRateLimitStrict(ctx, req, endpoint); limitErr != nil {
+		return limitErr
+	}
+	allowed, err := h.rateLimiter.AllowWithUser(ctx, userID, endpoint)
 	if err != nil {
 		logging.Errorf("ALERT: rate limiter error on credential endpoint %s for user %s; request denied (02-M1): %v",
-			endpoint, session.UserID, err)
-		return nil, NewClientError(503, "service temporarily unavailable, please try again later")
+			endpoint, userID, err)
+		return NewClientError(503, "service temporarily unavailable, please try again later")
 	}
 	if !allowed {
-		logging.Warnf("Rate limit exceeded for %s for user: %s", endpoint, session.UserID)
-		return nil, NewClientError(429, "too many requests, please try again later")
+		logging.Warnf("Rate limit exceeded for %s for user: %s", endpoint, userID)
+		return NewClientError(429, "too many requests, please try again later")
 	}
-	return session, nil
+	return nil
 }

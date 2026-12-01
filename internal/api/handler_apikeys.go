@@ -57,6 +57,10 @@ func (h *Handler) createAPIKey(ctx context.Context, req *events.LambdaFunctionUR
 		}
 	}
 
+	if limitErr := h.requirePasswordReverify(ctx, req, session); limitErr != nil {
+		return nil, limitErr
+	}
+
 	// Decode straight into the auth wire type so an explicit max_amount of 0
 	// reaches the explicit-zero check instead of being erased (issue #980).
 	var createReq auth.APICreateAPIKeyRequest

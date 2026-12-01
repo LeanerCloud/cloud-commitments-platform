@@ -20,6 +20,10 @@ func (h *Handler) updateProfile(ctx context.Context, req *events.LambdaFunctionU
 		return nil, err
 	}
 
+	if limitErr := h.requirePasswordReverify(ctx, req, session); limitErr != nil {
+		return nil, limitErr
+	}
+
 	// Parse request body
 	var profileReq ProfileUpdateRequest
 	err = json.Unmarshal([]byte(req.Body), &profileReq)
@@ -137,6 +141,10 @@ func (h *Handler) changePassword(ctx context.Context, req *events.LambdaFunction
 	session, err := h.requireSessionPrincipal(ctx, req)
 	if err != nil {
 		return nil, err
+	}
+
+	if limitErr := h.requirePasswordReverify(ctx, req, session); limitErr != nil {
+		return nil, limitErr
 	}
 
 	var pwdReq ChangePasswordRequest

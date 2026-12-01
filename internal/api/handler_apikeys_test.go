@@ -159,6 +159,8 @@ func TestHandler_createAPIKey_Success(t *testing.T) {
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 	mockAuth.grantAdmin()
 	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "admin").Return(true, nil)
+	mockRateLimiter.On("AllowWithIP", ctx, mock.Anything, "password_reverify").Return(true, nil).Maybe()
+	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "password_reverify").Return(true, nil).Maybe()
 
 	expectedResult := map[string]string{"api_key": "new-key-value", "key_id": "key-123"}
 	mockAuth.On("CreateAPIKeyAPI", ctx, "user-123", mock.Anything).Return(expectedResult, nil)
@@ -261,7 +263,7 @@ func TestHandler_createAPIKey_InvalidBody(t *testing.T) {
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 	mockAuth.grantAdmin()
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	req := &events.LambdaFunctionURLRequest{
 		Headers: map[string]string{
@@ -286,7 +288,7 @@ func TestHandler_createAPIKey_ServiceError(t *testing.T) {
 	mockAuth.grantAdmin()
 	mockAuth.On("CreateAPIKeyAPI", ctx, "user-123", mock.Anything).Return(nil, errors.New("creation failed"))
 
-	handler := &Handler{auth: mockAuth}
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
 
 	req := &events.LambdaFunctionURLRequest{
 		Headers: map[string]string{
@@ -326,6 +328,8 @@ func TestHandler_createAPIKey_WrongPassword(t *testing.T) {
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 	mockAuth.grantAdmin()
 	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "admin").Return(true, nil)
+	mockRateLimiter.On("AllowWithIP", ctx, mock.Anything, "password_reverify").Return(true, nil).Maybe()
+	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "password_reverify").Return(true, nil).Maybe()
 	mockAuth.On("CreateAPIKeyAPI", ctx, "user-123", mock.Anything).
 		Return(nil, fmt.Errorf("%w", auth.ErrAPIKeyInvalidPassword))
 
@@ -361,6 +365,8 @@ func TestHandler_createAPIKey_PasswordDecodedBeforeForwarding(t *testing.T) {
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 	mockAuth.grantAdmin()
 	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "admin").Return(true, nil)
+	mockRateLimiter.On("AllowWithIP", ctx, mock.Anything, "password_reverify").Return(true, nil).Maybe()
+	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "password_reverify").Return(true, nil).Maybe()
 	mockAuth.On("CreateAPIKeyAPI", ctx, "user-123", mock.MatchedBy(func(req auth.APICreateAPIKeyRequest) bool {
 		return req.Password == "correct-horse"
 	})).Return(map[string]string{"api_key": "new-key-value", "key_id": "key-123"}, nil)
@@ -399,6 +405,8 @@ func TestHandler_createAPIKey_ExpiresAtRequired(t *testing.T) {
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 	mockAuth.grantAdmin()
 	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "admin").Return(true, nil)
+	mockRateLimiter.On("AllowWithIP", ctx, mock.Anything, "password_reverify").Return(true, nil).Maybe()
+	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "password_reverify").Return(true, nil).Maybe()
 	mockAuth.On("CreateAPIKeyAPI", ctx, "user-123", mock.Anything).
 		Return(nil, fmt.Errorf("%w", auth.ErrAPIKeyExpiresAtRequired))
 
@@ -433,6 +441,8 @@ func TestHandler_createAPIKey_ExpiresAtTooFar(t *testing.T) {
 	mockAuth.On("ValidateSession", ctx, "test-token").Return(session, nil)
 	mockAuth.grantAdmin()
 	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "admin").Return(true, nil)
+	mockRateLimiter.On("AllowWithIP", ctx, mock.Anything, "password_reverify").Return(true, nil).Maybe()
+	mockRateLimiter.On("AllowWithUser", ctx, "user-123", "password_reverify").Return(true, nil).Maybe()
 	mockAuth.On("CreateAPIKeyAPI", ctx, "user-123", mock.Anything).
 		Return(nil, fmt.Errorf("%w", auth.ErrAPIKeyExpiresAtTooFar))
 

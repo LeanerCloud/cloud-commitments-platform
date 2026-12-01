@@ -239,6 +239,7 @@ func NewHandler(cfg HandlerConfig) *Handler {
 		"register",
 		"approve_cancel_public",
 		"mfa",
+		"password_reverify",
 		"login_mfa",
 	)
 

@@ -112,6 +112,18 @@ are the full record until the next release.
 
 ### Fixed
 
+- Profile update, password change and API key creation now share one throttled
+  check of the current password. Every request to the three routes, successful
+  or not, spends one of 10 per 15 minutes per client IP and per user, shared
+  across the routes, so an 11th profile save or API key creation in that
+  window, or from one shared office IP, gets a 429. The check fails
+  closed (503) if the limiter store errors. Wrong passwords also count toward
+  the login lockout: after 5 the account is locked for 15 minutes and these
+  routes answer 429 even for the correct password. The MFA setup and disable
+  password checks count the same way. A correct password does not clear the
+  count; a successful login does. The lock lifts after 15 minutes, but the
+  next wrong attempt locks again. Before, a stolen
+  session could guess the password on the profile route without limit.
 - The $10M purchase sanity cap now applies to the total commitment (upfront
   plus recurring cost over the term). It used to check upfront cost only, so a
   no-upfront purchase of any size passed. Such requests are refused with a 400
