@@ -154,9 +154,13 @@ func (f *completenessHTTP) savingsPlansResponse(input completenessRequest) (any,
 			commitments = append(commitments, "invalid")
 		}
 		for _, commitment := range commitments {
-			details = append(details, map[string]any{"HourlyCommitmentToPurchase": commitment,
+			detail := map[string]any{"HourlyCommitmentToPurchase": commitment,
 				"EstimatedMonthlySavingsAmount": "10", "UpfrontCost": "3",
-				"CurrentAverageHourlyOnDemandSpend": "4", "EstimatedSavingsPercentage": "25"})
+				"CurrentAverageHourlyOnDemandSpend": "4", "EstimatedSavingsPercentage": "25"}
+			if input.SavingsPlansType == "EC2_INSTANCE_SP" {
+				detail["SavingsPlansDetails"] = map[string]any{"InstanceFamily": "m5", "Region": "us-east-1"}
+			}
+			details = append(details, detail)
 		}
 	}
 	body := map[string]any{"SavingsPlansPurchaseRecommendation": map[string]any{
@@ -396,6 +400,9 @@ func assertSavingsPlansPersistence(t *testing.T, rows []config.RecommendationRec
 		require.Empty(t, row.Region)
 		require.Empty(t, row.ResourceType)
 		require.Empty(t, row.Engine)
+		if row.Service == "savings-plans-ec2instance" {
+			require.JSONEq(t, `{"instance_family":"m5","region":"us-east-1"}`, ec2SPIdentityDetails(t, row.Details))
+		}
 		require.Equal(t, fmt.Sprintf("aws|%s|%s||||%d|%s", scope, row.Service, row.Term, row.Payment), row.ID)
 		require.Contains(t, []int{1, 3}, row.Term)
 		require.Contains(t, []string{"no-upfront", "partial-upfront", "all-upfront"}, row.Payment)
@@ -472,4 +479,19 @@ func assertSavingsPlansRequests(t *testing.T, requests []completenessRequest, fa
 		}
 	}
 	require.ElementsMatch(t, expected, actual)
+}
+
+// ec2SPIdentityDetails picks the family and region out of a stored row's
+// details: the platform blanks the top-level identity, so these are the only
+// copy the purchase path has.
+func ec2SPIdentityDetails(t *testing.T, raw json.RawMessage) string {
+	t.Helper()
+	var d struct {
+		InstanceFamily string `json:"instance_family"`
+		Region         string `json:"region"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &d))
+	out, err := json.Marshal(d)
+	require.NoError(t, err)
+	return string(out)
 }

@@ -246,12 +246,13 @@ func (s *Scheduler) convertRecommendations(recs []common.Recommendation, provide
 		if rec.Account != "" {
 			sourceAccountID = new(rec.Account)
 		}
+		storedRegion, storedResourceType := config.StoredRecommendationIdentity(providerName, rec.CommitmentType, rec.Region, rec.ResourceType)
 		record := config.RecommendationRecord{
 			SourceAccountID:   sourceAccountID,
 			Provider:          providerName,
 			Service:           config.StoredRecommendationService(providerName, rec.Service),
-			Region:            rec.Region,
-			ResourceType:      rec.ResourceType,
+			Region:            storedRegion,
+			ResourceType:      storedResourceType,
 			Engine:            engine,
 			Details:           detailsBlob, // full ServiceDetails payload (issue #453)
 			AvailabilityZone:  zonalAvailabilityZone(rec.Details),

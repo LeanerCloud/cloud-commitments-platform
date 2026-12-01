@@ -267,6 +267,19 @@ func StoredRecommendationService(provider string, service common.ServiceType) st
 	return string(service)
 }
 
+// StoredRecommendationIdentity returns the region and resource type the
+// platform stores and keys a recommendation under. AWS Savings Plan recs are
+// stored with both blank (ids, upsert key, suppressions and bound plan
+// identities rely on it); family and region stay in the details JSON. A blank
+// ResourceType is never filtered by the library duplicate check, so any
+// future Savings Plan recfilter wiring must rebuild identity from details.
+func StoredRecommendationIdentity(provider string, commitment common.CommitmentType, region, resourceType string) (storedRegion, storedResourceType string) {
+	if provider == string(common.ProviderAWS) && commitment == common.CommitmentSavingsPlan {
+		return "", ""
+	}
+	return region, resourceType
+}
+
 // AppliesTo reports whether the suppression counts against a recommendation
 // on the same 6-tuple whose variant is v. A row without a variant (legacy)
 // applies to every variant, and a nil v (the rec's Details could not be read)
