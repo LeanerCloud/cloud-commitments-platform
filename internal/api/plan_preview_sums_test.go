@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -128,14 +129,50 @@ func TestSumPlanPreview_NoRecommendationsWhenStepOneNoMatch(t *testing.T) {
 	assert.Equal(t, reasonTargetMet, out.Steps[1].NoPurchase)
 }
 
-func TestSumPlanPreview_TargetMetEverywhereIsOKWithZeros(t *testing.T) {
-	out := sum(t, []simStep{{Step: 1, Outcome: simTargetMet}, {Step: 2, Outcome: simTargetMet}}, plainDates(2), nil)
-	require.Equal(t, amountOK, out.Status)
-	assert.Empty(t, out.Currency)
-	for _, s := range out.Steps {
-		assert.Equal(t, 0.0, *s.MonthlySavings)
-		assert.Equal(t, 0.0, *s.StepCommitmentTotal)
-		assert.Equal(t, reasonTargetMet, s.NoPurchase)
+func TestSumPlanPreview_StepOneTargetMetIsAnError(t *testing.T) {
+	_, err := sumPlanPreview([]simStep{{Step: 1, Outcome: simTargetMet}}, plainDates(1), weeklyRamp(1))
+	require.Error(t, err)
+}
+
+func TestSumPlanPreview_NonFiniteMoneyIsAnError(t *testing.T) {
+	_, err := sumPlanPreview([]simStep{buyStep(1, okRec(math.NaN(), 10, 5, 0))}, plainDates(1), weeklyRamp(1))
+	require.Error(t, err)
+	_, err = sumPlanPreview([]simStep{buyStep(1, okRec(1, math.Inf(1), 5, 0))}, plainDates(1), weeklyRamp(1))
+	require.Error(t, err)
+}
+
+func TestSumPlanPreview_NoRecommendationsOnlyWhenStepOneNoMatch(t *testing.T) {
+	noMatch := simStep{Step: 1, Outcome: simNoMatch}
+	out := sum(t, []simStep{noMatch, buyStep(2, okRec(1, 10, 5, 0))}, plainDates(2), nil)
+	assert.Equal(t, amountNoRecommendations, out.Status)
+	assert.Nil(t, out.Steps[1].MonthlySavings)
+	out = sum(t, []simStep{buyStep(1, okRec(1, 10, 5, 0)), {Step: 2, Outcome: simNoMatch}}, plainDates(2), nil)
+	assert.Equal(t, amountOK, out.Status)
+	assert.Equal(t, 1.0, *out.Steps[1].MonthlySavings)
+}
+
+func TestSumPlanPreview_StatusPrecedence(t *testing.T) {
+	noPrice := sumRec("aws", "rds", 1, nil, fp(5), 0, "USD")
+	noCur := okRec(1, 10, 5, 0)
+	noCur.CommitmentCurrency = ""
+	eur := okRec(1, 10, 5, 0)
+	eur.CommitmentCurrency = "EUR"
+	noMatch := simStep{Step: 1, Outcome: simNoMatch}
+	cases := []struct {
+		name string
+		sim  []simStep
+		want planAmountStatus
+	}{
+		{"incomplete over unknown", []simStep{buyStep(1, noPrice, noCur)}, amountIncompletePricing},
+		{"unknown over mixed", []simStep{buyStep(1, noCur, eur, okRec(1, 10, 5, 0))}, amountUnknownCurrency},
+		{"incomplete over mixed", []simStep{buyStep(1, noPrice, eur, okRec(1, 10, 5, 0))}, amountIncompletePricing},
+		{"no recommendations over incomplete", []simStep{noMatch, buyStep(2, noPrice)}, amountNoRecommendations},
+		{"no recommendations over unknown", []simStep{noMatch, buyStep(2, noCur)}, amountNoRecommendations},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			assert.Equal(t, c.want, sum(t, c.sim, plainDates(len(c.sim)), nil).Status)
+		})
 	}
 }
 

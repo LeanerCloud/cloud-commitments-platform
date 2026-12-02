@@ -30,8 +30,8 @@ const (
 )
 
 // planPreviewStepSums is the state after one step. Money fields are
-// cumulative cents, nil unless the response status is ok. Bought is this
-// step's recs after the Savings Plans rule, for the cash-flow metrics.
+// cumulative cents, except StepCommitmentTotal (this step's own), and nil unless
+// the response status is ok. Bought is this step's recs, for the cash-flow metrics.
 type planPreviewStepSums struct {
 	Date                time.Time
 	MonthlySavings      *float64
@@ -65,22 +65,18 @@ type moneyTotals struct{ savings, onDemand, commitment, upfront float64 }
 // sumPlanPreview aggregates the simulator output and B1c's dates into the
 // per-step cumulative money. It converts no currency and rebuilds no price.
 func sumPlanPreview(sim []simStep, dates []config.PlannedStep, ramp *config.RampSchedule) (planPreviewSums, error) {
-	if len(sim) != len(dates) {
-		return planPreviewSums{}, fmt.Errorf("plan preview sums: %d simulated steps but %d dates", len(sim), len(dates))
+	status, err := initialStatus(sim, dates)
+	if err != nil {
+		return planPreviewSums{}, err
 	}
-	out := planPreviewSums{Status: amountOK, Steps: make([]planPreviewStepSums, len(sim))}
-	if len(sim) > 0 && sim[0].Outcome == simNoMatch {
-		out.Status = amountNoRecommendations
-	}
+	out := planPreviewSums{Status: status, Steps: make([]planPreviewStepSums, len(sim))}
 	currencies := map[string]bool{}
 	var cum moneyTotals
 	for i, s := range sim {
 		st := planPreviewStepSums{Step: s.Step, Date: dates[i].Date, CumPercent: ramp.CumulativePercent(s.Step)}
 		bought := s.Recs
 		st.Bought = bought
-		switch {
-		case len(bought) > 0:
-		default:
+		if len(bought) == 0 {
 			st.NoPurchase = reasonTargetMet
 		}
 		var commit float64
@@ -92,6 +88,9 @@ func sumPlanPreview(sim []simStep, dates []config.PlannedStep, ramp *config.Ramp
 				continue
 			}
 			commit += rec.TotalCommitment()
+		}
+		if !cum.finite() {
+			return planPreviewSums{}, fmt.Errorf("plan preview sums: step %d money is not finite", s.Step)
 		}
 		st.MonthlySavings, st.OnDemandMonthly = cents(cum.savings), cents(cum.onDemand)
 		st.CommitmentMonthly, st.Upfront, st.StepCommitmentTotal = cents(cum.commitment), cents(cum.upfront), cents(commit)
@@ -108,6 +107,23 @@ func sumPlanPreview(sim []simStep, dates []config.PlannedStep, ramp *config.Ramp
 	return out, nil
 }
 
+// initialStatus rejects inputs that cannot come from the simulator and starts
+// at no_recommendations when step 1 found nothing, which is how the scheduler
+// reads a plan whose first step has no baseline.
+func initialStatus(sim []simStep, dates []config.PlannedStep) (planAmountStatus, error) {
+	switch {
+	case len(sim) != len(dates):
+		return "", fmt.Errorf("plan preview sums: %d simulated steps but %d dates", len(sim), len(dates))
+	case len(sim) == 0:
+		return amountOK, nil
+	case sim[0].Outcome == simTargetMet:
+		return "", errors.New("plan preview sums: step 1 cannot be target-met without a baseline")
+	case sim[0].Outcome == simNoMatch:
+		return amountNoRecommendations, nil
+	}
+	return amountOK, nil
+}
+
 // add takes one sized rec into the totals; false means its price is missing
 // and nothing was added.
 func (m *moneyTotals) add(rec *config.RecommendationRecord) bool {
@@ -119,6 +135,15 @@ func (m *moneyTotals) add(rec *config.RecommendationRecord) bool {
 	m.onDemand += od
 	m.commitment += *rec.MonthlyCost + rec.UpfrontCost/float64(rec.Term*12)
 	m.upfront += rec.UpfrontCost
+	return true
+}
+
+func (m moneyTotals) finite() bool {
+	for _, v := range []float64{m.savings, m.onDemand, m.commitment, m.upfront} {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return false
+		}
+	}
 	return true
 }
 
@@ -134,7 +159,7 @@ func cents(v float64) *float64 {
 	return &r
 }
 
-var statusRank = map[planAmountStatus]int{amountOK: 0, amountMixedCurrency: 1, amountUnknownCurrency: 2, amountIncompletePricing: 3, amountNoRecommendations: 4}
+var statusRank = map[planAmountStatus]int{amountOK: 0, amountMixedCurrency: 1, amountUnknownCurrency: 2, amountIncompletePricing: 3, amountNoRecommendations: 4, amountUnsupported: 5}
 
 func worseStatus(a, b planAmountStatus) planAmountStatus {
 	if statusRank[b] > statusRank[a] {
