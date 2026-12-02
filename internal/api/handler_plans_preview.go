@@ -4,13 +4,18 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 
+	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/auth"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
 	"github.com/aws/aws-lambda-go/events"
 )
 
-const maxPreviewTargetAccounts = maxPlanGroups
+const (
+	maxPreviewTargetAccounts = maxPlanGroups
+	planPreviewRateLimitKey  = "plan_preview"
+)
 
 // previewConstraints is the scope of a request before groups are bound, so the
 // constraint check does not depend on recommendation lookups: a group names its
@@ -30,6 +35,24 @@ func previewConstraints(req *PlanRequest, plan *config.PurchasePlan) ([]auth.Per
 	return []auth.PermissionConstraints{{AccountIDs: req.TargetAccounts, Providers: providers, Services: config.DerivePlanServices(scope), StrictScope: true}}, nil
 }
 
+// checkPlanPreviewRateLimit spends one of the user's plan_preview requests. Like
+// the admin bucket it fails open when the limiter errors: a preview is read-only.
+func (h *Handler) checkPlanPreviewRateLimit(ctx context.Context, userID string) error {
+	if h.rateLimiter == nil {
+		return nil
+	}
+	allowed, err := h.rateLimiter.AllowWithUser(ctx, userID, planPreviewRateLimitKey)
+	if err != nil {
+		logging.Warnf("rate limiter error on plan preview (user %s): %v", userID, err)
+		return nil
+	}
+	if !allowed {
+		return NewClientErrorWithHeaders(http.StatusTooManyRequests, "too many requests, please slow down", nil,
+			map[string]string{"Retry-After": strconv.Itoa(getDefaultRateLimits()[planPreviewRateLimitKey].WindowSecs)})
+	}
+	return nil
+}
+
 // previewPlan prices a plan from the create body without storing anything. The
 // amounts are recommendation data, so the caller needs view:recommendations,
 // access to every target account and a view:recommendations grant whose own
@@ -37,6 +60,10 @@ func previewConstraints(req *PlanRequest, plan *config.PurchasePlan) ([]auth.Per
 // services. The plan is built disarmed: the arm rules do not apply to a preview.
 func (h *Handler) previewPlan(ctx context.Context, httpReq *events.LambdaFunctionURLRequest) (any, error) {
 	session, err := h.requirePermission(ctx, httpReq, auth.ActionView, auth.ResourceRecommendations)
+	if err != nil {
+		return nil, err
+	}
+	err = h.checkPlanPreviewRateLimit(ctx, session.UserID)
 	if err != nil {
 		return nil, err
 	}

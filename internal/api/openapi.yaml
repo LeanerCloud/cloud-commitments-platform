@@ -688,8 +688,8 @@ paths:
         target account, and a view:recommendations grant whose provider, service
         and account constraints cover the plan. At most 200 target accounts (400).
         404 means a target account does not exist or is outside the caller's
-        scope; 409 a bound group entry that is inconsistent. 429 is documented for
-        the rate limit that is added separately and is not returned yet. Plans the preview cannot price
+        scope; 409 a bound group entry that is inconsistent. At most 60 requests
+        per minute per user; the 429 carries Retry-After. Plans the preview cannot price
         (already started, no veto window, unsupported settings) answer 200 with
         amount_status unsupported and no steps.
       parameters:
