@@ -79,6 +79,26 @@ describe('plan preview controller', () => {
     expect(p(1).signal?.aborted).toBe(false);
   });
 
+  test('a reply to a request cancelled by going idle is dropped', async () => {
+    const c = createPlanPreviewController(opts);
+    c.trigger(); await fire();
+    current = body(80, { target_accounts: [] }); c.trigger();
+    p(0).resolve(resp()); await flush();
+    expect(last()).toEqual({ kind: 'idle', reason: 'no_accounts' });
+  });
+
+  test('a superseded request that rejects with AbortError neither warns nor replaces loading', async () => {
+    mockPreview.mockImplementation((_b, signal) => new Promise((_res, rej) => {
+      signal?.addEventListener('abort', () => rej(new DOMException('Aborted', 'AbortError')));
+    }));
+    const c = createPlanPreviewController(opts);
+    c.trigger(); await fire();
+    c.trigger(); await fire();
+    expect(last()).toEqual({ kind: 'loading' });
+    expect(states.some(st => st.kind === 'fallback')).toBe(false);
+    expect(consoleWarn).not.toHaveBeenCalled();
+  });
+
   test('going idle aborts the in-flight request', async () => {
     const c = createPlanPreviewController(opts);
     c.trigger(); await fire();
@@ -104,6 +124,12 @@ describe('plan preview controller', () => {
       expect(last()).toEqual({ kind: 'idle', reason });
     });
 
+    test('a complete custom ramp is sent', async () => {
+      current = body(80, { ramp_schedule: 'custom', custom_step_percent: 20, custom_interval_days: 7 });
+      createPlanPreviewController(opts).trigger();
+      await fire();
+      expect(mockPreview).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('expected failures fall back silently', () => {
@@ -114,6 +140,28 @@ describe('plan preview controller', () => {
       expect(last()).toEqual({ kind: 'fallback', reason: 'unavailable' });
       expect(consoleErr).not.toHaveBeenCalled();
       expect(consoleWarn).not.toHaveBeenCalled();
+    });
+
+    test.each([[400], [409]])('status %i falls back with one fixed warning', async status => {
+      const c = createPlanPreviewController(opts);
+      for (let i = 0; i < 2; i++) { c.trigger(); await fire(); p(i).reject({ status, message: 'x' }); await flush(); }
+      expect(last()).toEqual({ kind: 'fallback', reason: 'unavailable' });
+      expect(consoleErr).not.toHaveBeenCalled();
+      expect(consoleWarn).toHaveBeenCalledTimes(1);
+    });
+
+    test('403 becomes idle no_permission without a warning', async () => {
+      createPlanPreviewController(opts).trigger(); await fire();
+      p(0).reject({ status: 403, message: 'x' }); await flush();
+      expect(last()).toEqual({ kind: 'idle', reason: 'no_permission' });
+      expect(consoleWarn).not.toHaveBeenCalled();
+    });
+
+    test.each([[null], [undefined], ['x']])('a non-object 2xx body (%p) falls back and never sticks on loading', async body2 => {
+      createPlanPreviewController(opts).trigger(); await fire();
+      p(0).resolve(body2 as unknown as PlanPreviewResponse); await flush();
+      expect(last()).toEqual({ kind: 'fallback', reason: 'unavailable' });
+      expect(consoleWarn).toHaveBeenCalledTimes(1);
     });
 
     test('an unexpected exception maps to unavailable with one fixed warning', async () => {
@@ -127,6 +175,42 @@ describe('plan preview controller', () => {
   });
 
   describe('429', () => {
+    test('a 429 during an armed debounce sends nothing inside the window', async () => {
+      const c = createPlanPreviewController(opts);
+      c.trigger(); await fire();
+      current = body(55); c.trigger();
+      p(0).reject({ status: 429, retryAfterSeconds: 30 }); await flush();
+      await fire(PREVIEW_DEBOUNCE_MS * 3);
+      expect(mockPreview).toHaveBeenCalledTimes(1);
+      await fire(30000);
+      expect(mockPreview).toHaveBeenCalledTimes(2);
+      expect(sent(1).target_coverage).toBe(55);
+    });
+
+    test('a second 429 leaves exactly one resume timer', async () => {
+      const c = createPlanPreviewController(opts);
+      c.trigger(); await fire();
+      p(0).reject({ status: 429, retryAfterSeconds: 10 }); await flush();
+      expect(jest.getTimerCount()).toBe(1);
+      await fire(10000);
+      expect(mockPreview).toHaveBeenCalledTimes(2);
+      p(1).reject({ status: 429, retryAfterSeconds: 10 }); await flush();
+      await fire(10000);
+      expect(mockPreview).toHaveBeenCalledTimes(3);
+      await fire(30000);
+      expect(mockPreview).toHaveBeenCalledTimes(3);
+    });
+
+    test('idle reasons win over rate_limited during a pause', async () => {
+      const c = createPlanPreviewController(opts);
+      c.trigger(); await fire();
+      p(0).reject({ status: 429, retryAfterSeconds: 30 }); await flush();
+      current = body(80, { target_accounts: [] }); c.trigger();
+      expect(last()).toEqual({ kind: 'idle', reason: 'no_accounts' });
+      current = body(); c.trigger();
+      expect(last()).toEqual({ kind: 'fallback', reason: 'rate_limited', retryAfterSeconds: 30 });
+    });
+
     test('falls back, pauses, then allows one request with the latest form', async () => {
       const c = createPlanPreviewController(opts);
       c.trigger(); await fire();
@@ -191,6 +275,14 @@ describe('plan preview controller', () => {
       c.destroy();
       await fire(10000);
       expect(mockPreview).toHaveBeenCalledTimes(1);
+    });
+
+    test('trigger after destroy does nothing', async () => {
+      const c = createPlanPreviewController(opts);
+      c.destroy();
+      c.trigger(); await fire();
+      expect(mockPreview).not.toHaveBeenCalled();
+      expect(states).toHaveLength(0);
     });
   });
 
