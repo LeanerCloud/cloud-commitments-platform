@@ -168,6 +168,8 @@
     white-space: nowrap;
 }
 
+.chart-table td:last-child { white-space: normal; text-align: left; min-width: 14rem; }
+
 .chart-table th[scope="row"],
 .chart-table thead th:first-child {
     text-align: left;
