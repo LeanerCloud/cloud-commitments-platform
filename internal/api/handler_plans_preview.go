@@ -10,6 +10,26 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 )
 
+const maxPreviewTargetAccounts = maxPlanGroups
+
+// previewConstraints is the scope of a request before groups are bound, so the
+// constraint check does not depend on recommendation lookups: a group names its
+// provider and service itself.
+func previewConstraints(req *PlanRequest, plan *config.PurchasePlan) ([]auth.PermissionConstraints, error) {
+	scope := &config.PurchasePlan{Services: plan.Services}
+	if len(req.Groups) > 0 {
+		scope.Services = make(map[string]config.ServiceConfig, len(req.Groups))
+		for _, g := range req.Groups {
+			scope.Services[g.Provider+"/"+g.Service] = config.ServiceConfig{Provider: g.Provider, Service: g.Service}
+		}
+	}
+	providers, err := config.DerivePlanProviders(scope)
+	if err != nil {
+		return nil, fmt.Errorf("plan preview: derive providers: %w", err)
+	}
+	return []auth.PermissionConstraints{{AccountIDs: req.TargetAccounts, Providers: providers, Services: config.DerivePlanServices(scope), StrictScope: true}}, nil
+}
+
 // previewPlan prices a plan from the create body without storing anything. The
 // amounts are recommendation data, so the caller needs view:recommendations,
 // access to every target account and a view:recommendations grant whose own
@@ -28,32 +48,44 @@ func (h *Handler) previewPlan(ctx context.Context, httpReq *events.LambdaFunctio
 	if err != nil {
 		return nil, err
 	}
+	if len(req.TargetAccounts) > maxPreviewTargetAccounts {
+		return nil, NewClientError(http.StatusBadRequest, fmt.Sprintf("target_accounts: at most %d accounts", maxPreviewTargetAccounts))
+	}
 	err = h.requireAccountsAccess(ctx, session, req.TargetAccounts)
 	if err != nil {
 		return nil, err
 	}
 	req.Enabled, req.AutoPurchase = false, false
 	plan := req.toPurchasePlan()
-	err = h.bindPlanGroups(ctx, req, plan)
+	constraints, err := previewConstraints(req, plan)
 	if err != nil {
 		return nil, err
 	}
-	err = plan.RampSchedule.Validate()
+	err = h.requirePermissionConstraints(ctx, session, auth.ActionView, auth.ResourceRecommendations, constraints)
 	if err != nil {
-		return nil, NewClientError(http.StatusBadRequest, fmt.Sprintf("validation error: %s", err))
+		return nil, err
 	}
-	err = plan.CheckBoundKeys()
-	if err != nil {
-		return nil, NewClientError(http.StatusConflict, err.Error())
-	}
-	providers, err := config.DerivePlanProviders(plan)
-	if err != nil {
-		return nil, fmt.Errorf("plan preview: derive providers: %w", err)
-	}
-	err = h.requirePermissionConstraints(ctx, session, auth.ActionView, auth.ResourceRecommendations,
-		[]auth.PermissionConstraints{{AccountIDs: req.TargetAccounts, Providers: providers, Services: config.DerivePlanServices(plan), StrictScope: true}})
+	err = h.bindPreviewPlan(ctx, req, plan)
 	if err != nil {
 		return nil, err
 	}
 	return buildPlanPreview(ctx, h.scheduler, h.config, plan, req.TargetAccounts, plan.CreatedAt)
+}
+
+func (h *Handler) bindPreviewPlan(ctx context.Context, req *PlanRequest, plan *config.PurchasePlan) error {
+	err := h.bindPlanGroups(ctx, req, plan)
+	if err != nil {
+		return err
+	}
+	// The name is ignored; Validate needs one.
+	plan.Name = "preview"
+	err = plan.Validate()
+	if err != nil {
+		return NewClientError(http.StatusBadRequest, fmt.Sprintf("validation error: %s", err))
+	}
+	err = plan.CheckBoundKeys()
+	if err != nil {
+		return NewClientError(http.StatusConflict, err.Error())
+	}
+	return nil
 }

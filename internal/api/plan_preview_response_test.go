@@ -64,7 +64,11 @@ func floats(out *PlanPreviewResponse, pick func(PlanPreviewStep) *float64) []flo
 
 // 100 units, 80% over 4 weekly steps buy 20 units each: 2000/month on-demand, 600 savings, 16800 upfront per step.
 func TestBuildPlanPreview_FourStepWeeklyPlanEndToEnd(t *testing.T) {
-	src, st := e2eFixture(e2eRDS(100))
+	// a huge rec in an account the plan does not target must not reach any figure
+	elsewhere, od := e2eRDS(1000), 1e9
+	other := "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+	elsewhere.ID, elsewhere.ResourceType, elsewhere.CloudAccountID, elsewhere.OnDemandCost = "aws|rds|other", "db.m5.large", &other, &od
+	src, st := e2eFixture(e2eRDS(100), elsewhere)
 	req := e2eRequest(80)
 	out, err := buildPlanPreview(t.Context(), src, st, e2ePlan(req), req.TargetAccounts, e2eNow)
 	require.NoError(t, err)
@@ -148,5 +152,28 @@ func TestBuildPlanPreview_UnpriceablePlansAreUnsupportedWithNoSteps(t *testing.T
 		assert.Equal(t, amountUnsupported, out.AmountStatus, name)
 		assert.Empty(t, out.Steps, name)
 		assert.NotEmpty(t, out.Note, name)
+	}
+}
+
+// A matching rec that floors to zero units at every step is still part of the baseline, so its price and currency count.
+func TestBuildPlanPreview_BaselineOnlyRecsStillGateTheStatus(t *testing.T) {
+	small := func(mutate func(*config.RecommendationRecord)) config.RecommendationRecord {
+		r := e2eRDS(1)
+		r.ID, r.ResourceType, r.UpfrontCost = "aws|rds|small", "db.t3.micro", 10
+		mutate(&r)
+		return r
+	}
+	for name, c := range map[string]struct {
+		mutate func(*config.RecommendationRecord)
+		want   planAmountStatus
+	}{
+		"unpriced":         {func(r *config.RecommendationRecord) { r.OnDemandCost = nil }, amountIncompletePricing},
+		"other currency":   {func(r *config.RecommendationRecord) { r.CommitmentCurrency = "EUR" }, amountMixedCurrency},
+		"unknown currency": {func(r *config.RecommendationRecord) { r.CommitmentCurrency = "" }, amountUnknownCurrency},
+	} {
+		out := e2ePreview(t, e2eRequest(80), e2eRDS(100), small(c.mutate))
+		assert.Equal(t, c.want, out.AmountStatus, name)
+		assert.Nil(t, out.BaselineOnDemandMonthly, name)
+		assert.Nil(t, out.Steps[3].MonthlySavings, name)
 	}
 }

@@ -165,7 +165,7 @@ func cents(v float64) *float64 {
 	return &r
 }
 
-var statusRank = map[planAmountStatus]int{amountOK: 0, amountMixedCurrency: 1, amountUnknownCurrency: 2, amountIncompletePricing: 3, amountNoRecommendations: 4, amountUnsupported: 5}
+var statusRank = map[planAmountStatus]int{amountOK: 0, amountMixedCurrency: 1, amountUnknownCurrency: 2, amountIncompletePricing: 3, amountNoRecommendations: 4, amountNothingToBuy: 4, amountUnsupported: 5}
 
 func worseStatus(a, b planAmountStatus) planAmountStatus {
 	if statusRank[b] > statusRank[a] {

@@ -102,6 +102,47 @@ func TestPreviewPlan_GrantConstraintsApplyStrictly(t *testing.T) {
 	assert.Zero(t, f.src.calls)
 }
 
+func TestPreviewPlan_ConstraintsCoverAccountsAndAreStrict(t *testing.T) {
+	elsewhere := "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+	for name, c := range map[string]auth.PermissionConstraints{
+		"other account": {AccountIDs: []string{elsewhere}},
+		"region only":   {Regions: []string{"us-east-1"}},
+	} {
+		c := c
+		f := newPreviewFixture(t, []auth.Permission{{Action: auth.ActionView, Resource: auth.ResourceRecommendations, Constraints: &c}}, nil, e2eRDS(100))
+		_, err := f.call(previewBody(80, "weekly-25pct", ""))
+		requireStatus(t, err, 403)
+		assert.Zero(t, f.src.calls, name)
+	}
+}
+
+func TestPreviewPlan_GrantConstrainedToTheTargetAccountIsAllowed(t *testing.T) {
+	grant := []auth.Permission{{Action: auth.ActionView, Resource: auth.ResourceRecommendations,
+		Constraints: &auth.PermissionConstraints{AccountIDs: []string{e2eAcct}, Providers: []string{"aws"}}}}
+	out, err := newPreviewFixture(t, grant, nil, e2eRDS(100)).call(previewBody(80, "weekly-25pct", ""))
+	require.NoError(t, err)
+	assert.Equal(t, amountOK, out.AmountStatus)
+}
+
+func TestPreviewPlan_RefusesBadInputWith400(t *testing.T) {
+	f := newPreviewFixture(t, viewRecs, nil, e2eRDS(100))
+	ids := make([]string, maxPreviewTargetAccounts+1)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("%08d-aaaa-aaaa-aaaa-aaaaaaaaaaaa", i)
+	}
+	tooMany, err := json.Marshal(ids)
+	require.NoError(t, err)
+	for name, extra := range map[string]string{
+		"bogus payment": `,"payment":"bogus"`, "unknown provider": `,"provider":"nope"`, "negative term": `,"term":-1`,
+		"negative notify days": `,"notification_days_before":-5`, "huge notify days": `,"notification_days_before":100000`,
+		"too many accounts": `,"target_accounts":` + string(tooMany),
+	} {
+		_, err := f.call(previewBody(80, "weekly-25pct", extra))
+		requireStatus(t, err, 400)
+		assert.Zero(t, f.src.calls, name)
+	}
+}
+
 func TestPreviewPlan_RefusesBadBodiesBeforeReading(t *testing.T) {
 	f := newPreviewFixture(t, viewRecs, nil, e2eRDS(100))
 	for name, body := range map[string]string{
