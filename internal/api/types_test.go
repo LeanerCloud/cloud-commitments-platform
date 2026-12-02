@@ -274,3 +274,27 @@ func TestDecodePlanRequest_RampSchedule(t *testing.T) {
 		})
 	}
 }
+
+func TestPlanRequest_toPurchasePlan_NextExecutionDate(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		req  PlanRequest
+		days int
+	}{
+		{"default immediate", PlanRequest{}, 1},
+		{"immediate preset", PlanRequest{RampSchedule: "immediate"}, 1},
+		{"weekly preset", PlanRequest{RampSchedule: "weekly-25pct"}, 7},
+		{"monthly preset", PlanRequest{RampSchedule: "monthly-10pct"}, 30},
+		{"custom interval 0 defaults to 7", PlanRequest{RampSchedule: "custom"}, 7},
+		{"custom interval 1", PlanRequest{RampSchedule: "custom", CustomIntervalDays: 1}, 1},
+		{"custom interval 3", PlanRequest{RampSchedule: "custom", CustomIntervalDays: 3}, 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plan := tt.req.toPurchasePlan()
+			require.NotNil(t, plan.NextExecutionDate)
+			assert.Equal(t, plan.CreatedAt.AddDate(0, 0, tt.days), *plan.NextExecutionDate)
+		})
+	}
+}

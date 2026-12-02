@@ -89,7 +89,7 @@ func (r *PlanRequest) toPurchasePlan() *config.PurchasePlan {
 
 	plan.RampSchedule = r.buildRampSchedule(now)
 	plan.Services = r.buildServiceConfig()
-	plan.NextExecutionDate = r.calculateNextExecutionDate(now, plan.RampSchedule)
+	plan.NextExecutionDate = plan.RampSchedule.FirstExecutionDate(now)
 
 	return plan
 }
@@ -170,19 +170,4 @@ func (r *PlanRequest) buildServiceConfig() map[string]config.ServiceConfig {
 			Coverage: coverage,
 		},
 	}
-}
-
-// calculateNextExecutionDate determines the next execution date based on ramp schedule.
-func (r *PlanRequest) calculateNextExecutionDate(now time.Time, schedule config.RampSchedule) *time.Time {
-	var nextDate time.Time
-
-	if schedule.Type == "immediate" {
-		nextDate = now.AddDate(0, 0, 1) // Schedule for tomorrow
-	} else if schedule.StepIntervalDays > 0 {
-		nextDate = now.AddDate(0, 0, schedule.StepIntervalDays)
-	} else {
-		return nil
-	}
-
-	return &nextDate
 }

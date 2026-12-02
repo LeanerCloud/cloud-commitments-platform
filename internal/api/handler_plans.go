@@ -126,20 +126,13 @@ func (h *Handler) attachPlanHealth(ctx context.Context, plans []config.PurchaseP
 	return result
 }
 
-// calculateNextExecutionDate calculates the next execution date for a plan.
+// calculateNextExecutionDate fills a nil read-time date; unlike create, a missing interval means tomorrow.
 func calculateNextExecutionDate(plan *config.PurchasePlan, now time.Time) *time.Time {
-	var nextDate time.Time
-	if plan.RampSchedule.Type == "immediate" {
-		// For immediate, schedule for tomorrow
-		nextDate = now.AddDate(0, 0, 1)
-	} else if plan.RampSchedule.StepIntervalDays > 0 {
-		// For other schedules, use the step interval from now
-		nextDate = now.AddDate(0, 0, plan.RampSchedule.StepIntervalDays)
-	} else {
-		// Default to tomorrow
-		nextDate = now.AddDate(0, 0, 1)
+	if next := plan.RampSchedule.FirstExecutionDate(now); next != nil {
+		return next
 	}
-	return &nextDate
+	tomorrow := now.AddDate(0, 0, 1)
+	return &tomorrow
 }
 
 // mapCreatePlanStorageError keeps storage details out of API responses.

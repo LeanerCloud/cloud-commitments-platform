@@ -1127,6 +1127,16 @@ func TestCalculateNextExecutionDate(t *testing.T) {
 			expected: now.AddDate(0, 0, 7),
 		},
 		{
+			name: "step interval 1",
+			plan: &config.PurchasePlan{
+				RampSchedule: config.RampSchedule{
+					Type:             "custom",
+					StepIntervalDays: 1,
+				},
+			},
+			expected: now.AddDate(0, 0, 1),
+		},
+		{
 			name: "default to tomorrow",
 			plan: &config.PurchasePlan{
 				RampSchedule: config.RampSchedule{
