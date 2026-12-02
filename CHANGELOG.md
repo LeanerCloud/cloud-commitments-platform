@@ -64,6 +64,10 @@ are the full record until the next release.
 
 ### Changed
 
+- The legend of the "Potential savings range per service" chart on Home can
+  now be used with the keyboard, and this browser remembers which layers you
+  hid.
+
 - The plans API (create, PUT and PATCH) now refuses with 400 (code
   `auto_purchase_requires_cap`) any write that newly leaves a plan enabled with
   auto-purchase on and no `max_step_commitment`, including re-enabling a

@@ -8,6 +8,7 @@
 import { mockShowToast, mockConfirmDialog, mockGroupRecsByCell, mockPageLevelRange, mockFormatSavingsRange, resetDashboardState } from './dashboard-harness';
 import { Chart } from 'chart.js';
 import * as api from '../api';
+import { localStorageMock } from './setup';
 
 describe('Dashboard Module', () => {
   beforeEach(() => {
@@ -285,11 +286,102 @@ describe('Dashboard Module', () => {
         expect(totalLine).toMatch(/\$400/);
       });
 
+      describe('keyboard legend with remembered layers', () => {
+        type FakeChart = { data: { datasets: { label: string; hidden?: boolean }[] }; options: unknown; canvas: unknown; config: { type: string }; destroy: jest.Mock; update: jest.Mock; isDatasetVisible: (i: number) => boolean; setDatasetVisibility: (i: number, v: boolean) => void };
+        const store = new Map<string, string>();
+        const KEY = 'cudly.legend.home-savings-by-service';
+        const chartMock = Chart as unknown as jest.Mock;
+
+        // Mirrors Chart.js: visibility lives on a per-dataset-object meta, so swapping datasets drops it.
+        function installFakeChart(): void {
+          chartMock.mockImplementation((canvas: unknown, cfg: { type: string; data: FakeChart['data']; options: unknown }) => {
+            const meta = new WeakMap<object, boolean>();
+            const c: FakeChart = {
+              data: cfg.data, options: cfg.options, canvas, config: { type: cfg.type }, destroy: jest.fn(), update: jest.fn(),
+              isDatasetVisible: (i) => { const d = c.data.datasets[i]!; return meta.has(d) ? !meta.get(d) : !d.hidden; },
+              setDatasetVisibility: (i, v) => { meta.set(c.data.datasets[i]!, !v); },
+            };
+            return c;
+          });
+        }
+        afterEach(() => { chartMock.mockImplementation(() => ({ destroy: jest.fn() })); });
+        const host = (): HTMLElement => document.getElementById('savings-by-service-legend') as HTMLElement;
+        const chips = (): HTMLButtonElement[] => Array.from(host().querySelectorAll('button'));
+        const pressed = (): (string | null)[] => chips().map((b) => b.getAttribute('aria-pressed'));
+        const liveChart = (): FakeChart => chartMock.mock.results[chartMock.mock.results.length - 1]!.value as FakeChart;
+
+        beforeEach(() => {
+          store.clear();
+          localStorageMock.getItem.mockImplementation((k: string) => store.get(k) ?? null);
+          localStorageMock.setItem.mockImplementation((k: string, v: string) => { store.set(k, v); });
+          installFakeChart();
+          buildDOM();
+          const legend = document.createElement('div');
+          legend.id = 'savings-by-service-legend';
+          document.getElementById('savings-by-service-section')?.prepend(legend);
+        });
+
+        test('chip labels equal the dataset labels', () => {
+          renderSavingsByService([rec('ec2', 500)]);
+          const dsLabels = liveChart().data.datasets.map((d) => d.label);
+          expect(chips().map((b) => b.textContent)).toEqual(dsLabels);
+          expect(host().getAttribute('aria-label')).toBe('Savings by service legend');
+        });
+
+        test('a hidden layer survives a filter re-render and a theme repaint', async () => {
+          renderSavingsByService([rec('ec2', 500)]);
+          chips()[1]!.click();
+          expect(pressed()).toEqual(['true', 'false', 'true']);
+          renderSavingsByService([rec('ec2', 500), rec('rds', 300)]);
+          expect(pressed()).toEqual(['true', 'false', 'true']);
+          expect(liveChart().isDatasetVisible(1)).toBe(false);
+          document.documentElement.setAttribute('data-theme', 'dark');
+          await new Promise((r) => setTimeout(r, 0));
+          document.documentElement.removeAttribute('data-theme');
+          expect(pressed()).toEqual(['true', 'false', 'true']);
+          expect(liveChart().isDatasetVisible(1)).toBe(false);
+        });
+
+        test('stored hidden layers apply on first render without any click', () => {
+          store.set(KEY, JSON.stringify(['Upside']));
+          renderSavingsByService([rec('ec2', 500)]);
+          expect(pressed()).toEqual(['true', 'true', 'false']);
+          expect(liveChart().data.datasets[2]?.hidden).toBe(true);
+          expect(liveChart().isDatasetVisible(2)).toBe(false);
+        });
+
+        test('toggling persists, and focus stays on the chip after a keyboard activation', () => {
+          renderSavingsByService([rec('ec2', 500)]);
+          const chip = chips()[0]!;
+          chip.focus();
+          // jsdom does not turn Enter/Space into a click as browsers do for a native button.
+          chip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+          chip.click();
+          expect(JSON.parse(store.get(KEY) ?? '[]')).toEqual(['Current / Committed']);
+          expect(document.activeElement).toBe(chip);
+          expect(chip.getAttribute('aria-pressed')).toBe('false');
+        });
+
+        test('the empty state clears the legend', () => {
+          renderSavingsByService([rec('ec2', 500)]);
+          renderSavingsByService([]);
+          expect(chips()).toHaveLength(0);
+          expect(host().classList.contains('hidden')).toBe(true);
+        });
+
+        test('tooltip Total still sums every layer while one is hidden', () => {
+          store.set(KEY, JSON.stringify(['Lowest option']));
+          renderSavingsByService([rec('ec2', 500)]);
+          const opts = liveChart().options as { plugins: { tooltip: { callbacks: { label: (ctx: { label: string }) => string[] } } } };
+          expect(opts.plugins.tooltip.callbacks.label({ label: 'ec2' }).find((l) => l.startsWith('Total:'))).toMatch(/\$500/);
+        });
+      });
+
       describe('one colour per layer, matching the legend (#189)', () => {
         type ChartCfg = {
           data: { labels: string[]; datasets: { label: string; backgroundColor: unknown }[] };
           options: {
-            plugins: { legend: { labels: { generateLabels?: unknown } } };
+            plugins: { legend: { display?: boolean } };
             scales: { x: { title?: { display?: boolean } } };
           };
         };
@@ -298,7 +390,7 @@ describe('Dashboard Module', () => {
           return calls[calls.length - 1]?.[1] as ChartCfg;
         };
 
-        test('each layer is one colour on every bar, so the default legend swatch matches it', () => {
+        test('each layer is one colour on every bar, so the legend swatch matches it', () => {
           buildDOM();
           renderSavingsByService(
             [rec('ec2', 100), rec('ec2', 500, 3), rec('rds', 300), rec('elasticache', 80)],
@@ -311,10 +403,10 @@ describe('Dashboard Module', () => {
             'Lowest option': savingsLayerColors().lowestOption,
             Upside: savingsLayerColors().upside,
           });
-          // A single string (not a per-bar array) is what Chart.js's default
-          // legend draws, so swatch and bars cannot diverge.
+          // A single string (not a per-bar array) is what the legend swatch
+          // reads, so swatch and bars cannot diverge.
           for (const d of cfg.data.datasets) expect(typeof d.backgroundColor).toBe('string');
-          expect(cfg.options.plugins.legend.labels.generateLabels).toBeUndefined();
+          expect(cfg.options.plugins.legend.display).toBe(false);
         });
 
         test('rebuilds with the new layer colours when the color scheme changes (#699)', async () => {

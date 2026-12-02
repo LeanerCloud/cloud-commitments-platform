@@ -3,12 +3,17 @@ import { formatCurrency } from '../utils';
 import type { ServiceSavings, LocalRecommendation } from '../types';
 import { serviceLabel } from '../lib/service-labels';
 import { upsertChart } from '../modules/chart-utils';
+import { mountChartLegend, readHidden } from '../lib/chart-legend';
 import { setChartSummary, renderChartTable, removeChartTable } from '../lib/chart-a11y';
 import { applyChartDefaults, chartColor } from '../lib/chart-theme';
 import { dashboardState } from './dashboardState';
 import { SAVINGS_BY_SERVICE_MAX, segmentGap, SERVICE_CHART_COMPACT_PX, SERVICE_CHART_ROW_PX, SERVICE_CHART_CHROME_PX, SAVINGS_UNSCALED_NOTE, SAVINGS_BY_SERVICE_TABLE_ID, savingsLayerColors } from './chartShared';
 import { watchTheme } from './themeWatch';
 import { computeServiceStatsFromRecs } from './serviceStats';
+
+const LEGEND_HOST_ID = 'savings-by-service-legend';
+const LEGEND_STORAGE_KEY = 'cudly.legend.home-savings-by-service';
+const LAYER_LABELS = ['Current / Committed', 'Lowest option', 'Upside'];
 
 /**
  * Render the single merged per-service savings chart (issues #769 + #908).
@@ -41,6 +46,7 @@ export function renderSavingsByService(
 ): void {
   const canvas = document.getElementById('savings-by-service-chart') as HTMLCanvasElement | null;
   const emptyEl = document.getElementById('savings-by-service-empty');
+  const legendHost = document.getElementById(LEGEND_HOST_ID);
   const section = document.getElementById('savings-by-service-section');
   if (!canvas) return;
   dashboardState.lastSavingsByServiceArgs = [recs, byService, filterDesc];
@@ -95,6 +101,9 @@ export function renderSavingsByService(
     note?.classList.add('hidden');
     dashboardState.savingsByServiceChart?.destroy();
     dashboardState.savingsByServiceChart = null;
+    dashboardState.savingsByServiceLegend?.destroy();
+    dashboardState.savingsByServiceLegend = null;
+    legendHost?.classList.add('hidden');
     canvas.classList.add('hidden');
     removeChartTable(SAVINGS_BY_SERVICE_TABLE_ID);
     if (emptyEl) {
@@ -163,6 +172,8 @@ export function renderSavingsByService(
   applyChartDefaults(Chart.defaults);
   // #747: update in place so a filter change doesn't replay the entry animation.
   watchTheme();
+  const hiddenLayers = readHidden(LEGEND_STORAGE_KEY, LAYER_LABELS);
+  const layerHidden = (label: string): boolean => hiddenLayers.has(label);
   dashboardState.savingsByServiceChart = upsertChart(dashboardState.savingsByServiceChart, canvas, {
     type: 'bar',
     data: {
@@ -173,6 +184,7 @@ export function renderSavingsByService(
         // stacked bars determines bottom-to-top rendering.
         {
           label: 'Current / Committed',
+          hidden: layerHidden('Current / Committed'),
           data: currentData,
           backgroundColor: layerColors.current,
           borderRadius: { topLeft: 4, topRight: 0, bottomLeft: 4, bottomRight: 0 },
@@ -181,6 +193,7 @@ export function renderSavingsByService(
         },
         {
           label: 'Lowest option',
+          hidden: layerHidden('Lowest option'),
           data: lowestOptionData,
           backgroundColor: layerColors.lowestOption,
           borderRadius: { topLeft: 0, topRight: 0, bottomLeft: 0, bottomRight: 0 },
@@ -189,6 +202,7 @@ export function renderSavingsByService(
         },
         {
           label: 'Upside',
+          hidden: layerHidden('Upside'),
           data: upsideData,
           backgroundColor: layerColors.upside,
           borderRadius: { topLeft: 0, topRight: 4, bottomLeft: 0, bottomRight: 4 },
@@ -204,13 +218,7 @@ export function renderSavingsByService(
       // instead of rotated slugs under narrow columns.
       indexAxis: 'y',
       plugins: {
-        legend: {
-          display: true,
-          position: 'top',
-          align: 'start',
-          // Default swatches: each one is its dataset's single bar colour.
-          labels: { boxWidth: 12 },
-        },
+        legend: { display: false },
         tooltip: {
           callbacks: {
             title: (items) => serviceLabel(items[0]?.label ?? ''),
@@ -273,4 +281,16 @@ export function renderSavingsByService(
       },
     },
   });
+  const chart = dashboardState.savingsByServiceChart;
+  if (legendHost) {
+    legendHost.classList.remove('hidden');
+    if (dashboardState.savingsByServiceLegend) dashboardState.savingsByServiceLegend.refresh(chart);
+    else {
+      dashboardState.savingsByServiceLegend = mountChartLegend(legendHost, chart, {
+        label: 'Savings by service legend',
+        storageKey: LEGEND_STORAGE_KEY,
+        labels: LAYER_LABELS,
+      });
+    }
+  }
 }

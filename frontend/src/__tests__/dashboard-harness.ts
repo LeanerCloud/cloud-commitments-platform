@@ -130,6 +130,7 @@ import { setupSavingsTrendHandlers } from '../dashboardflow/trend';
 export function resetDashboardState(): void {
   dashboardState.savingsTrendChart = null;
   dashboardState.savingsByServiceChart = null;
+  dashboardState.savingsByServiceLegend = null;
   dashboardState.lastSavingsByServiceArgs = null;
   const b90 = document.createElement('button');
   b90.className = 'trend-range';
