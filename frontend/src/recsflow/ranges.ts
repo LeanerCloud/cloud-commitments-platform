@@ -72,8 +72,8 @@ export interface PageLevelRange {
  *                      upfront, not paired with the savingsMax variant)
  *   paybackMonthsMin = sum of per-cell best-payback variant upfronts /
  *                      sum of their gross savings (grossMonthlySavings).  Each cell independently
- *                      picks the variant with the lowest upfront/savings
- *                      ratio. Using independent cross-extrema
+ *                      picks the variant with the lowest upfront/gross
+ *                      savings ratio. Using independent cross-extrema
  *                      (upfrontMin / savingsMax) is NOT attainable when a
  *                      cell's lowest-upfront variant ≠ its highest-savings
  *                      variant — it would imply buying one impossible

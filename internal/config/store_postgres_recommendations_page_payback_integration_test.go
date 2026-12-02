@@ -26,19 +26,49 @@ func TestPostgresStoreDB_PageStoredRecommendations_TotalAmortizedUpfront(t *test
 		{ID: "d", Provider: "azure", Service: "compute", Region: "westeurope", ResourceType: "D2s_v3", Term: 1, Payment: "upfront", Savings: 100, UpfrontCost: 1200},
 		{ID: "e", Provider: "gcp", Service: "computeengine", Region: "us-central1", ResourceType: "n2-standard-2", Term: 1, Payment: "monthly", Savings: 100},
 		{ID: "f", Provider: "aws", Service: "ec2", Region: "eu-west-1", ResourceType: "t3.micro", Term: 1, Payment: "no-upfront", Savings: 100},
+		{ID: "g", Provider: "aws", Service: "ec2", Region: "ap-south-1", ResourceType: "t3.small", Term: 1, Payment: "all-upfront", Savings: 100, UpfrontCost: -12},
 	}
-	var want float64
-	rules := make([]RecommendationOverrideRule, 0, len(recs))
-	for i := range recs {
-		want += recs[i].AmortizedUpfrontMonthly()
-		rules = append(rules, RecommendationOverrideRule{Key: AccountConfigKey("", recs[i].Provider, recs[i].Service)})
-	}
+	rules := pagePaybackRules(recs)
 	require.NoError(t, store.UpsertRecommendations(ctx, time.Now(), recs, nil))
+
+	stored, err := store.ListStoredRecommendations(ctx, RecommendationFilter{})
+	require.NoError(t, err)
+	var want float64
+	for i := range stored {
+		want += stored[i].AmortizedUpfrontMonthly()
+	}
 
 	page, err := store.PageStoredRecommendations(ctx, RecommendationPageQuery{Rules: rules, Limit: 10})
 	require.NoError(t, err)
 	require.Empty(t, page.Fallback)
-	assert.Equal(t, 6, page.TotalCount)
+	assert.Equal(t, 7, page.TotalCount)
 	assert.InDelta(t, 300, want, 1e-9)
 	assert.InDelta(t, want, page.TotalAmortizedUpfront, 1e-9)
+}
+
+// A fractional term is not one the Go decoder reads as an int, so the SQL page
+// must hand the request to the Go scan instead of totalling it.
+func TestPostgresStoreDB_PageStoredRecommendations_FractionalTermFallsBack(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	store := &PostgresStore{db: testhelpers.RequireMigratedDatabase(ctx, t, getTestMigrationsPath()).DB}
+
+	recs := []RecommendationRecord{
+		{ID: "a", Provider: "aws", Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", Term: 1, Payment: "all-upfront", Savings: 100, UpfrontCost: 1200},
+	}
+	require.NoError(t, store.UpsertRecommendations(ctx, time.Now(), recs, nil))
+	_, err := store.db.Exec(ctx, `UPDATE recommendations SET payload = jsonb_set(payload, '{term}', '1.5')`)
+	require.NoError(t, err)
+
+	page, err := store.PageStoredRecommendations(ctx, RecommendationPageQuery{Rules: pagePaybackRules(recs), Limit: 10})
+	require.NoError(t, err)
+	assert.NotEmpty(t, page.Fallback)
+}
+
+func pagePaybackRules(recs []RecommendationRecord) []RecommendationOverrideRule {
+	rules := make([]RecommendationOverrideRule, 0, len(recs))
+	for i := range recs {
+		rules = append(rules, RecommendationOverrideRule{Key: AccountConfigKey("", recs[i].Provider, recs[i].Service)})
+	}
+	return rules
 }

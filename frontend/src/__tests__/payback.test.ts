@@ -57,6 +57,12 @@ describe('pageLevelRange payback', () => {
     expect(Number.isFinite(neg.paybackMonthsMax)).toBe(true);
   });
 
+  test('deliberately, small negative savings give a payback longer than the term', () => {
+    // gross = -50 + 1200/12 = 50, so 1200 / 50 = 24 months on a 12-month term.
+    const plr = pageLevelRange(groupRecsByCell([mkRec({ ...ec2, savings: -50, upfront_cost: 1200 })]));
+    expect(plr.paybackMonthsMax).toBeCloseTo(24, 9);
+  });
+
   test('mixed variants sum gross savings across cells and terms', () => {
     const groups = groupRecsByCell([
       mkRec({ ...ec2, id: 'a', savings: 100, upfront_cost: 1200 }),
