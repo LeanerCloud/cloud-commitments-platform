@@ -77,6 +77,9 @@ func (h *Handler) loadViewableExecution(ctx context.Context, req *events.LambdaF
 		// masked as 404s (issue #976).
 		return nil, fmt.Errorf("failed to get execution: %w", err)
 	}
+	if execution == nil {
+		return nil, NewClientError(404, "execution not found")
+	}
 
 	scope, err := h.getAccountScope(ctx, session)
 	if err != nil {
