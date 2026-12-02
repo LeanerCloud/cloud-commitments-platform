@@ -93,6 +93,7 @@ func TestInsuranceRecommendation_IneligibleStoredRecommendationIs422(t *testing.
 	require.True(t, ok, "got %v", err)
 	require.Equal(t, 422, ce.code)
 	require.Zero(t, r.vend.itemCalls)
+	require.Zero(t, r.h.insurance.(*recProvider).keys)
 }
 
 func TestInsuranceRecommendation_UnknownIDIs404WithoutVendorCall(t *testing.T) {
