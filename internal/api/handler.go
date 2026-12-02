@@ -242,6 +242,7 @@ func NewHandler(cfg HandlerConfig) *Handler {
 		"password_reverify",
 		"login_mfa",
 		planPreviewRateLimitKey,
+		insuranceQuoteRateLimitKey,
 	)
 
 	return h

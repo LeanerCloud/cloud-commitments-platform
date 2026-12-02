@@ -37,6 +37,7 @@ func getDefaultRateLimits() map[string]RateLimitConfig {
 		"api_general":           NewRateLimitConfig(300, 60),   // 300 requests / minute / IP
 		"admin":                 NewRateLimitConfig(30, 60),    // 30 / minute / user
 		"plan_preview":          NewRateLimitConfig(60, 60),    // 60 / minute / user
+		"insurance_quote":       NewRateLimitConfig(30, 60),    // 30 / minute / user
 		"approve_cancel_public": NewRateLimitConfig(30, 60),    // 30 / minute / IP for public approve/cancel/reject
 		// forgot_password_ip caps one client's total volume across addresses:
 		// the per-email forgot_password bucket lets a caller walk many

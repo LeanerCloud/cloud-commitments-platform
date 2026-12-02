@@ -35,23 +35,28 @@ func (h *Handler) getInsuranceStatus(ctx context.Context, req *events.LambdaFunc
 }
 
 func (h *Handler) requireInsuranceAccess(ctx context.Context, req *events.LambdaFunctionURLRequest) error {
+	_, err := h.insuranceSession(ctx, req)
+	return err
+}
+
+func (h *Handler) insuranceSession(ctx context.Context, req *events.LambdaFunctionURLRequest) (*Session, error) {
 	session, err := h.requirePermission(ctx, req, "view", "recommendations")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	scope, err := h.getAccountScope(ctx, session)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !scope.AllowsAll() {
-		return errNotFound
+		return nil, errNotFound
 	}
 	if gErr := h.requirePermissionConstraints(ctx, session, auth.ActionView, auth.ResourceRecommendations,
 		[]auth.PermissionConstraints{auth.GlobalConstraints()}); gErr != nil {
 		if ce, ok := IsClientError(gErr); ok && ce.code == 403 {
-			return errNotFound
+			return nil, errNotFound
 		}
-		return gErr
+		return nil, gErr
 	}
-	return nil
+	return session, nil
 }

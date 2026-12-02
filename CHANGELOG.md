@@ -69,6 +69,7 @@ are the full record until the next release.
   shows Archera's figures for the row you are buying, as of the last refresh,
   and hides them if the quote does not match that row. The quote is optional, never changes the
   purchase, and is not a bindable quote or a guarantee.
+- Archera quote requests are limited to 30 per minute per user.
 
 ### Changed
 

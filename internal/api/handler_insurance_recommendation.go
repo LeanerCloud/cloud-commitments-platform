@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/insurance"
+	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
 	"github.com/aws/aws-lambda-go/events"
 
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/archera"
@@ -15,7 +18,28 @@ import (
 // insuranceRecommendationTimeout bounds secret resolution and the vendor reads. A var so tests can shorten it.
 var insuranceRecommendationTimeout = 20 * time.Second
 
-const quoteBuildStage = "build"
+const (
+	quoteBuildStage            = "build"
+	insuranceQuoteRateLimitKey = "insurance_quote"
+)
+
+// checkInsuranceQuoteRateLimit spends one of the user's insurance_quote requests: a quote is a vendor call (one
+// per paged line-item read plus one comparison). Fails open when the limiter errors, as plan_preview does.
+func (h *Handler) checkInsuranceQuoteRateLimit(ctx context.Context, userID string) error {
+	if h.rateLimiter == nil {
+		return nil
+	}
+	allowed, err := h.rateLimiter.AllowWithUser(ctx, userID, insuranceQuoteRateLimitKey)
+	if err != nil {
+		logging.Warnf("rate limiter error on insurance quote (user %s): %v", userID, err)
+		return nil
+	}
+	if !allowed {
+		return NewClientErrorWithHeaders(http.StatusTooManyRequests, "too many requests, please try again later", nil,
+			map[string]string{"Retry-After": strconv.Itoa(getDefaultRateLimits()[insuranceQuoteRateLimitKey].WindowSecs)})
+	}
+	return nil
+}
 
 // getInsuranceRecommendation returns the Archera quote for one stored
 // recommendation. Same gate as the plan-wide comparison (view:recommendations,
@@ -24,10 +48,16 @@ const quoteBuildStage = "build"
 // with no exact vendor line item is a 200 with status "unavailable" and no
 // figures; an ambiguous match is a 409 rather than a guess.
 func (h *Handler) getInsuranceRecommendation(ctx context.Context, req *events.LambdaFunctionURLRequest, id string) (*archera.RecommendationComparisonDTO, error) {
-	if err := h.requireInsuranceAccess(ctx, req); err != nil {
+	session, err := h.insuranceSession(ctx, req)
+	if err != nil {
 		return nil, err
 	}
-	if err := validateUUID(id); err != nil {
+	err = h.checkInsuranceQuoteRateLimit(ctx, session.UserID)
+	if err != nil {
+		return nil, err
+	}
+	err = validateUUID(id)
+	if err != nil {
 		return nil, err
 	}
 	stored, _, err := h.scheduler.GetRecommendationByID(ctx, id)
@@ -45,6 +75,10 @@ func (h *Handler) getInsuranceRecommendation(ctx context.Context, req *events.La
 	if err != nil {
 		return nil, err
 	}
+	return h.quoteResponse(stored.ID, identity, quote)
+}
+
+func (h *Handler) quoteResponse(id string, identity *archera.RecommendationIdentity, quote *insurance.RecommendationQuote) (*archera.RecommendationComparisonDTO, error) {
 	switch quote.Status {
 	case insurance.QuoteStatusQuote:
 		return quote.Comparison, nil
@@ -53,7 +87,7 @@ func (h *Handler) getInsuranceRecommendation(ctx context.Context, req *events.La
 	case insurance.QuoteStatusIneligible:
 		return nil, errRecommendationNotEligible
 	}
-	return h.unavailableQuote(stored.ID, identity, quote.Reason)
+	return h.unavailableQuote(id, identity, quote.Reason)
 }
 
 // unavailableQuote renders the figure-free 200 body: the library returns only the reason, so the empty DTO

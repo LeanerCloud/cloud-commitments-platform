@@ -160,7 +160,9 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '429':
-          description: Vendor rate limit; Retry-After is present only for a positive vendor delay, rounded up to seconds.
+          description: >
+            Per-user limit of 30 quotes per minute (Retry-After: 60), checked before any vendor call,
+            or a vendor rate limit (Retry-After only for a positive vendor delay, rounded up to seconds).
           headers:
             Retry-After:
               description: Seconds before retrying; no automatic retry is performed.
