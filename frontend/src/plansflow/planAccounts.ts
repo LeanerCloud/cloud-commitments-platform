@@ -13,6 +13,9 @@ export function renderPlanAccountChips(): void {
   const container = document.getElementById('plan-accounts-selected');
   if (!container) return;
   container.textContent = '';
+  const n = plansState.planSelectedAccounts.length;
+  const count = document.getElementById('plan-accounts-count');
+  if (count) count.textContent = `${n} ${n === 1 ? 'account' : 'accounts'} selected`;
   plansState.planSelectedAccounts.forEach(acct => {
     const label = `${acct.name} (${acct.external_id})`;
     const chip = document.createElement('span');

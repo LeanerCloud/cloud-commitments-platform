@@ -1018,17 +1018,17 @@
                     <form id="plan-form">
                         <input type="hidden" id="plan-id">
                         <div class="plan-editor-settings">
-                    <div class="form-section">
-                        <h3>Plan details</h3>
+                    <fieldset class="plan-form-card">
+                        <legend>Plan</legend>
                         <label>Plan name: <input type="text" id="plan-name" required placeholder="Monthly EC2 RI Purchase"></label>
-                    </div>
+                    </fieldset>
 
-                    <div class="form-section">
-                        <h3>Purchase configuration</h3>
+                    <fieldset class="plan-form-card">
+                        <legend>Purchase</legend>
                         <p id="plan-selection-groups-intro" class="help-text" hidden>This plan buys the selected recommendations, in these groups:</p>
                         <ul id="plan-selection-groups" class="help-text" aria-label="Selected recommendation groups" hidden></ul>
-                        <div id="plan-service-fields">
-                            <div class="form-row">
+                        <div class="plan-card-grid">
+                            <div id="plan-service-fields">
                                 <label>Provider:
                                     <select id="plan-provider">
                                         <option value="aws">AWS</option>
@@ -1066,8 +1066,6 @@
                                         </optgroup>
                                     </select>
                                 </label>
-                            </div>
-                            <div class="form-row">
                                 <label>Term:
                                     <select id="plan-term">
                                         <option value="1">1 Year</option>
@@ -1075,14 +1073,14 @@
                                     </select>
                                 </label>
                             </div>
+                            <label>Target coverage (%): <input type="number" id="plan-coverage" value="80" min="0" max="100" inputmode="decimal" autocomplete="off"></label>
                         </div>
-                        <label>Target coverage (%): <input type="number" id="plan-coverage" value="80" min="0" max="100" inputmode="decimal" autocomplete="off"></label>
-                    </div>
+                        <div id="plan-filters-notice" class="form-section hidden" role="note" aria-label="Plan filters"></div>
+                    </fieldset>
 
-                    <div id="plan-filters-notice" class="form-section hidden" role="note" aria-label="Plan filters"></div>
-
-                    <div class="form-section">
-                        <h3>Target accounts <span aria-hidden="true" class="required-asterisk">*</span></h3>
+                    <fieldset class="plan-form-card">
+                        <legend>Target accounts <span aria-hidden="true" class="required-asterisk">*</span></legend>
+                        <span id="plan-accounts-count" class="plan-count-chip" role="status" aria-live="polite">0 accounts selected</span>
                         <p class="help-text">Required. Select at least one account this plan will purchase for. The Save button stays disabled until you add one.</p>
                         <div class="plan-accounts-search">
                             <input type="text" id="plan-account-search" placeholder="Search accounts to add...">
@@ -1090,7 +1088,7 @@
                         </div>
                         <div id="plan-accounts-selected" class="selected-accounts"></div>
                         <input type="hidden" id="plan-account-ids" value="">
-                    </div>
+                    </fieldset>
 
                     <div class="form-section">
                         <h3>Ramp-up schedule</h3>

@@ -289,6 +289,20 @@ label.ramp-option {
 }
 @media (max-width: 480px) { #plan-modal .modal-content { --modal-pad: 12px; } }
 
+.plan-form-card { position: relative; min-width: 0; margin: 0 0 var(--cudly-sp-5); padding: var(--cudly-sp-4); background: var(--cudly-surface); border: 1px solid var(--cudly-border); border-radius: var(--cudly-r-lg); }
+.plan-form-card > legend { float: left; width: 100%; padding: 0; margin: 0 0 var(--cudly-sp-3); font-size: var(--cudly-fs-md); font-weight: var(--cudly-fw-semibold); color: var(--cudly-primary); }
+.plan-form-card > :not(legend) { clear: both; }
+.plan-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cudly-sp-3); }
+.plan-card-grid > #plan-service-fields:not([hidden]) { display: contents; }
+.plan-form-card label { margin-bottom: 0; }
+.plan-card-grid label { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.plan-form-card :is(select, input:is([type=text], [type=number])) { width: 100%; box-sizing: border-box; height: 2.5rem; background: var(--cudly-surface); color: var(--cudly-text); }
+#plan-selection-groups { padding-left: var(--cudly-sp-5); margin: 0 0 var(--cudly-sp-3); }
+.plan-form-card .form-section { margin: var(--cudly-sp-3) 0 0; padding: 0; border: 0; }
+.plan-count-chip { position: absolute; top: var(--cudly-sp-4); right: var(--cudly-sp-4); padding: 0 var(--cudly-sp-2); font-size: var(--cudly-fs-xs); color: var(--cudly-text-muted); background: var(--cudly-info-bg); border: 1px solid var(--cudly-border); border-radius: var(--cudly-r-full); }
+@media (max-width: 479px) { .plan-count-chip { position: static; display: block; width: fit-content; margin-bottom: var(--cudly-sp-3); } }
+@media (max-width: 359px) { .plan-card-grid { grid-template-columns: minmax(0, 1fr); } }
+
 #plan-advanced-settings { border-top: 1px solid var(--cudly-border); margin-top: 16px; padding-top: 16px; }
 #plan-advanced-settings > summary, #plan-editor-panel summary { cursor: pointer; padding: 8px 0; }
 #plan-editor-panel p { line-height: 1.5; margin: 12px 0; }
