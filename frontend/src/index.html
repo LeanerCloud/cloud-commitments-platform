@@ -1127,6 +1127,37 @@
                         </div>
                     </fieldset>
 
+                    <fieldset class="plan-form-card" id="plan-automation-card">
+                        <legend>Automation</legend>
+                        <div class="plan-auto-checkbox">
+                            <input type="checkbox" id="plan-auto-purchase" aria-describedby="plan-auto-purchase-desc">
+                            <div>
+                                <label for="plan-auto-purchase">Auto-Purchase for this plan</label>
+                                <p id="plan-auto-purchase-desc" class="help-text">Runs each step on its date without per-step approval.</p>
+                            </div>
+                        </div>
+                        <div class="plan-card-grid">
+                            <div class="plan-auto-field">
+                                <label for="plan-max-step-commitment">Maximum commitment per step (USD)</label>
+                                <input type="text" id="plan-max-step-commitment" inputmode="decimal" autocomplete="off" aria-describedby="plan-max-step-commitment-help">
+                                <small id="plan-max-step-commitment-help" class="help-text">Amount in US dollars ($). Total commitment over the full term, including upfront and recurring costs. Optional for manual plans; required for Auto-Purchase.</small>
+                            </div>
+                            <div class="plan-auto-field">
+                                <label for="plan-notify-days">Notify days before</label>
+                                <input type="number" id="plan-notify-days" value="3" min="1" max="30" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-describedby="plan-notify-days-help">
+                                <small id="plan-notify-days-help" class="help-text">Send email notification this many days before each scheduled purchase.</small>
+                            </div>
+                        </div>
+                        <p id="plan-auto-purchase-state" role="status">Global Auto-Purchase state is unavailable.</p>
+                        <div class="plan-automation-enabled">
+                            <label for="plan-enabled">Enabled</label>
+                            <label class="toggle-label">
+                                <input type="checkbox" id="plan-enabled" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </fieldset>
+
                     <details id="plan-advanced-settings">
                         <summary>Advanced settings</summary>
                         <div class="form-section">
@@ -1140,51 +1171,6 @@
                             <label>Description: <textarea id="plan-description" disabled aria-describedby="plan-description-help"></textarea></label>
                             <p id="plan-description-help" class="help-text">Descriptions are unavailable and are not saved.</p>
                         </div>
-                    <div class="form-section">
-                        <h3>Automation settings</h3>
-                        <p id="plan-auto-purchase-state" role="status">Global Auto-Purchase state is unavailable.</p>
-                        <div class="setting-row">
-                            <div class="setting-info">
-                                <label for="plan-max-step-commitment">Maximum commitment per step (USD)</label>
-                                <small id="plan-max-step-commitment-help">Amount in US dollars ($). Total commitment over the full term, including upfront and recurring costs. Optional for manual plans; required for Auto-Purchase.</small>
-                            </div>
-                            <div class="setting-input">
-                                <input type="text" id="plan-max-step-commitment" inputmode="decimal" autocomplete="off" aria-describedby="plan-max-step-commitment-help">
-                            </div>
-                        </div>
-                        <div class="setting-row">
-                            <div class="setting-info">
-                                <label for="plan-auto-purchase">Auto-Purchase</label>
-                                <span class="info-icon"><svg class="icon icon-info" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span class="tooltip-text">Automatically execute purchases according to the schedule. You'll receive email notifications before each purchase.</span></span>
-                            </div>
-                            <div class="setting-input">
-                                <label class="toggle-label">
-                                    <input type="checkbox" id="plan-auto-purchase">
-                                    <span class="slider"></span>
-                                </label>
-                            </div>
-                        </div>
-                        <div class="setting-row">
-                            <div class="setting-info">
-                                <label for="plan-notify-days">Notify days before</label>
-                                <span class="info-icon"><svg class="icon icon-info" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span class="tooltip-text">Send email notification this many days before each scheduled purchase.</span></span>
-                            </div>
-                            <div class="setting-input">
-                                <input type="number" id="plan-notify-days" value="3" min="1" max="30" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
-                            </div>
-                        </div>
-                        <div class="setting-row">
-                            <div class="setting-info">
-                                <label for="plan-enabled">Enabled</label>
-                            </div>
-                            <div class="setting-input">
-                                <label class="toggle-label">
-                                    <input type="checkbox" id="plan-enabled" checked>
-                                    <span class="slider"></span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
                     </details>
 
                         </div>

@@ -48,20 +48,18 @@ for (const width of [1280, 390]) {
     await page.goto('/plans');
     await page.locator('[data-action="edit-plan"]').click();
     const cap = page.getByLabel('Maximum commitment per step (USD)', { exact: true });
-    await page.locator('#plan-advanced-settings summary').click();
     await expect(cap).toHaveValue('100.1');
     await expect(page.locator('#plan-auto-purchase-state')).toContainText('is off');
     await cap.fill('100.10');
-    await page.locator('.toggle-label').filter({ has: page.locator('#plan-auto-purchase') }).click();
+    await page.locator('#plan-auto-purchase').click();
     await expect(page.locator('#plan-auto-purchase')).toBeChecked();
     await page.getByRole('button', { name: 'Save plan', exact: true }).click();
     await expect(page.locator('#plan-modal')).toBeHidden();
     expect(writes[0]).toMatchObject({ max_step_commitment: 100.10, auto_purchase: true });
 
     await page.locator('[data-action="edit-plan"]').click();
-    await page.locator('#plan-advanced-settings summary').click();
     await expect(cap).toHaveValue('100.1');
-    await page.locator('.toggle-label').filter({ has: page.locator('#plan-auto-purchase') }).click();
+    await page.locator('#plan-auto-purchase').click();
     await expect(page.locator('#plan-auto-purchase')).not.toBeChecked();
     await cap.fill('');
     await page.getByRole('button', { name: 'Save plan', exact: true }).click();

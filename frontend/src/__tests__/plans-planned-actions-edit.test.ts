@@ -365,18 +365,11 @@ describe('Plans Module', () => {
       expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error', message: expect.stringContaining('commitment') }));
     });
 
-    test.each(['', '1.005'])('opens Advanced settings and focuses the cap on invalid cap %j', async (value) => {
-      const form = document.getElementById('plan-form')!;
-      const advanced = document.createElement('details');
-      advanced.id = 'plan-advanced-settings';
-      advanced.appendChild(document.getElementById('plan-max-step-commitment')!);
-      form.appendChild(advanced);
+    test.each(['', '1.005'])('focuses the cap on invalid cap %j', async (value) => {
       const cap = document.getElementById('plan-max-step-commitment') as HTMLInputElement;
       cap.value = value;
-      advanced.open = false;
       await savePlan({ preventDefault: jest.fn() } as unknown as Event);
       expect(api.createPlan).not.toHaveBeenCalled();
-      expect(advanced.open).toBe(true);
       expect(document.activeElement).toBe(cap);
     });
 

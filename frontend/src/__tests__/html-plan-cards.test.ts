@@ -10,10 +10,10 @@ describe('plan dialog cards', () => {
     return hit;
   };
 
-  test('first four sections are fieldset cards in order', () => {
+  test('first five sections are fieldset cards in order', () => {
     const titles = Array.from(document.querySelectorAll('#plan-form fieldset.plan-form-card > legend'))
       .map((l) => l.textContent?.trim().replace(/\s*\*$/, ''));
-    expect(titles).toEqual(['Plan', 'Purchase', 'Target accounts', 'Ramp-up schedule']);
+    expect(titles).toEqual(['Plan', 'Purchase', 'Target accounts', 'Ramp-up schedule', 'Automation']);
   });
 
   test('fields live in their card, in visual order', () => {
@@ -49,5 +49,26 @@ describe('ramp-up card', () => {
     }
     expect(ramp.querySelector('#custom-ramp-config #ramp-step-percent')).not.toBeNull();
     expect(ramp.querySelector('#custom-ramp-config #ramp-interval-days')).not.toBeNull();
+  });
+});
+
+describe('automation card', () => {
+  beforeEach(setupHtmlDom);
+
+  test('holds the auto-purchase checkbox, cap, notify days and enabled outside Advanced', () => {
+    const card = document.querySelector('#plan-form fieldset#plan-automation-card')!;
+    expect(card.querySelector(':scope > legend')?.textContent?.trim()).toBe('Automation');
+    for (const id of ['plan-auto-purchase', 'plan-max-step-commitment', 'plan-notify-days', 'plan-enabled', 'plan-auto-purchase-state']) {
+      expect(card.querySelector(`#${id}`)).not.toBeNull();
+      expect(document.querySelector('#plan-advanced-settings')!.querySelector(`#${id}`)).toBeNull();
+    }
+    const box = card.querySelector<HTMLInputElement>('#plan-auto-purchase')!;
+    expect(box.type).toBe('checkbox');
+    expect(box.checked).toBe(false);
+    expect(card.querySelector('label[for=plan-auto-purchase]')?.textContent).toBe('Auto-Purchase for this plan');
+    const described = box.getAttribute('aria-describedby')!;
+    expect(card.querySelector(`#${described}`)?.textContent).toContain('without per-step approval');
+    expect(box.closest('.toggle-label')).toBeNull();
+    expect(document.querySelector('#plan-advanced-settings #plan-payment')).not.toBeNull();
   });
 });

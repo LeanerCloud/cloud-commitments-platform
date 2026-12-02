@@ -39,7 +39,6 @@ test('Create plan keeps out-of-range ramp and notify values and refuses them on 
   expect(posts).toHaveLength(0);
   await step.fill('20');
 
-  await modal.locator('#plan-advanced-settings summary').click();
   const notify = modal.locator('#plan-notify-days');
   await notify.fill('0');
   await save.click();

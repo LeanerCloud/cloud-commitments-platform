@@ -75,9 +75,6 @@ export async function savePlan(e: Event): Promise<void> {
   try {
     maxStepCommitment = parsePlanStepCap(capInput?.value.trim() ?? '', autoPurchase);
   } catch (error) {
-    // The cap lives in the collapsed Advanced settings; reveal it so the error has a target.
-    const advanced = document.getElementById('plan-advanced-settings') as HTMLDetailsElement | null;
-    if (advanced) advanced.open = true;
     capInput?.focus();
     showToast({ message: (error as Error).message, kind: 'error' });
     return;

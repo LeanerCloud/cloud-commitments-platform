@@ -64,13 +64,12 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
         await expect(panel.locator('.schedule-preview-scroll')).toHaveAttribute('role', 'region');
         await parent.locator('#plan-account-search').fill('AWS');
         await parent.locator('.account-suggestion-item').first().click(); await expect(parent.locator('button[type="submit"]')).toBeEnabled();
-        await summary.click();
-        await parent.locator('#plan-notify-days').fill('1.5'); await summary.click();
+        await parent.locator('#plan-notify-days').fill('1.5');
         await parent.locator('button[type="submit"]').click();
-        await expect(advanced).toHaveAttribute('open', '');
+        await expect(advanced).not.toHaveAttribute('open', '');
         await expect(parent.locator('#plan-notify-days')).toBeFocused();
         expect(await parent.locator('#plan-notify-days').evaluate(element => element.validity.stepMismatch)).toBe(true);
-        await parent.locator('#plan-notify-days').fill('3'); await summary.click();
+        await parent.locator('#plan-notify-days').fill('3');
         await parent.locator('#plan-name').fill(''); await parent.locator('button[type="submit"]').click();
         await expect(advanced).not.toHaveAttribute('open', '');
         await expect(parent.locator('#plan-name')).toBeFocused(); await parent.locator('#plan-name').fill('Capacity ladder');

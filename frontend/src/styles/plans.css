@@ -324,8 +324,19 @@ label.ramp-option {
 @media (max-width: 479px) { .plan-count-chip { position: static; display: block; width: fit-content; margin-bottom: var(--cudly-sp-3); } }
 @media (max-width: 1279px) { .ramp-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 360px) { .ramp-options { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 359px) { .plan-card-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 359px) { .plan-card-grid { grid-template-columns: minmax(0, 1fr); } .plan-auto-field { grid-row: auto; grid-template-rows: none; } }
 
+.plan-auto-checkbox { display: flex; align-items: flex-start; gap: var(--cudly-sp-3); margin: 0 0 var(--cudly-sp-4); }
+.plan-auto-checkbox input { flex: none; width: 1.125rem; height: 1.125rem; margin: 2px 0 0; accent-color: var(--cudly-primary); }
+.plan-auto-checkbox input:focus-visible { outline: none; box-shadow: var(--cudly-focus-ring); }
+.plan-auto-checkbox label { display: block; margin: 0; font-weight: var(--cudly-fw-semibold); }
+.plan-auto-checkbox p { margin: var(--cudly-sp-1) 0 0; }
+.plan-auto-field { min-width: 0; display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: var(--cudly-sp-1); }
+.plan-auto-field > label { align-self: end; }
+.plan-auto-field > small { margin: 0; }
+#plan-automation-card #plan-auto-purchase-state { margin: var(--cudly-sp-3) 0 0; font-size: var(--cudly-fs-sm); }
+.plan-automation-enabled { display: flex; align-items: center; justify-content: space-between; gap: var(--cudly-sp-3); margin-top: var(--cudly-sp-3); }
+.plan-automation-enabled label { margin: 0; }
 #plan-advanced-settings { border-top: 1px solid var(--cudly-border); margin-top: 16px; padding-top: 16px; }
 #plan-advanced-settings > summary, #plan-editor-panel summary { cursor: pointer; padding: 8px 0; }
 #plan-editor-panel p { line-height: 1.5; margin: 12px 0; }

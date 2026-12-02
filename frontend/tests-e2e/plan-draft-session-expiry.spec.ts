@@ -40,7 +40,6 @@ test('plan draft returns after the session expires mid-edit and the user signs i
   await page.locator('[data-action="edit-plan"]').click();
   await page.locator('#plan-name').fill('Draft typed before expiry');
   await page.locator('#plan-coverage').fill('55');
-  await page.locator('#plan-advanced-settings summary').click();
   await page.locator('#plan-notify-days').fill('9');
   // Past the draft debounce, so the copy exists before the session ends.
   await page.waitForFunction(() => sessionStorage.getItem('cudly:plan-form-draft') !== null);
