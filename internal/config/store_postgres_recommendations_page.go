@@ -157,7 +157,7 @@ func queryPageAggregate(ctx context.Context, tx pgx.Tx, q *RecommendationPageQue
 	query, args := buildPageAggregateQuery(q, rules, keepRowIDs)
 	var unsure, distinct int
 	var page RecommendationPage
-	err := tx.QueryRow(ctx, query, args...).Scan(&unsure, &page.TotalCount, &distinct, &page.TotalSavings, &page.TotalUpfront, &page.Regions)
+	err := tx.QueryRow(ctx, query, args...).Scan(&unsure, &page.TotalCount, &distinct, &page.TotalSavings, &page.TotalUpfront, &page.TotalAmortizedUpfront, &page.Regions)
 	if err != nil {
 		return RecommendationPage{}, fmt.Errorf("failed to aggregate recommendations: %w", err)
 	}

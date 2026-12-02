@@ -263,12 +263,15 @@ type recommendationsSummary struct {
 	count        int
 	totalSavings float64
 	totalUpfront float64
+	// totalAmortized plus totalSavings is the gross savings a payback divides by.
+	totalAmortized float64
 }
 
 func (s *recommendationsSummary) add(rec *config.RecommendationRecord) {
 	s.count++
 	s.totalSavings += rec.Savings
 	s.totalUpfront += rec.UpfrontCost
+	s.totalAmortized += rec.AmortizedUpfrontMonthly()
 	if rec.Region == "" {
 		return
 	}
@@ -287,8 +290,8 @@ func (s *recommendationsSummary) response(rows []config.RecommendationRecord) *R
 	}
 
 	var avgPayback float64
-	if s.totalSavings > 0 {
-		avgPayback = s.totalUpfront / s.totalSavings
+	if gross := s.totalSavings + s.totalAmortized; gross > 0 {
+		avgPayback = s.totalUpfront / gross
 	}
 
 	return &RecommendationsResponse{

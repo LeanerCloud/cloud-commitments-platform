@@ -153,10 +153,10 @@ func scopeAllowedAccountIDs(scope auth.AccountScope, nameByID map[string]string)
 // row that proves a next page exists. The SQL page read fills it with
 // setPage instead.
 type recommendationsPageCollector struct {
-	lastID  string
 	rows    []config.RecommendationRecord
-	summary recommendationsSummary
+	lastID  string
 	page    recommendationsPage
+	summary recommendationsSummary
 	seenAny bool
 }
 
@@ -208,7 +208,7 @@ func (c *recommendationsPageCollector) setPage(pg *config.RecommendationPage) er
 		return fmt.Errorf("recommendations page returned %d rows for limit %d", len(pg.Rows), c.page.limit)
 	}
 	c.rows = pg.Rows
-	c.summary = recommendationsSummary{count: pg.TotalCount, totalSavings: pg.TotalSavings, totalUpfront: pg.TotalUpfront}
+	c.summary = recommendationsSummary{count: pg.TotalCount, totalSavings: pg.TotalSavings, totalUpfront: pg.TotalUpfront, totalAmortized: pg.TotalAmortizedUpfront}
 	for _, r := range pg.Regions {
 		if c.summary.regionSet == nil {
 			c.summary.regionSet = make(map[string]struct{}, len(pg.Regions))

@@ -73,8 +73,8 @@ type RecommendationPageQuery struct {
 }
 
 // RecommendationPage is one page of the filtered recommendations with the
-// summary of the whole filtered set. TotalSavings and TotalUpfront are summed
-// in ID order, the order the Go summary added them in. Regions holds each
+// summary of the whole filtered set. TotalSavings, TotalUpfront and TotalAmortizedUpfront are
+// summed in ID order, the order the Go summary added them in. Regions holds each
 // non-empty region once.
 //
 // Fallback is non-empty when SQL cannot reproduce the Go filters for this
@@ -88,6 +88,8 @@ type RecommendationPage struct {
 	TotalCount   int
 	TotalSavings float64
 	TotalUpfront float64
+	// TotalAmortizedUpfront sums AmortizedUpfrontMonthly over the same rows.
+	TotalAmortizedUpfront float64
 }
 
 // SuppressionTupleKey joins a suppression 6-tuple into the string

@@ -43,8 +43,8 @@ type pageNumericField struct{ name, field string }
 // pageSummaryFields are read for every request, pagePctFields only for one
 // with a MinSavingsPct floor.
 var (
-	pageSummaryFields = []pageNumericField{{"s", "savings"}, {"up", "upfront_cost"}, {"cnt", "count"}}
-	pagePctFields     = []pageNumericField{{"sp", "savings_percentage"}, {"term", "term"}, {"od", "on_demand_cost"}, {"mc", "monthly_cost"}}
+	pageSummaryFields = []pageNumericField{{"s", "savings"}, {"up", "upfront_cost"}, {"cnt", "count"}, {"term", "term"}}
+	pagePctFields     = []pageNumericField{{"sp", "savings_percentage"}, {"od", "on_demand_cost"}, {"mc", "monthly_cost"}}
 )
 
 // pct states of the stage-b pct column.
@@ -118,9 +118,10 @@ func pageBadType(name string) string {
 // handle like Go: a non-number in a numeric field, a savings or upfront value
 // outside pageSafe, or a count that is not a plain integer.
 var pageNumbersUnsure = `(` + strings.Join([]string{
-	pageBadType("s"), pageBadType("up"), pageBadType("cnt"),
+	pageBadType("s"), pageBadType("up"), pageBadType("cnt"), pageBadType("term"),
 	`NOT ` + pageSafe(pageSavings), `NOT ` + pageSafe(pageUpfront),
 	`(a.n_cnt IS NOT NULL AND (a.n_cnt <> trunc(a.n_cnt) OR abs(a.n_cnt) > 1e15))`,
+	`(a.n_term IS NOT NULL AND (a.n_term <> trunc(a.n_term) OR abs(a.n_term) > 1e9))`,
 }, " OR ") + `)`
 
 // pagePctState mirrors decodeStoredRecommendation's MinSavingsPct floor
@@ -171,6 +172,11 @@ var pageOverridePass = fmt.Sprintf(`CASE WHEN NOT (a.rule->>'c')::boolean THEN t
 ) END`,
 	pageInList("a.eng", "ie", "ee"), pageInList("a.reg", "ir", "er"), pageInList("a.rtype", "it", "et"), pageCount)
 
+// pageAmortizedUpfront is AmortizedUpfrontMonthly (and SavingsNetOfUpfront) in float8.
+var pageAmortizedUpfront = fmt.Sprintf(`CASE WHEN (a.prov = 'azure' OR (a.prov = 'aws' AND a.svc NOT LIKE 'savings-plans%%' AND a.svc NOT LIKE 'savingsplans%%'))
+		AND %[1]s AND %[2]s > 0 AND a.n_term > 0 AND a.n_term = trunc(a.n_term) AND a.n_term <= 1e9
+	THEN (%[2]s)::float8 / ((a.n_term)::bigint * 12)::float8 ELSE 0 END`, pageSafe(pageUpfront), pageUpfront)
+
 // pageStageBCols derives the decisions from stage a: pct (the floor's
 // state), numunsure, pass (the override filter), and the float8 summands.
 // floor is "" when there is no MinSavingsPct floor.
@@ -181,9 +187,10 @@ func pageStageBCols(floor string) string {
 	}
 	return fmt.Sprintf(`a.rid, a.sk, a.reg, a.touched, a.rule, %s AS pct, %s AS numunsure, %s AS pass,
 	CASE WHEN %s THEN (%s)::float8 ELSE 0 END AS sv,
-	CASE WHEN %s THEN (%s)::float8 ELSE 0 END AS upv`,
+	CASE WHEN %s THEN (%s)::float8 ELSE 0 END AS upv,
+	%s AS amv`,
 		pct, pageNumbersUnsure, pageOverridePass,
-		pageSafe(pageSavings), pageSavings, pageSafe(pageUpfront), pageUpfront)
+		pageSafe(pageSavings), pageSavings, pageSafe(pageUpfront), pageUpfront, pageAmortizedUpfront)
 }
 
 // pageRuleJSON is one resolved override configuration as the SQL filter reads
@@ -300,9 +307,10 @@ func buildPageAggregateQuery(q *RecommendationPageQuery, rules []byte, keepRowID
 	count(DISTINCT sk) FILTER (WHERE k),
 	COALESCE(sum(sv ORDER BY sk, rid) FILTER (WHERE k), 0),
 	COALESCE(sum(upv ORDER BY sk, rid) FILTER (WHERE k), 0),
+	COALESCE(sum(amv ORDER BY sk, rid) FILTER (WHERE k), 0),
 	COALESCE(array_agg(DISTINCT reg ORDER BY reg) FILTER (WHERE k AND reg <> ''), '{}')
 FROM (
-	SELECT b.rid, b.sk, b.sv, b.upv, b.reg, %s AS u, (NOT %s AND COALESCE(%s, false)) AS k
+	SELECT b.rid, b.sk, b.sv, b.upv, b.amv, b.reg, %s AS u, (NOT %s AND COALESCE(%s, false)) AS k
 	FROM %s
 	OFFSET 0
 ) d`,
