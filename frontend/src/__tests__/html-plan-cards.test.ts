@@ -67,7 +67,9 @@ describe('automation card', () => {
     expect(box.checked).toBe(false);
     expect(card.querySelector('label[for=plan-auto-purchase]')?.textContent).toBe('Auto-Purchase for this plan');
     const described = box.getAttribute('aria-describedby')!;
-    expect(card.querySelector(`#${described}`)?.textContent).toContain('without per-step approval');
+    expect(card.querySelector(`#${described}`)?.textContent).toBe('Buys each step on its date without per-step approval.');
+    expect(card.querySelector<HTMLInputElement>('#plan-notify-days')!.getAttribute('aria-describedby')).toBe('plan-notify-days-help');
+    expect(card.querySelector('#plan-notify-days-help')).not.toBeNull();
     expect(box.closest('.toggle-label')).toBeNull();
     expect(document.querySelector('#plan-advanced-settings #plan-payment')).not.toBeNull();
   });

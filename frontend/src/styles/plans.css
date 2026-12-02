@@ -335,7 +335,9 @@ label.ramp-option {
 .plan-auto-field > label { align-self: end; }
 .plan-auto-field > small { margin: 0; }
 #plan-automation-card #plan-auto-purchase-state { margin: var(--cudly-sp-3) 0 0; font-size: var(--cudly-fs-sm); }
-.plan-automation-enabled { display: flex; align-items: center; justify-content: space-between; gap: var(--cudly-sp-3); margin-top: var(--cudly-sp-3); }
+.plan-nw { white-space: nowrap; }
+.plan-automation-enabled input:focus-visible + .slider { box-shadow: var(--cudly-focus-ring); }
+.plan-automation-enabled { display: flex; align-items: center; justify-content: flex-start; gap: var(--cudly-sp-3); margin-top: var(--cudly-sp-3); }
 .plan-automation-enabled label { margin: 0; }
 #plan-advanced-settings { border-top: 1px solid var(--cudly-border); margin-top: 16px; padding-top: 16px; }
 #plan-advanced-settings > summary, #plan-editor-panel summary { cursor: pointer; padding: 8px 0; }
