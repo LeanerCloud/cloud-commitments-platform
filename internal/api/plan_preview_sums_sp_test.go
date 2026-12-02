@@ -1,0 +1,178 @@
+package api
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+var spNow = time.Date(2026, 12, 2, 10, 30, 0, 0, time.UTC)
+
+func sumsPlan(preset string, notify int) *config.PurchasePlan {
+	ramp := config.PresetRampSchedules[preset]
+	ramp.StartDate = spNow
+	return &config.PurchasePlan{RampSchedule: ramp, NotificationDaysBefore: notify, NextExecutionDate: ramp.FirstExecutionDate(spNow)}
+}
+
+func spRec() config.RecommendationRecord {
+	return sumRec("aws", "savings-plans-compute", 10, fp(100), fp(60), 0, "USD")
+}
+
+func spSteps(n int, recs ...config.RecommendationRecord) []simStep {
+	steps := make([]simStep, n)
+	for i := range steps {
+		steps[i] = buyStep(i+1, recs...)
+	}
+	return steps
+}
+
+func spRun(t *testing.T, preset string, sim []simStep, grace map[string]int) planPreviewSums {
+	t.Helper()
+	out, err := previewSums(sim, sumsPlan(preset, 3), spNow, &config.GlobalConfig{GracePeriodDays: grace})
+	require.NoError(t, err)
+	return out
+}
+
+func offsetDays(ts []planPreviewStepSums, pick func(planPreviewStepSums) *time.Time) []int {
+	out := make([]int, len(ts))
+	for i, s := range ts {
+		if p := pick(s); p != nil {
+			out[i] = int(p.Sub(spNow).Hours() / 24)
+		} else {
+			out[i] = -1
+		}
+	}
+	return out
+}
+
+func dateDays(out planPreviewSums) []int {
+	return offsetDays(out.Steps, func(s planPreviewStepSums) *time.Time { return &s.Date })
+}
+
+func hiddenDays(out planPreviewSums) []int {
+	return offsetDays(out.Steps, func(s planPreviewStepSums) *time.Time { return s.HiddenUntil })
+}
+
+func savingsOf(out planPreviewSums) []float64 {
+	s := make([]float64, len(out.Steps))
+	for i, st := range out.Steps {
+		s[i] = *st.MonthlySavings
+	}
+	return s
+}
+
+// weekly notify 3, no suppression: dates +7 +10 +14 +21, attach +3 +7 +10 +17.
+func TestPreviewSums_SPWeeklyDelaysEveryStepNotSkips(t *testing.T) {
+	cases := []struct {
+		name   string
+		dates  []int
+		hidden []int
+		grace  int
+	}{
+		{name: "grace 0 never hides", grace: 0, dates: []int{7, 10, 14, 21}, hidden: []int{-1, -1, -1, -1}},
+		// attach 3 + 7 = 10: step 2 attaches at 10 and buys at 13; its attach 10 + 7 = 17 holds step 3 to 17 (buys 20), then step 4 to 24 (buys 27).
+		{name: "grace 7", grace: 7, dates: []int{7, 13, 20, 27}, hidden: []int{-1, 10, 17, 24}},
+		// attach 3 + 30 = 33, then 63, then 93, each buying 3 days later.
+		{name: "grace 30", grace: 30, dates: []int{7, 36, 66, 96}, hidden: []int{-1, 33, 63, 93}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			out := spRun(t, "weekly-25pct", spSteps(4, spRec()), map[string]int{"aws": c.grace})
+			assert.Equal(t, c.dates, dateDays(out))
+			assert.Equal(t, c.hidden, hiddenDays(out))
+			assert.Equal(t, []float64{10, 20, 30, 40}, savingsOf(out))
+			for i, s := range out.Steps {
+				assert.Equal(t, reasonNone, s.NoPurchase)
+				assert.Len(t, s.Bought, 1)
+				assert.Equal(t, c.grace > 0 && i > 0, s.Delayed)
+				assert.False(t, s.HeldSPSkipped)
+				if s.Delayed {
+					assert.Equal(t, s.HiddenUntil.Add(3*24*time.Hour), s.Date) // buys at the first instant the veto window allows
+				}
+			}
+		})
+	}
+}
+
+// monthly notify 3: dates +30 +33 +60 +90, attach +26 +30 +56 +86.
+func TestPreviewSums_SPMonthly(t *testing.T) {
+	for g, want := range map[int][]int{
+		7: {30, 36, 60, 90}, // step 2 attaches at 33, then step 3 is clear of 40
+		// attach 26 + 30 = 56 holds step 2 to 56 (buys 59), then 86 (89), then 116 (119)
+		30: {30, 59, 89, 119},
+	} {
+		t.Run(fmt.Sprintf("grace %d", g), func(t *testing.T) {
+			out := spRun(t, "monthly-10pct", spSteps(10, spRec()), map[string]int{"aws": g})
+			assert.Equal(t, want, dateDays(out)[:4])
+		})
+	}
+}
+
+func TestPreviewSums_SPGraceBoundaryBuysOnTheDay(t *testing.T) {
+	// grace 4: attach 3 + 4 = 7 equals step 2's attach, so it is not held
+	out := spRun(t, "weekly-25pct", spSteps(4, spRec()), map[string]int{"aws": 4})
+	assert.Equal(t, []int{7, 10}, dateDays(out)[:2])
+	assert.Equal(t, []int{-1, -1}, hiddenDays(out)[:2])
+}
+
+func TestPreviewSums_SPUnsetGraceDefaultsToSeven(t *testing.T) {
+	out := spRun(t, "weekly-25pct", spSteps(4, spRec()), nil)
+	assert.Equal(t, []int{7, 13, 20, 27}, dateDays(out))
+}
+
+func TestPreviewSums_SPStepWithOtherRecsSkipsTheHeldOnes(t *testing.T) {
+	rds := okRec(5, 50, 30, 0)
+	out := spRun(t, "weekly-25pct", spSteps(4, rds, spRec()), map[string]int{"aws": 30})
+	assert.Equal(t, []int{7, 10, 14, 21}, dateDays(out))
+	assert.Equal(t, []int{-1, 33, 33, 33}, hiddenDays(out))
+	assert.Equal(t, []float64{15, 20, 25, 30}, savingsOf(out))
+	assert.Len(t, out.Steps[1].Bought, 1)
+	assert.True(t, out.Steps[1].HeldSPSkipped)
+	assert.False(t, out.Steps[1].Delayed)
+}
+
+func TestPreviewSums_SPSkipReportsEarliestLapse(t *testing.T) {
+	az := sumRec("azure", "savings-plans-compute", 1, fp(10), fp(5), 0, "USD")
+	out := spRun(t, "weekly-25pct", spSteps(4, okRec(5, 50, 30, 0), spRec(), az), map[string]int{"aws": 7, "azure": 30})
+	assert.Equal(t, []int{-1, 10}, hiddenDays(out)[:2])
+}
+
+func TestPreviewSums_NonSPPlanIsUntouched(t *testing.T) {
+	out := spRun(t, "weekly-25pct", spSteps(4, okRec(5, 50, 30, 0)), map[string]int{"aws": 30})
+	assert.Equal(t, []int{7, 10, 14, 21}, dateDays(out))
+	assert.Equal(t, []int{-1, -1, -1, -1}, hiddenDays(out))
+}
+
+func TestPreviewSums_SPGraceIsPerProvider(t *testing.T) {
+	az := sumRec("azure", "savings-plans-compute", 10, fp(100), fp(60), 0, "USD")
+	out := spRun(t, "weekly-25pct", spSteps(4, az), map[string]int{"aws": 7, "azure": 30})
+	assert.Equal(t, []int{-1, 33}, hiddenDays(out)[:2])
+}
+
+func TestPreviewSums_SPHeldRecsReturnAtDifferentTimes(t *testing.T) {
+	az := sumRec("azure", "savings-plans-compute", 1, fp(10), fp(5), 0, "USD")
+	out := spRun(t, "weekly-25pct", spSteps(4, spRec(), az), map[string]int{"aws": 7, "azure": 30})
+	// step 2 attaches when the aws rec returns (10) and buys only it; the azure rec stays hidden until 33
+	assert.Equal(t, []int{7, 13}, dateDays(out)[:2])
+	assert.Equal(t, 10, hiddenDays(out)[1])
+	assert.Len(t, out.Steps[1].Bought, 1)
+	assert.Equal(t, 21.0, *out.Steps[1].MonthlySavings) // 11 + 10
+}
+
+func TestPreviewSums_SPKeyedPerAccount(t *testing.T) {
+	a, b := spRec(), spRec()
+	acctA, acctB := "acct-A", "acct-B"
+	a.CloudAccountID, b.CloudAccountID = &acctA, &acctB
+	sim := []simStep{buyStep(1, a), buyStep(2, b), buyStep(3, a), buyStep(4, b)}
+	out := spRun(t, "weekly-25pct", sim, map[string]int{"aws": 7})
+	assert.Equal(t, []int{7, 10, 14, 21}, dateDays(out))
+}
+
+func TestPreviewSums_SPRejectsStepCountMismatch(t *testing.T) {
+	_, err := previewSums(spSteps(3, spRec()), sumsPlan("weekly-25pct", 3), spNow, &config.GlobalConfig{})
+	require.Error(t, err)
+}

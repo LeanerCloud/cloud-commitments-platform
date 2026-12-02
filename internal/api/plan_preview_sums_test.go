@@ -18,7 +18,7 @@ func fp(v float64) *float64 { return &v }
 func day(d int) time.Time { return time.Date(2027, 1, d, 0, 0, 0, 0, time.UTC) }
 
 func sumRec(provider, service string, savings float64, od, mc *float64, upfront float64, cur string) config.RecommendationRecord {
-	return config.RecommendationRecord{Provider: provider, Service: service, Term: 1, Savings: savings,
+	return config.RecommendationRecord{Provider: provider, Service: service, Term: 1, Count: 1, Savings: savings,
 		OnDemandCost: od, MonthlyCost: mc, UpfrontCost: upfront, CommitmentCurrency: cur}
 }
 
@@ -160,14 +160,14 @@ func TestSumPlanPreview_StatusPrecedence(t *testing.T) {
 	noMatch := simStep{Step: 1, Outcome: simNoMatch}
 	cases := []struct {
 		name string
-		sim  []simStep
 		want planAmountStatus
+		sim  []simStep
 	}{
-		{"incomplete over unknown", []simStep{buyStep(1, noPrice, noCur)}, amountIncompletePricing},
-		{"unknown over mixed", []simStep{buyStep(1, noCur, eur, okRec(1, 10, 5, 0))}, amountUnknownCurrency},
-		{"incomplete over mixed", []simStep{buyStep(1, noPrice, eur, okRec(1, 10, 5, 0))}, amountIncompletePricing},
-		{"no recommendations over incomplete", []simStep{noMatch, buyStep(2, noPrice)}, amountNoRecommendations},
-		{"no recommendations over unknown", []simStep{noMatch, buyStep(2, noCur)}, amountNoRecommendations},
+		{name: "incomplete over unknown", sim: []simStep{buyStep(1, noPrice, noCur)}, want: amountIncompletePricing},
+		{name: "unknown over mixed", sim: []simStep{buyStep(1, noCur, eur, okRec(1, 10, 5, 0))}, want: amountUnknownCurrency},
+		{name: "incomplete over mixed", sim: []simStep{buyStep(1, noPrice, eur, okRec(1, 10, 5, 0))}, want: amountIncompletePricing},
+		{name: "no recommendations over incomplete", sim: []simStep{noMatch, buyStep(2, noPrice)}, want: amountNoRecommendations},
+		{name: "no recommendations over unknown", sim: []simStep{noMatch, buyStep(2, noCur)}, want: amountNoRecommendations},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

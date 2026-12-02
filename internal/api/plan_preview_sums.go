@@ -39,10 +39,13 @@ type planPreviewStepSums struct {
 	CommitmentMonthly   *float64
 	Upfront             *float64
 	StepCommitmentTotal *float64
+	HiddenUntil         *time.Time
 	NoPurchase          noPurchaseReason
 	Bought              []config.RecommendationRecord
 	Step                int
 	CumPercent          float64
+	Delayed             bool
+	HeldSPSkipped       bool
 }
 
 type planPreviewSums struct {
