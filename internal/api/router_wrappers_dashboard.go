@@ -56,6 +56,11 @@ func (r *Router) getInsuranceRecommendationHandler(ctx context.Context, req *eve
 	return r.h.getInsuranceRecommendation(ctx, req, params["id"])
 }
 
+// The router puts everything after /api/insurance/executions/ into params["id"].
+func (r *Router) getInsuranceExecutionRecommendationHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
+	return r.h.getInsuranceExecutionRecommendation(ctx, req, params["id"])
+}
+
 func (r *Router) getRecommendationsFreshnessHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
 	return r.h.getRecommendationsFreshness(ctx, req)
 }

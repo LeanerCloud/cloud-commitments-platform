@@ -123,6 +123,7 @@ func (r *Router) registerRoutes() {
 		{ExactPath: "/api/insurance/comparison", Method: "GET", Handler: r.getInsuranceComparisonHandler, Auth: AuthUser},
 		{ExactPath: "/api/insurance/status", Method: "GET", Handler: r.getInsuranceStatusHandler, Auth: AuthUser},
 		{PathPrefix: "/api/insurance/recommendations/", Method: "GET", Handler: r.getInsuranceRecommendationHandler, Auth: AuthUser},
+		{PathPrefix: "/api/insurance/executions/", Method: "GET", Handler: r.getInsuranceExecutionRecommendationHandler, Auth: AuthUser},
 		{ExactPath: "/api/recommendations/freshness", Method: "GET", Handler: r.getRecommendationsFreshnessHandler, Auth: AuthUser},
 		// AuthUser: any signed-in user can trigger refresh; the handler
 		// then enforces requirePermission(view, recommendations) so

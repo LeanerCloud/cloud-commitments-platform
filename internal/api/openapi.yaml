@@ -186,6 +186,82 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
 
+  /api/insurance/executions/{executionId}/recommendations/{recId}:
+    get:
+      operationId: getInsuranceExecutionRecommendation
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      tags: [Insurance]
+      summary: Read the Archera quote for one recommendation of a purchase execution
+      description: >
+        Quotes the recommendation as saved in the execution, at the commitment
+        it was sized to, not the live recommendation row. Session or API key
+        only: requires view:recommendations with unrestricted account scope
+        (scoped sessions receive 404) and also view:purchases with the
+        execution inside the caller's account scope (404 otherwise), all
+        checked before the execution is read. An unknown execution, or a
+        recommendation that is not part of it, is a 404. Same configuration
+        gate, response, vendor error mapping and read-only behaviour as the
+        plan-level recommendation quote.
+      parameters:
+        - name: executionId
+          in: path
+          required: true
+          description: Purchase execution id.
+          schema: {type: string, format: uuid}
+        - name: recId
+          in: path
+          required: true
+          description: Id of a recommendation saved inside that execution.
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Quote for the recommendation, or an unavailable status with no figures.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArcheraRecommendationComparison'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: More than one Archera line item matches the recommendation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422':
+          description: The execution's recommendation cannot be projected to a supported savings plan identity.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429':
+          description: >
+            Per-user limit of 30 quotes per minute, shared with the recommendation quote route (Retry-After: 60),
+            checked before any vendor call, or a vendor rate limit (Retry-After only for a positive vendor delay, rounded up to seconds).
+          headers:
+            Retry-After:
+              description: Seconds before retrying; no automatic retry is performed.
+              schema: {type: integer, minimum: 1}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '502':
+          description: Vendor authentication, missing organization/plan, service or transport failure, or an inexact decimal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Missing configuration, unsupported vendor client, or the configured key could not be resolved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '504':
+          description: The vendor reads did not finish before the deadline.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+
   # ---- Dashboard ----------------------------------------------------------
   /api/dashboard/summary:
     get:
