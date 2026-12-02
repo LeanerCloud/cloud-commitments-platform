@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -181,15 +182,70 @@ func TestSimulate_UnsupportedPlanIsReturnedForTheCaller(t *testing.T) {
 	require.ErrorIs(t, err, planstep.ErrUnsupportedPlan)
 }
 
-func TestSimulate_SavingsPlansPreviewIgnoresArmFlagsWithoutMutatingThePlan(t *testing.T) {
-	src, st := simFixture(10)
+func TestSimulate_SavingsPlansBuyAtEveryStepAndPlanIsNotMutated(t *testing.T) {
+	acct := "acct-T"
+	m, od := 10.0, 30.0
+	sp := config.RecommendationRecord{
+		ID: "aws|acct-T|sp", Provider: "aws", Service: "savings-plans-compute", Term: 1, Payment: "no-upfront", Count: 1,
+		UpfrontCost: 0, MonthlyCost: &m, OnDemandCost: &od, Savings: 5, CloudAccountID: &acct,
+		Details: json.RawMessage(`{"hourly_commitment":4.00,"plan_type":"Compute"}`),
+	}
+	src := &countingSource{shown: map[string][]config.RecommendationRecord{"aws/savings-plans-compute": {sp}}}
+	st := &countingStore{rows: map[string][]config.RecommendationRecord{"aws/savings-plans-compute": {sp}}}
 	plan := simPlan(80, 25, 4)
-	plan.Services["azure:savingsplans"] = config.ServiceConfig{Provider: "aws", Service: "savingsplans", Enabled: true, Term: 1, Payment: "no-upfront", Coverage: 80}
+	plan.Services["aws:savings-plans-compute"] = config.ServiceConfig{Provider: "aws", Service: "savings-plans-compute", Enabled: true, Term: 1, Payment: "no-upfront", Coverage: 80}
 	plan.Enabled, plan.AutoPurchase = true, true
 	steps, err := simulatePlanPreview(t.Context(), src, st, plan, simAccts)
 	require.NoError(t, err)
-	assert.Len(t, steps, 4)
+	require.Len(t, steps, 4)
+	for _, s := range steps {
+		assert.Equal(t, simBuy, s.Outcome, "step %d", s.Step)
+		require.Len(t, s.Recs, 1)
+	}
 	assert.True(t, plan.Enabled && plan.AutoPurchase)
+}
+
+func TestSimulate_MemoKeepsProvidersApartForTheSameServiceName(t *testing.T) {
+	src, st := simFixture(10, "compute")
+	acct := "acct-T"
+	g := simRec("compute", 4)
+	g.Provider, g.ID, g.CloudAccountID = "gcp", "gcp|acct-T|compute", &acct
+	src.shown["gcp/compute"] = []config.RecommendationRecord{g}
+	st.rows["gcp/compute"] = []config.RecommendationRecord{g}
+	plan := simPlan(100, 50, 2, "compute")
+	plan.Services["gcp:compute"] = config.ServiceConfig{Provider: "gcp", Service: "compute", Enabled: true, Term: 1, Payment: "no-upfront", Coverage: 100}
+	steps, err := simulatePlanPreview(t.Context(), src, st, plan, simAccts)
+	require.NoError(t, err)
+	assert.Equal(t, []int{7, 7}, buys(steps)) // 5+2 then 5+2 (targets 5,10 and 2,4)
+	assert.Equal(t, 2, src.calls)
+	assert.Equal(t, 2, st.listCalls)
+}
+
+func TestSimulate_IntermediateStepsFloorAgainstWhatIsHeld(t *testing.T) {
+	src, st := simFixture(3, "compute")
+	steps, err := simulatePlanPreview(t.Context(), src, st, simPlan(80, 25, 4, "compute"), simAccts)
+	require.NoError(t, err)
+	require.Len(t, steps, 4)
+	want := []struct {
+		outcome           simOutcome
+		buy, target, held int
+	}{{simTargetMet, 0, 0, 0}, {simBuy, 1, 0, 0}, {simTargetMet, 0, 1, 1}, {simBuy, 1, 0, 0}}
+	for i, w := range want {
+		assert.Equal(t, w.outcome, steps[i].Outcome, "step %d", i+1)
+		assert.Equal(t, w.buy, buys(steps)[i], "step %d", i+1)
+		assert.Equal(t, w.target, steps[i].Target, "step %d", i+1)
+		assert.Equal(t, w.held, steps[i].Committed, "step %d", i+1)
+		assert.Empty(t, steps[i].Skipped, "step %d", i+1)
+	}
+}
+
+func TestAddCommittedCountsEveryRecIncludingSavingsPlans(t *testing.T) {
+	sp := simRec("savings-plans-compute", 1)
+	sp.Provider = "aws"
+	committed := map[string]config.PlanRampQuantity{}
+	require.NoError(t, addCommitted(committed, []config.RecommendationRecord{sp, simRec("compute", 3)}))
+	assert.Equal(t, 1, committed[mustKey(t, sp)].Count)
+	assert.Equal(t, 3, committed[mustKey(t, simRec("compute", 3))].Count)
 }
 
 func TestSimulate_RefusesPlansInProgress(t *testing.T) {
@@ -205,4 +261,20 @@ func mustKey(t *testing.T, r config.RecommendationRecord) string {
 	k, err := config.RecIdentityKey(&r)
 	require.NoError(t, err)
 	return k
+}
+
+func TestSimulate_ReportsIdentitiesWithoutABaselineAsSkipped(t *testing.T) {
+	src, st := simFixture(10, "compute")
+	memo := newPlanPreviewMemo(src, st)
+	late := simRec("compute", 5)
+	late.ResourceType = "Standard_D4s_v3"
+	freeze := func(config.PlanRampBaseline) (bool, error) {
+		memo.strict["azure/compute"] = append(memo.strict["azure/compute"], late)
+		memo.stored["azure/compute"] = append(memo.stored["azure/compute"], late)
+		return true, nil
+	}
+	steps, err := runPlanSim(t.Context(), memo, simPlan(80, 25, 2, "compute"), simAccts, freeze)
+	require.NoError(t, err)
+	assert.Empty(t, steps[0].Skipped)
+	assert.Equal(t, []string{mustKey(t, late)}, steps[1].Skipped)
 }

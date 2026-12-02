@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/LeanerCloud/cloud-commitments-go/pkg/common"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/planstep"
 )
@@ -135,13 +134,10 @@ func runPlanSim(ctx context.Context, memo *planPreviewMemo, plan *config.Purchas
 	return steps, nil
 }
 
-// addCommitted mirrors the ledger the scheduler reads back (count recs only:
-// Savings Plans keep per-step sizing and never read it).
+// addCommitted mirrors the Count the scheduler's ledger reads back
+// (sumPlanCommitted counts Savings Plans recs too; Resolve ignores it for them).
 func addCommitted(committed map[string]config.PlanRampQuantity, recs []config.RecommendationRecord) error {
 	for i := range recs {
-		if common.IsSavingsPlan(common.ServiceType(recs[i].Service)) {
-			continue
-		}
 		key, err := config.RecIdentityKey(&recs[i])
 		if err != nil {
 			return err
