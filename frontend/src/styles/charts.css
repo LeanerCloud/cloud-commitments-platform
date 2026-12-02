@@ -185,3 +185,39 @@
    than squeezing the heading and pushing Refresh past the card edge. */
 #inventory-trends .section-header { flex-wrap: wrap; gap: 0.5rem; }
 #inventory-trends .section-header-actions { flex-wrap: wrap; }
+
+/* Chart legend chips (lib/chart-legend.ts); --legend-color is set via the CSSOM (CSP-safe). */
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cudly-sp-2);
+    margin-bottom: var(--cudly-sp-3);
+}
+
+.chart-legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cudly-sp-2);
+    padding: var(--cudly-sp-1) var(--cudly-sp-3);
+    font-size: var(--cudly-fs-xs);
+    color: var(--cudly-text);
+    background: var(--cudly-surface);
+    border: 1px solid var(--cudly-border);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.chart-legend-swatch {
+    --legend-color: var(--cudly-chart-1);
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 2px solid var(--legend-color);
+    background: var(--legend-color);
+}
+
+.chart-legend-chip[aria-pressed="false"] {
+    color: var(--cudly-text-muted);
+    text-decoration: line-through;
+}
+
+.chart-legend-chip[aria-pressed="false"] .chart-legend-swatch { background: transparent; }
