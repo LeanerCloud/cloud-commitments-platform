@@ -47,7 +47,7 @@ func (h *Handler) checkPlanPreviewRateLimit(ctx context.Context, userID string) 
 		return nil
 	}
 	if !allowed {
-		return NewClientErrorWithHeaders(http.StatusTooManyRequests, "too many requests, please slow down", nil,
+		return NewClientErrorWithHeaders(http.StatusTooManyRequests, "too many requests, please try again later", nil,
 			map[string]string{"Retry-After": strconv.Itoa(getDefaultRateLimits()[planPreviewRateLimitKey].WindowSecs)})
 	}
 	return nil

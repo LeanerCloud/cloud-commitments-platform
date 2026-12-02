@@ -683,7 +683,7 @@ paths:
       description: >-
         Prices a hypothetical plan from the current recommendations without
         storing anything. Takes the plan create body (name, enabled,
-        auto_purchase and max_step_commitment are ignored; notification_days_before
+        auto_purchase and the plan-level max_step_commitment are ignored, group-level caps are still validated; notification_days_before
         sets the step dates). Requires view:recommendations, access to every
         target account, and a view:recommendations grant whose provider, service
         and account constraints cover the plan. At most 200 target accounts (400).
@@ -722,7 +722,16 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '429':
-          $ref: '#/components/responses/RateLimited'
+          description: Rate limit exceeded
+          headers:
+            Retry-After:
+              description: Seconds until the per-minute budget resets.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -7794,7 +7803,7 @@ components:
 
     # -- Plans --------------------------------------------------------------
     PlanPreviewRequest:
-      description: The plan create body; name, enabled, auto_purchase and max_step_commitment are ignored.
+      description: The plan create body; name, enabled, auto_purchase and the plan-level max_step_commitment are ignored (group-level caps are still validated).
       allOf:
         - $ref: '#/components/schemas/PlanRequest'
         - type: object
