@@ -17,6 +17,8 @@ export interface ApiError extends Error {
   // /api/x", "timed out after 90000ms", the browser's fetch error), kept
   // for the console and support while `message` stays readable (#748).
   detail?: string;
+  // Seconds from a Retry-After header on any failed response, when the server sent a positive integer.
+  retryAfterSeconds?: number;
 }
 
 export interface RequestOptions extends RequestInit {

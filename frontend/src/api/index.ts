@@ -21,6 +21,11 @@ export type {
   PlanHealthFactor,
   PlanGroupRequest,
   CreatePlanRequest,
+  PlanPreviewRequest,
+  PlanPreviewResponse,
+  PlanPreviewStep,
+  PlanAmountStatus,
+  PlanNoPurchaseReason,
   PurchaseHistory,
   HistoryFilters,
   Config,
@@ -133,7 +138,8 @@ export {
   createPlan,
   updatePlan,
   patchPlan,
-  deletePlan
+  deletePlan,
+  previewPlan
 } from './plans';
 
 // Re-export history functions

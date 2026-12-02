@@ -77,6 +77,68 @@ export interface CreatePlanRequest {
   target_accounts: string[];
 }
 
+// Mirrors Go PlanRequest (internal/api/types_plan_request.go): ramp_schedule is a string, flat or grouped.
+// Go decodes absent bools as false and a null pointer as unset, hence the optional and nullable fields.
+export interface PlanRequestWire {
+  name: string;
+  provider?: string;
+  service?: string;
+  term?: number;
+  payment?: string;
+  target_coverage?: number;
+  ramp_schedule?: string;
+  custom_step_percent?: number;
+  custom_interval_days?: number;
+  max_step_commitment?: number | null;
+  notification_days_before: number;
+  auto_purchase?: boolean;
+  enabled?: boolean;
+  groups?: PlanGroupRequest[];
+  target_accounts?: string[];
+}
+
+export type PlanPreviewRequest = Omit<PlanRequestWire, 'name'> & { name?: string };
+
+export type PlanAmountStatus =
+  | 'ok'
+  | 'no_recommendations'
+  | 'nothing_to_buy'
+  | 'incomplete_pricing'
+  | 'mixed_currency'
+  | 'unknown_currency'
+  | 'unsupported';
+
+export type PlanNoPurchaseReason = 'target_met' | 'grace_deadline' | 'stalled_after_failure';
+
+// Money fields are null unless the response's amount_status is 'ok'.
+export interface PlanPreviewStep {
+  step: number;
+  date: string;
+  cum_percent: number;
+  achieved_percent: number | null;
+  monthly_savings: number | null;
+  on_demand_monthly: number | null;
+  commitment_monthly: number | null;
+  upfront: number | null;
+  step_commitment_total: number | null;
+  no_purchase_reason: PlanNoPurchaseReason | null;
+  hidden_until: string | null;
+  delayed: boolean;
+  held_sp_skipped: boolean;
+  recurring_monthly: number | null;
+  first_expiry: string | null;
+}
+
+export interface PlanPreviewResponse {
+  amount_status: PlanAmountStatus;
+  currency: string;
+  note: string;
+  baseline_on_demand_monthly: number | null;
+  steps: PlanPreviewStep[];
+  break_even_date: string | null;
+  first_expiry: string | null;
+}
+
 // History types
 export interface PurchaseHistory {
   account_id: string;

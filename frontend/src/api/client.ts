@@ -246,6 +246,8 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
     const error: ApiError = makeApiError(
       httpStatusMessage(response.status), response.status, `HTTP ${response.status} from ${endpoint}`,
     );
+    const retryAfterHeader = response.headers?.get('Retry-After') ?? '';
+    if (/^\d+$/.test(retryAfterHeader) && Number(retryAfterHeader) > 0) error.retryAfterSeconds = Number(retryAfterHeader);
     try {
       const data = await response.json() as Record<string, unknown>;
       const message = typeof data['error'] === 'string' ? data['error'] : '';

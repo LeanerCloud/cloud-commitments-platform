@@ -3,7 +3,7 @@
  */
 
 import { apiRequest } from './client';
-import type { Plan, CreatePlanRequest, PlanFilters } from './types';
+import type { Plan, CreatePlanRequest, PlanFilters, PlanPreviewRequest, PlanPreviewResponse } from './types';
 
 /**
  * Get purchase plans, optionally filtered by account IDs.
@@ -64,4 +64,15 @@ export async function patchPlan(planId: string, data: Partial<CreatePlanRequest>
  */
 export async function deletePlan(planId: string): Promise<void> {
   return apiRequest<void>(`/plans/${encodeURIComponent(planId)}`, { method: 'DELETE' });
+}
+
+/**
+ * Preview a plan's ramp schedule and estimated amounts without saving it.
+ */
+export async function previewPlan(body: PlanPreviewRequest, signal?: AbortSignal): Promise<PlanPreviewResponse> {
+  return apiRequest<PlanPreviewResponse>('/plans/preview', {
+    method: 'POST',
+    body: JSON.stringify(body),
+    signal
+  });
 }
