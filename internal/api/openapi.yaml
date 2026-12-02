@@ -198,9 +198,9 @@ paths:
         Quotes the recommendation as saved in the execution, at the commitment
         it was sized to, not the live recommendation row. Session or API key
         only: requires view:recommendations with unrestricted account scope
-        (scoped sessions receive 404) and also view:purchases with the
-        execution inside the caller's account scope (404 otherwise), all
-        checked before the execution is read. An unknown execution, or a
+        (scoped sessions receive 404) and also view:purchases (403 without
+        it) with the execution inside the caller's account scope (404
+        otherwise), all checked before the execution is read. An unknown execution, or a
         recommendation that is not part of it, is a 404. Same configuration
         gate, response, vendor error mapping and read-only behaviour as the
         plan-level recommendation quote.
