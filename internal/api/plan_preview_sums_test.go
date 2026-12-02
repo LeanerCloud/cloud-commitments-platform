@@ -129,9 +129,15 @@ func TestSumPlanPreview_NoRecommendationsWhenStepOneNoMatch(t *testing.T) {
 	assert.Equal(t, reasonTargetMet, out.Steps[1].NoPurchase)
 }
 
-func TestSumPlanPreview_StepOneTargetMetIsAnError(t *testing.T) {
-	_, err := sumPlanPreview([]simStep{{Step: 1, Outcome: simTargetMet}}, plainDates(1), weeklyRamp(1))
-	require.Error(t, err)
+func TestSumPlanPreview_FloorCaseIsOKWithZeros(t *testing.T) {
+	out := sum(t, []simStep{{Step: 1, Outcome: simTargetMet}, {Step: 2, Outcome: simTargetMet}}, plainDates(2), nil)
+	require.Equal(t, amountOK, out.Status)
+	assert.Empty(t, out.Currency)
+	for _, s := range out.Steps {
+		assert.Equal(t, 0.0, *s.MonthlySavings)
+		assert.Equal(t, 0.0, *s.StepCommitmentTotal)
+		assert.Equal(t, reasonTargetMet, s.NoPurchase)
+	}
 }
 
 func TestSumPlanPreview_NonFiniteMoneyIsAnError(t *testing.T) {

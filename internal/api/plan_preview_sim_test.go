@@ -92,6 +92,7 @@ func TestSimulate_CarriesBaselineAndCommittedAcrossSteps(t *testing.T) {
 	for i, s := range steps {
 		assert.Equal(t, i+1, s.Step)
 		assert.Equal(t, simBuy, s.Outcome)
+		assert.True(t, s.Baselined)
 	}
 }
 
@@ -102,6 +103,7 @@ func TestSimulate_FloorCaseIsTargetMetNotNoRecommendations(t *testing.T) {
 	require.Len(t, steps, 4)
 	for _, s := range steps {
 		assert.Equal(t, simTargetMet, s.Outcome, "step %d", s.Step)
+		assert.True(t, s.Baselined)
 		assert.Empty(t, s.Recs)
 	}
 }

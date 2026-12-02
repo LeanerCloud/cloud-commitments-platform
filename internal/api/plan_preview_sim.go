@@ -29,6 +29,8 @@ type simStep struct {
 	Outcome   simOutcome
 	Target    int
 	Committed int
+	// Baselined: the ramp has count identities, so a step with nothing else to buy is target-met.
+	Baselined bool
 }
 
 // planPreviewMemo is built per request and caches the three reads Resolve
@@ -112,7 +114,8 @@ func runPlanSim(ctx context.Context, memo *planPreviewMemo, plan *config.Purchas
 	steps := make([]simStep, 0, plan.RampSchedule.TotalSteps)
 	for n := 1; n <= plan.RampSchedule.TotalSteps; n++ {
 		res, err := planstep.ResolveStep(ctx, memoResolver{memo}, &disarmed, accountIDs, n, baseline, committed, freeze)
-		step := simStep{Step: n, Skipped: res.Skipped, Target: res.Target, Committed: res.Committed}
+		step := simStep{Step: n, Skipped: res.Skipped, Target: res.Target, Committed: res.Committed,
+			Baselined: len(baseline) > 0 || len(res.Baseline) > 0}
 		switch {
 		case errors.Is(err, planstep.ErrTargetMet):
 			step.Outcome = simTargetMet

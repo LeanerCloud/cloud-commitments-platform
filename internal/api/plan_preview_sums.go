@@ -27,6 +27,9 @@ type noPurchaseReason string
 const (
 	reasonNone      noPurchaseReason = ""
 	reasonTargetMet noPurchaseReason = "target_met"
+	// reasonGraceDeadline is a Savings Plans step whose hold outlasts the scheduler's retry deadline: it fails, and every later step stalls behind it.
+	reasonGraceDeadline noPurchaseReason = "grace_deadline"
+	reasonStalled       noPurchaseReason = "stalled_after_failure"
 )
 
 // planPreviewStepSums is the state after one step. Money fields are
@@ -110,8 +113,7 @@ func sumPlanPreview(sim []simStep, dates []config.PlannedStep, ramp *config.Ramp
 	return out, nil
 }
 
-// initialStatus rejects inputs that cannot come from the simulator and starts
-// at no_recommendations when step 1 found nothing, which is how the scheduler
+// initialStatus rejects mismatched inputs and starts at no_recommendations when step 1 found nothing, which is how the scheduler
 // reads a plan whose first step has no baseline.
 func initialStatus(sim []simStep, dates []config.PlannedStep) (planAmountStatus, error) {
 	switch {
@@ -119,8 +121,6 @@ func initialStatus(sim []simStep, dates []config.PlannedStep) (planAmountStatus,
 		return "", fmt.Errorf("plan preview sums: %d simulated steps but %d dates", len(sim), len(dates))
 	case len(sim) == 0:
 		return amountOK, nil
-	case sim[0].Outcome == simTargetMet:
-		return "", errors.New("plan preview sums: step 1 cannot be target-met without a baseline")
 	case sim[0].Outcome == simNoMatch:
 		return amountNoRecommendations, nil
 	}

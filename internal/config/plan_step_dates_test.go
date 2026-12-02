@@ -186,3 +186,14 @@ func TestPlannedStepDatesHeld_EarlierFloorChangesNothing(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []int{7, 10, 14, 21}, offsets(t, got, datesNow))
 }
+
+func TestPlannedStepDates_NextIsTheSchedulersPlanDate(t *testing.T) {
+	t.Parallel()
+	got, err := PlannedStepDates(planAtCreate(datesNow, PresetRampSchedules["weekly-25pct"], 3), datesNow)
+	require.NoError(t, err)
+	next := make([]int, len(got))
+	for i, s := range got {
+		next[i] = int(s.Next.Sub(datesNow).Hours() / 24)
+	}
+	assert.Equal(t, []int{7, 7, 14, 21}, next)
+}

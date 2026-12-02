@@ -15,7 +15,8 @@ var spNow = time.Date(2026, 12, 2, 10, 30, 0, 0, time.UTC)
 func sumsPlan(preset string, notify int) *config.PurchasePlan {
 	ramp := config.PresetRampSchedules[preset]
 	ramp.StartDate = spNow
-	return &config.PurchasePlan{RampSchedule: ramp, NotificationDaysBefore: notify, NextExecutionDate: ramp.FirstExecutionDate(spNow)}
+	svc := map[string]config.ServiceConfig{"aws:savings-plans-compute": {Provider: "aws", Service: "savings-plans-compute", Enabled: true}}
+	return &config.PurchasePlan{Services: svc, RampSchedule: ramp, NotificationDaysBefore: notify, NextExecutionDate: ramp.FirstExecutionDate(spNow)}
 }
 
 func spRec() config.RecommendationRecord {
@@ -76,8 +77,6 @@ func TestPreviewSums_SPWeeklyDelaysEveryStepNotSkips(t *testing.T) {
 		{name: "grace 0 never hides", grace: 0, dates: []int{7, 10, 14, 21}, hidden: []int{-1, -1, -1, -1}},
 		// attach 3 + 7 = 10: step 2 attaches at 10 and buys at 13; its attach 10 + 7 = 17 holds step 3 to 17 (buys 20), then step 4 to 24 (buys 27).
 		{name: "grace 7", grace: 7, dates: []int{7, 13, 20, 27}, hidden: []int{-1, 10, 17, 24}},
-		// attach 3 + 30 = 33, then 63, then 93, each buying 3 days later.
-		{name: "grace 30", grace: 30, dates: []int{7, 36, 66, 96}, hidden: []int{-1, 33, 63, 93}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -175,4 +174,55 @@ func TestPreviewSums_SPKeyedPerAccount(t *testing.T) {
 func TestPreviewSums_SPRejectsStepCountMismatch(t *testing.T) {
 	_, err := previewSums(spSteps(3, spRec()), sumsPlan("weekly-25pct", 3), spNow, &config.GlobalConfig{})
 	require.Error(t, err)
+}
+
+func TestPreviewSums_SPHoldIsPerVariant(t *testing.T) {
+	a, b := spRec(), spRec()
+	a.AvailabilityZone, b.AvailabilityZone = "zone-a", "zone-b"
+	sim := []simStep{buyStep(1, a), buyStep(2, b), buyStep(3, a), buyStep(4, b)}
+	out := spRun(t, "weekly-25pct", sim, map[string]int{"aws": 7})
+	assert.Equal(t, []int{7, 10, 14, 21}, dateDays(out))
+	assert.Equal(t, []int{-1, -1, -1, -1}, hiddenDays(out))
+}
+
+func TestPreviewSums_SPHoldPastTheRetryDeadlineFailsTheStepAndStallsTheRest(t *testing.T) {
+	// grace 30: step 2 lapses at 33 (deadline 7+30) and buys at 36; step 3 would lapse at 63 but its deadline is 14+30
+	out := spRun(t, "weekly-25pct", spSteps(4, spRec()), map[string]int{"aws": 30})
+	assert.Equal(t, []int{7, 36}, dateDays(out)[:2])
+	assert.Equal(t, []int{-1, 33, 63, -1}, hiddenDays(out))
+	assert.Equal(t, []float64{10, 20, 20, 20}, savingsOf(out))
+	assert.Equal(t, []noPurchaseReason{reasonNone, reasonNone, reasonGraceDeadline, reasonStalled},
+		[]noPurchaseReason{out.Steps[0].NoPurchase, out.Steps[1].NoPurchase, out.Steps[2].NoPurchase, out.Steps[3].NoPurchase})
+	assert.Empty(t, out.Steps[2].Bought)
+	assert.Empty(t, out.Steps[3].Bought)
+	assert.False(t, out.Steps[2].Delayed)
+}
+
+func TestPreviewSums_SPHoldWithinATickOfTheDeadlineFails(t *testing.T) {
+	// weekly: step 3 lapses at 3+2g against a deadline of 14+g, so g=9 clears it by two days and g=10 by under one day
+	out := spRun(t, "weekly-25pct", spSteps(4, spRec()), map[string]int{"aws": 9})
+	assert.Equal(t, reasonNone, out.Steps[2].NoPurchase)
+	out = spRun(t, "weekly-25pct", spSteps(4, spRec()), map[string]int{"aws": 10})
+	assert.Equal(t, reasonGraceDeadline, out.Steps[2].NoPurchase)
+}
+
+func TestPreviewSums_SPHeldWithCountTargetsMetIsATargetMetSkip(t *testing.T) {
+	rds := okRec(5, 50, 30, 0)
+	sim := []simStep{buyStep(1, rds, spRec()), buyStep(2, rds, spRec()), buyStep(3, spRec()), buyStep(4, rds, spRec())}
+	for i := range sim {
+		sim[i].Baselined = true
+	}
+	out := spRun(t, "weekly-25pct", sim, map[string]int{"aws": 30})
+	assert.Equal(t, []int{7, 10, 14, 21}, dateDays(out))
+	assert.Equal(t, reasonTargetMet, out.Steps[2].NoPurchase)
+	assert.False(t, out.Steps[2].Delayed)
+	assert.Equal(t, []float64{15, 20, 20, 25}, savingsOf(out))
+}
+
+func TestPreviewSums_SPRetryDeadlineUsesTheLongestGraceOfThePlansProviders(t *testing.T) {
+	plan := sumsPlan("weekly-25pct", 3)
+	plan.Services["azure:compute"] = config.ServiceConfig{Provider: "azure", Service: "compute", Enabled: true}
+	out, err := previewSums(spSteps(4, spRec()), plan, spNow, &config.GlobalConfig{GracePeriodDays: map[string]int{"aws": 9, "azure": 0}})
+	require.NoError(t, err)
+	assert.Equal(t, reasonNone, out.Steps[2].NoPurchase)
 }

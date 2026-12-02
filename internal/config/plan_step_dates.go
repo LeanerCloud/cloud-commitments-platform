@@ -7,10 +7,12 @@ import (
 
 // PlannedStep is one step of a hypothetical plan: the earliest moment the
 // scheduler's daily notification gate admits it (the real attach is in (Attach, Attach+1d] for
-// steps on their grid date) and the day it would buy it, both UTC.
+// steps on their grid date), the day it would buy it, and the plan date the
+// scheduler holds for the step (NextExecutionDate: its retry deadline counts from it), all UTC.
 type PlannedStep struct {
 	Attach time.Time
 	Date   time.Time
+	Next   time.Time
 	Step   int
 }
 
@@ -51,7 +53,7 @@ func PlannedStepDatesHeld(plan *PurchasePlan, now time.Time, hold func(PlannedSt
 		if attach.Before(completed) {
 			attach = completed.UTC()
 		}
-		steps[i] = PlannedStep{Step: i + 1, Attach: attach, Date: date}
+		steps[i] = PlannedStep{Step: i + 1, Attach: attach, Date: date, Next: next}
 		if hold != nil {
 			if floor := hold(steps[i]); floor.After(attach) {
 				steps[i].Attach = floor
