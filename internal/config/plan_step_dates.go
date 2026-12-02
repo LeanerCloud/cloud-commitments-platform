@@ -20,6 +20,14 @@ type PlannedStep struct {
 // after the completion of step k-1 at T is max(GetNextPurchaseDate, VetoWindowEnd(T)).
 // The scheduler dates step 2 only notify days after step 1 (known issue, kept).
 func PlannedStepDates(plan *PurchasePlan, now time.Time) ([]PlannedStep, error) {
+	return PlannedStepDatesHeld(plan, now, nil)
+}
+
+// PlannedStepDatesHeld is PlannedStepDates where hold may delay a step: it gets
+// each step's dates in order and returns the earliest attach that step may have
+// (the zero time for none). A delayed step buys at max(its date, delayed attach
+// plus the veto window), and the steps after it follow from that completion.
+func PlannedStepDatesHeld(plan *PurchasePlan, now time.Time, hold func(PlannedStep) time.Time) ([]PlannedStep, error) {
 	ramp := plan.RampSchedule
 	if err := requirePlannable(plan); err != nil {
 		return nil, err
@@ -44,6 +52,15 @@ func PlannedStepDates(plan *PurchasePlan, now time.Time) ([]PlannedStep, error) 
 			attach = completed.UTC()
 		}
 		steps[i] = PlannedStep{Step: i + 1, Attach: attach, Date: date}
+		if hold != nil {
+			if floor := hold(steps[i]); floor.After(attach) {
+				steps[i].Attach = floor
+				if end := plan.VetoWindowEnd(floor); date.Before(end) {
+					steps[i].Date = end
+				}
+				date = steps[i].Date
+			}
+		}
 		completed = date
 	}
 	return steps, nil

@@ -18,10 +18,12 @@ func (r *RecommendationRecord) TotalCommitment() float64 {
 // OnDemandBaseline is the monthly on-demand cost the rec's savings percentage
 // is measured against, by the rule the Recommendations filter and the GUI
 // share (#323): never rebuilt for AWS, and not without a MonthlyCost for the
-// other providers. ok is false when the rule yields nothing.
+// other providers. ok is false when the rule yields nothing or a baseline
+// that is not positive.
 func (r *RecommendationRecord) OnDemandBaseline() (float64, bool) {
 	if r.Term == 0 {
 		return 0, false
 	}
-	return recOnDemandBaseline(r)
+	v, ok := recOnDemandBaseline(r)
+	return v, ok && v > 0
 }

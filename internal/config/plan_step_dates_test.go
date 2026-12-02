@@ -162,3 +162,27 @@ func TestFirstExecutionDate(t *testing.T) {
 	assert.Equal(t, datesNow.AddDate(0, 0, 7), *wk.FirstExecutionDate(datesNow))
 	assert.Nil(t, (&RampSchedule{Type: "custom"}).FirstExecutionDate(datesNow))
 }
+
+func TestPlannedStepDatesHeld_DelayShiftsLaterSteps(t *testing.T) {
+	t.Parallel()
+	plan := planAtCreate(datesNow, PresetRampSchedules["weekly-25pct"], 3)
+	hold := func(s PlannedStep) time.Time {
+		if s.Step == 2 {
+			return datesNow.Add(20 * 24 * time.Hour)
+		}
+		return time.Time{}
+	}
+	got, err := PlannedStepDatesHeld(plan, datesNow, hold)
+	require.NoError(t, err)
+	// step 2 attaches on day 20 and buys 3 days later; steps 3 and 4 then follow their completion
+	assert.Equal(t, []int{7, 23, 26, 29}, offsets(t, got, datesNow))
+	assert.Equal(t, datesNow.Add(20*24*time.Hour), got[1].Attach)
+}
+
+func TestPlannedStepDatesHeld_EarlierFloorChangesNothing(t *testing.T) {
+	t.Parallel()
+	plan := planAtCreate(datesNow, PresetRampSchedules["weekly-25pct"], 3)
+	got, err := PlannedStepDatesHeld(plan, datesNow, func(PlannedStep) time.Time { return datesNow })
+	require.NoError(t, err)
+	assert.Equal(t, []int{7, 10, 14, 21}, offsets(t, got, datesNow))
+}
