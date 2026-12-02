@@ -17,6 +17,7 @@ import { clearFanOutBuckets, resetExecuteModeAndLabel } from './fanOutState';
 import { dismissOverrideWarning, warnOverrideFetchFailed } from './fanOutModal';
 import { renderDirectExecuteWarning, updatePurchaseModalTotals } from './purchaseTotals';
 import { renderPurchaseModalRow } from './purchaseRows';
+import { resetPurchaseQuotes, syncPurchaseQuotes } from './archeraPurchaseQuote';
 
 // Resolve a priced override, valid own payment, or priced legacy fallback.
 // A payment label alone cannot establish the price of a legacy row.
@@ -100,6 +101,7 @@ function resolvePerRecPaymentSeed(
 export async function openPurchaseModal(recommendations: LocalRecommendation[], capacityPercent = 100): Promise<void> {
   const openToken = ++recsState.purchaseModalOpenToken;
   clearFanOutBuckets();
+  resetPurchaseQuotes();
   recsState.currentPurchaseCapacityPercent = capacityPercent;
   recsState.currentPurchaseRecommendations = [];
   const pendingRows = recsState.currentPurchaseRecommendations;
@@ -299,6 +301,7 @@ export async function openPurchaseModal(recommendations: LocalRecommendation[], 
       cb.checked = selectAllCb.checked;
     });
     updatePurchaseModalTotals(selectAllCb);
+    try { syncPurchaseQuotes(); } catch { console.warn('Archera quote control failed; the purchase is not affected.'); }
   });
 
   // Initial totals render and Execute button state.
@@ -313,6 +316,7 @@ export async function openPurchaseModal(recommendations: LocalRecommendation[], 
   if (purchaseModal) {
     openModal(purchaseModal, {
       onClose: () => {
+        resetPurchaseQuotes();
         clearPurchaseModalRecommendations();
         clearFanOutBuckets();
         resetExecuteModeAndLabel();

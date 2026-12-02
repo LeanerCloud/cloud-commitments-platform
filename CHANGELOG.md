@@ -62,6 +62,14 @@ are the full record until the next release.
   already have a trust policy naming a role that does not exist; set
   `PrimaryRoleName` to the output of `terraform output lambda_role_name`.
 
+### Added
+
+- Purchase modal: when the Archera integration is configured, an EC2 Instance
+  Savings Plan row at 100% capacity has a "Check Archera quote" button. It
+  shows Archera's figures for the row you are buying, as of the last refresh,
+  and hides them if the quote does not match that row. The quote is optional, never changes the
+  purchase, and is not a bindable quote or a guarantee.
+
 ### Changed
 
 - The legend of the "Potential savings range per service" chart on Home can

@@ -22,9 +22,10 @@ export async function getInsuranceComparison(): Promise<ArcheraComparison> {
 export async function getInsuranceRecommendation(
   id: string,
   signal?: AbortSignal,
+  timeoutMs?: number,
 ): Promise<ArcheraRecommendationComparison> {
   return apiRequest<ArcheraRecommendationComparison>(
     `/insurance/recommendations/${encodeURIComponent(id)}`,
-    signal ? { signal } : {},
+    { ...(signal ? { signal } : {}), ...(timeoutMs !== undefined ? { timeoutMs } : {}) },
   );
 }

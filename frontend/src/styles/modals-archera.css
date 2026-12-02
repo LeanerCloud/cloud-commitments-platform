@@ -160,3 +160,19 @@
     max-width: none;
     padding: 0.5rem 0 0;
 }
+
+/* Optional Archera quote inside the purchase modal's Service / Type cell. */
+.purchase-archera {
+    margin-top: var(--cudly-sp-2);
+    max-width: 28rem;
+    white-space: normal;
+}
+
+.purchase-archera-status {
+    margin-top: var(--cudly-sp-2);
+    color: var(--cudly-text-subtle);
+}
+
+.purchase-archera-result {
+    overflow-x: auto;
+}

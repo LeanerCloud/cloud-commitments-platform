@@ -6,6 +6,7 @@ import { effectiveMonthlySavings, displaySavingsPct } from './money';
 import type { BulkPurchasePayment } from './bulkPrefs';
 import { pricedCellVariant, cellTermOptions, cellPaymentOptions } from './groups';
 import { updatePurchaseModalTotals } from './purchaseTotals';
+import { clearPurchaseQuote, mountPurchaseQuote, paintPurchaseQuote } from './archeraPurchaseQuote';
 
 // renderPurchaseModalRow builds one editable <tr> for the per-row
 // purchase modal. Idx is the index into recsState.currentPurchaseRecommendations
@@ -52,6 +53,8 @@ export function renderPurchaseModalRow(idx: number, paymentSource: 'override' | 
     serviceTypeTd.appendChild(typeSpan);
   }
   tr.appendChild(serviceTypeTd);
+  // The quote is optional: nothing it does may break the row render.
+  try { mountPurchaseQuote(serviceTypeTd, idx); } catch { console.warn('Archera quote control failed; the purchase is not affected.'); }
 
   // Region (col 3).
   const regionCell = document.createElement('td');
@@ -133,6 +136,7 @@ export function renderPurchaseModalRow(idx: number, paymentSource: 'override' | 
     }
     const selectAllCb = document.getElementById('purchase-modal-select-all') as HTMLInputElement | null;
     if (selectAllCb) updatePurchaseModalTotals(selectAllCb);
+    try { if (includeCb.checked) paintPurchaseQuote(idx); else clearPurchaseQuote(idx); } catch { console.warn('Archera quote control failed; the purchase is not affected.'); }
   });
 
   // Issue #1903: swap in the loaded sibling variant for the selected
