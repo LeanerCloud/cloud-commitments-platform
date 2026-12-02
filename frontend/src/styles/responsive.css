@@ -129,10 +129,6 @@ body.sidebar-open {
         flex-direction: column;
     }
 
-    .ramp-options {
-        grid-template-columns: 1fr;
-    }
-
     .upcoming-card {
         flex-direction: column;
         align-items: flex-start;

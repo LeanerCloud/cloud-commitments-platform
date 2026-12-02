@@ -177,7 +177,8 @@
  * verbatim, so editing one left the other stale (issue #725). */
 .ramp-options {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     gap: var(--cudly-sp-3);
     margin-top: var(--cudly-sp-2);
 }
@@ -230,6 +231,26 @@ label.ramp-option {
     box-shadow: inset 0 0 0 1px var(--cudly-primary), var(--cudly-focus-ring);
 }
 
+.ramp-stairs {
+    display: block;
+    width: 100%;
+    height: 26px;
+    margin-top: auto;
+    padding-top: var(--cudly-sp-2);
+    box-sizing: content-box;
+    color: var(--cudly-text-muted);
+}
+
+.ramp-stairs path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+
+.ramp-option:has(input:checked) .ramp-stairs {
+    color: var(--cudly-primary);
+}
+
 .ramp-label {
     font-size: var(--cudly-fs-sm);
     font-weight: var(--cudly-fw-semibold);
@@ -274,7 +295,7 @@ label.ramp-option {
 #plan-modal .modal-content { width: min(1280px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; }
 #plan-form { min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .plan-editor-layout { overflow: auto; min-height: 0; }
-.plan-editor-layout.has-editor-draft { display: grid; grid-template-columns: minmax(360px, 440px) minmax(0, 1fr); grid-template-areas: "form panel"; grid-auto-rows: max-content; gap: 24px; align-items: start; }
+.plan-editor-layout.has-editor-draft { display: grid; grid-template-columns: minmax(360px, 1.05fr) minmax(0, 1fr); grid-template-areas: "form panel"; grid-auto-rows: max-content; gap: 24px; align-items: start; }
 .plan-editor-layout.has-editor-draft #plan-form { grid-area: form; }
 #plan-editor-panel { grid-area: panel; position: sticky; top: 0; align-self: start; max-height: calc(100dvh - 230px); overflow: auto; }
 /* Coarse pointers get 44px buttons (responsive.css), which makes the modal
@@ -301,6 +322,8 @@ label.ramp-option {
 .plan-form-card .form-section { margin: var(--cudly-sp-3) 0 0; padding: 0; border: 0; }
 .plan-count-chip { position: absolute; top: var(--cudly-sp-4); right: var(--cudly-sp-4); padding: 0 var(--cudly-sp-2); font-size: var(--cudly-fs-xs); color: var(--cudly-text-muted); background: var(--cudly-info-bg); border: 1px solid var(--cudly-border); border-radius: var(--cudly-r-full); }
 @media (max-width: 479px) { .plan-count-chip { position: static; display: block; width: fit-content; margin-bottom: var(--cudly-sp-3); } }
+@media (max-width: 1279px) { .ramp-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 360px) { .ramp-options { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 359px) { .plan-card-grid { grid-template-columns: minmax(0, 1fr); } }
 
 #plan-advanced-settings { border-top: 1px solid var(--cudly-border); margin-top: 16px; padding-top: 16px; }
@@ -490,3 +513,4 @@ button.account-chip-remove:hover {
     background: var(--cudly-surface-muted);
 }
 /* ---- end plan editor pills ---------------------------------------------- */
+#custom-ramp-config .form-row label { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }

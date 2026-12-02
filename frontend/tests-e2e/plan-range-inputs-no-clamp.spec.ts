@@ -27,7 +27,7 @@ test('Create plan keeps out-of-range ramp and notify values and refuses them on 
   await modal.locator('#plan-name').fill('No clamp');
   await modal.locator('#plan-account-search').fill('AWS');
   await modal.locator('.account-suggestion-item').first().click();
-  await page.locator('#plan-modal label.ramp-option').filter({ hasText: 'Define your own schedule' }).click();
+  await page.locator('#plan-modal label.ramp-option').filter({ hasText: 'Custom' }).click();
   const save = page.getByRole('button', { name: 'Save plan' });
   await expect(save).toBeEnabled();
 

@@ -1090,29 +1090,33 @@
                         <input type="hidden" id="plan-account-ids" value="">
                     </fieldset>
 
-                    <div class="form-section">
-                        <h3>Ramp-up schedule</h3>
+                    <fieldset class="plan-form-card">
+                        <legend id="ramp-legend">Ramp-up schedule</legend>
                         <p class="help-text">Choose how to phase in your commitment purchases over time.</p>
-                        <div class="ramp-options">
+                        <div class="ramp-options" role="radiogroup" aria-labelledby="ramp-legend">
                             <label class="ramp-option">
                                 <input type="radio" name="ramp-schedule" value="immediate" checked>
                                 <span class="ramp-label">Immediate</span>
-                                <span class="ramp-desc">Purchase full coverage immediately</span>
+                                <span class="ramp-desc">Full coverage at once</span>
+                                <svg class="ramp-stairs" viewBox="0 0 80 26" preserveAspectRatio="xMinYMax meet" aria-hidden="true" focusable="false"><path d="M2 24H10V4H78"/></svg>
                             </label>
                             <label class="ramp-option">
                                 <input type="radio" name="ramp-schedule" value="weekly-25pct">
                                 <span class="ramp-label">Weekly 25%</span>
-                                <span class="ramp-desc">25% of target each week, 4 weeks to full coverage</span>
+                                <span class="ramp-desc">25% of target each week</span>
+                                <svg class="ramp-stairs" viewBox="0 0 80 26" preserveAspectRatio="xMinYMax meet" aria-hidden="true" focusable="false"><path d="M2 24H12V19H30V14H48V9H66V4H78"/></svg>
                             </label>
                             <label class="ramp-option">
                                 <input type="radio" name="ramp-schedule" value="monthly-10pct">
                                 <span class="ramp-label">Monthly 10%</span>
-                                <span class="ramp-desc">10% of target each month, 10 months to full coverage</span>
+                                <span class="ramp-desc">10% of target each month</span>
+                                <svg class="ramp-stairs" viewBox="0 0 80 26" preserveAspectRatio="xMinYMax meet" aria-hidden="true" focusable="false"><path d="M2 24H8V21H16V18H24V15H32V12H40V9H48V6H56V4H78"/></svg>
                             </label>
                             <label class="ramp-option">
                                 <input type="radio" name="ramp-schedule" value="custom">
                                 <span class="ramp-label">Custom</span>
-                                <span class="ramp-desc">Define your own schedule</span>
+                                <span class="ramp-desc">Your own step size and interval</span>
+                                <svg class="ramp-stairs" viewBox="0 0 80 26" preserveAspectRatio="xMinYMax meet" aria-hidden="true" focusable="false"><path d="M2 24H20V14H44V10H60V4H78" stroke-dasharray="3 3"/></svg>
                             </label>
                         </div>
                         <div id="custom-ramp-config" class="hidden">
@@ -1121,7 +1125,7 @@
                                 <label>Interval (Days): <input type="number" id="ramp-interval-days" value="7" min="1" max="365" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
                             </div>
                         </div>
-                    </div>
+                    </fieldset>
 
                     <details id="plan-advanced-settings">
                         <summary>Advanced settings</summary>

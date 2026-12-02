@@ -114,7 +114,7 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
       const layoutForm = (await parent.locator('#plan-form').boundingBox())!, layoutPanel = (await parent.locator('#plan-editor-panel').boundingBox())!;
       if (width > 960) {
         expect(layoutForm.width).toBeGreaterThanOrEqual(360); expect(layoutPanel.x).toBeGreaterThanOrEqual(layoutForm.x + layoutForm.width);
-        expect(layoutPanel.width).toBeGreaterThan(layoutForm.width);
+        expect(layoutPanel.width).toBeGreaterThanOrEqual(Math.max(420, layoutForm.width / 1.05 - 2));
         expect(await parent.locator('#plan-editor-panel').evaluate(element => getComputedStyle(element).position)).toBe('sticky');
       } else expect(layoutPanel.y).toBeGreaterThanOrEqual(layoutForm.y + layoutForm.height - 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -144,7 +144,7 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
     await page.locator('#close-plan-modal-btn').click();
     await page.locator('#new-plan-btn').click();
     const dense = page.locator('#plan-editor-panel'), scroll = dense.locator('.schedule-preview-scroll');
-    await page.locator('#plan-modal label.ramp-option').filter({ hasText: 'Define your own schedule' }).click();
+    await page.locator('#plan-modal label.ramp-option').filter({ hasText: 'Custom' }).click();
     await page.locator('#ramp-step-percent').fill('1');
     await expect(dense.locator('[data-preview-step]')).toHaveCount(100);
     await scroll.scrollIntoViewIfNeeded();

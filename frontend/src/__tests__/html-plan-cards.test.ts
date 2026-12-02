@@ -10,10 +10,10 @@ describe('plan dialog cards', () => {
     return hit;
   };
 
-  test('first three sections are fieldset cards in order', () => {
+  test('first four sections are fieldset cards in order', () => {
     const titles = Array.from(document.querySelectorAll('#plan-form fieldset.plan-form-card > legend'))
       .map((l) => l.textContent?.trim().replace(/\s*\*$/, ''));
-    expect(titles).toEqual(['Plan', 'Purchase', 'Target accounts']);
+    expect(titles).toEqual(['Plan', 'Purchase', 'Target accounts', 'Ramp-up schedule']);
   });
 
   test('fields live in their card, in visual order', () => {
@@ -27,5 +27,27 @@ describe('plan dialog cards', () => {
       expect(accounts.querySelector(`#${id}`)).not.toBeNull();
     }
     expect(document.querySelector('#plan-accounts-count')?.getAttribute('aria-live')).toBe('polite');
+  });
+});
+
+describe('ramp-up card', () => {
+  beforeEach(setupHtmlDom);
+
+  test('is the fourth card and holds the radio row with aria-hidden staircases', () => {
+    const legends = Array.from(document.querySelectorAll('#plan-form fieldset.plan-form-card > legend')).map((l) => l.textContent?.trim());
+    expect(legends[3]).toBe('Ramp-up schedule');
+    const ramp = document.querySelectorAll('#plan-form fieldset.plan-form-card')[3]!;
+    const group = ramp.querySelector('[role=radiogroup]')!;
+    const radios = Array.from(group.querySelectorAll<HTMLInputElement>('input[type=radio][name=ramp-schedule]'));
+    expect(radios.map((r) => r.value)).toEqual(['immediate', 'weekly-25pct', 'monthly-10pct', 'custom']);
+    expect(radios.filter((r) => r.checked).map((r) => r.value)).toEqual(['immediate']);
+    for (const r of radios) {
+      const label = r.closest('label.ramp-option')!;
+      expect(label.querySelector('.ramp-label')?.textContent).toBeTruthy();
+      expect(label.querySelector('.ramp-desc')?.textContent).toBeTruthy();
+      expect(label.querySelector('svg.ramp-stairs')?.getAttribute('aria-hidden')).toBe('true');
+    }
+    expect(ramp.querySelector('#custom-ramp-config #ramp-step-percent')).not.toBeNull();
+    expect(ramp.querySelector('#custom-ramp-config #ramp-interval-days')).not.toBeNull();
   });
 });
