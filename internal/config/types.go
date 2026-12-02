@@ -347,6 +347,22 @@ func (r *RampSchedule) GetNextPurchaseDate() time.Time {
 	return r.StartDate.AddDate(0, 0, r.CurrentStep*r.StepIntervalDays)
 }
 
+// FirstExecutionDate is create's first NextExecutionDate: tomorrow for immediate,
+// else now + interval, nil without an interval (the persisted create path in
+// api/types_plan_request.go; handler_plans.go's tomorrow fallback only fills a nil on read).
+func (r *RampSchedule) FirstExecutionDate(now time.Time) *time.Time {
+	var next time.Time
+	switch {
+	case r.Type == "immediate":
+		next = now.AddDate(0, 0, 1)
+	case r.StepIntervalDays > 0:
+		next = now.AddDate(0, 0, r.StepIntervalDays)
+	default:
+		return nil
+	}
+	return &next
+}
+
 // IsComplete returns true if all ramp steps are done.
 func (r *RampSchedule) IsComplete() bool {
 	return r.CurrentStep >= r.TotalSteps
