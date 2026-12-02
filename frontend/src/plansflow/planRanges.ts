@@ -1,9 +1,9 @@
-import * as api from '../api';
-import { canAccess } from '../permissions';
 import { serviceLabel } from '../lib/service-labels';
 import { isSavingsPlanService } from '../lib/purchase-compatibility';
 import { plansState } from './plansState';
 import { refreshPlanSaveButtonState } from './planSave';
+import { PRESET_RAMPS } from './planModel';
+import { refreshPlanAutomationState, renderAutomationInfo } from './planAutomationInfo';
 
 /**
  * Generate a plan name based on the selected ramp schedule
@@ -151,7 +151,7 @@ export function wirePlanRangeInputs(): void {
   wireRangeInput('ramp-interval-days', 1, 365);
   wireRangeInput('plan-notify-days', 1, 30);
   const controls: Array<HTMLElement | null> = [
-    ...['plan-auto-purchase', 'plan-max-step-commitment', 'plan-enabled', 'plan-provider', 'plan-service', 'ramp-step-percent']
+    ...['plan-auto-purchase', 'plan-max-step-commitment', 'plan-enabled', 'plan-provider', 'plan-service', 'ramp-step-percent', 'ramp-interval-days', 'plan-notify-days']
       .map((id) => document.getElementById(id)),
     ...document.querySelectorAll<HTMLElement>('input[name="ramp-schedule"]'),
   ];
@@ -168,13 +168,30 @@ export function wirePlanRangeInputs(): void {
 export const CAP_REQUIRED_MESSAGE = 'Enter an automatic buying limit, or untick Auto-Purchase to create a manual plan.';
 export const SAVINGS_PLANS_RAMP_MESSAGE = 'Savings Plans need the Immediate ramp while Auto-Purchase is on. Choose Immediate, or untick Auto-Purchase.';
 
+export interface RampShape { immediate: boolean; steps: number; intervalDays: number | null }
+
+/** A whole number in [min, max] typed into an input, or null (empty, fractional, exponent, out of range). */
+export function wholeNumberInput(id: string, min: number, max: number): number | null {
+  const raw = (document.getElementById(id) as HTMLInputElement | null)?.value.trim() ?? '';
+  if (!/^\d+$/.test(raw)) return null;
+  const value = Number(raw);
+  return value >= min && value <= max ? value : null;
+}
+
+/** The chosen ramp's step count (floor(100/step), as the API counts) and interval; null while a custom step percent is invalid. */
+export function currentRampShape(): RampShape | null {
+  const ramp = document.querySelector<HTMLInputElement>('input[name="ramp-schedule"]:checked')?.value ?? 'immediate';
+  if (ramp === 'immediate') return { immediate: true, steps: 1, intervalDays: null };
+  const preset = PRESET_RAMPS.find((p) => p.value === ramp);
+  if (preset) return { immediate: false, steps: Math.floor(100 / preset.percent), intervalDays: preset.intervalDays };
+  const percent = wholeNumberInput('ramp-step-percent', 1, 100);
+  if (percent === null) return null;
+  return { immediate: false, steps: Math.floor(100 / percent), intervalDays: wholeNumberInput('ramp-interval-days', 1, 365) };
+}
+
 // Mirrors the backend's CheckNoMultiStepSavingsPlans: an armed plan with more than one ramp step.
 function rampHasSeveralSteps(): boolean {
-  const ramp = document.querySelector<HTMLInputElement>('input[name="ramp-schedule"]:checked')?.value ?? 'immediate';
-  if (ramp === 'immediate') return false;
-  if (ramp !== 'custom') return true;
-  const percent = parseInt((document.getElementById('ramp-step-percent') as HTMLInputElement | null)?.value ?? '', 10);
-  return Math.floor(100 / percent) > 1;
+  return (currentRampShape()?.steps ?? 1) > 1;
 }
 
 function planHasSavingsPlansService(): boolean {
@@ -207,6 +224,7 @@ export function syncPlanAutomation(): void {
     el.textContent = blocked ? message : '';
     el.classList.toggle('hidden', !blocked);
   }
+  renderAutomationInfo();
   refreshPlanSaveButtonState();
 }
 
@@ -225,21 +243,4 @@ export function parsePlanStepCap(raw: string, automatic: boolean): number | null
     throw new Error('Maximum commitment per step must be an exact amount from 0.01 to 1000000000000000 with at most two decimal places');
   }
   return value;
-}
-
-async function refreshPlanAutomationState(): Promise<void> {
-  const request = ++plansState.planAutomationRead;
-  const banner = document.getElementById('plan-auto-purchase-state');
-  if (!banner) return;
-  banner.textContent = 'Global Auto-Purchase state is unavailable.';
-  if (!canAccess('view', 'config')) return;
-  try {
-    const config = await api.getConfig();
-    if (request !== plansState.planAutomationRead) return;
-    const enabled = config.global?.auto_purchase_enabled;
-    if (enabled === true) banner.textContent = 'Global Auto-Purchase is enabled. Automatic plans still require a per-step cap and purchase permission.';
-    if (enabled === false) banner.textContent = 'Global Auto-Purchase is off. Automatic plans will not execute until it is enabled.';
-  } catch {
-    if (request === plansState.planAutomationRead) banner.textContent = 'Global Auto-Purchase state could not be loaded.';
-  }
 }

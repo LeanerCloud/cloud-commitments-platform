@@ -1150,7 +1150,8 @@
                         </div>
                         <p id="plan-cap-gate" class="field-error hidden" role="status" aria-live="polite"></p>
                         <p id="plan-sp-gate" class="field-error hidden" role="status" aria-live="polite"></p>
-                        <p id="plan-auto-purchase-state" role="status">Global Auto-Purchase state is unavailable.</p>
+                        <p id="plan-auto-purchase-state" class="plan-info-line hidden" role="status"></p>
+                        <p id="plan-four-eyes-state" class="plan-info-line hidden" role="status"></p>
                         <div class="plan-automation-enabled">
                             <label for="plan-enabled">Enabled</label>
                             <label class="toggle-label">
@@ -1181,6 +1182,10 @@
                 </div>
 
                 <div class="modal-buttons">
+                    <div id="plan-armed-summary" class="plan-armed-summary hidden" role="status" aria-live="polite">
+                        <p id="plan-armed-summary-text" class="hidden"></p>
+                        <p id="plan-armed-warning" class="plan-armed-warning hidden"></p>
+                    </div>
                     <button type="button" id="close-plan-modal-btn">Cancel</button>
                     <button type="submit" form="plan-form" class="primary">Save plan</button>
                 </div>

@@ -110,14 +110,14 @@ describe('Plans Module', () => {
       (api.getConfig as jest.Mock).mockResolvedValue({ global: { auto_purchase_enabled: enabled } });
       openNewPlanModal();
       await Promise.resolve();
-      expect(document.getElementById('plan-auto-purchase-state')?.textContent).toContain(enabled === true ? 'is enabled' : enabled === false ? 'is off' : 'unavailable');
+      expect(document.getElementById('plan-auto-purchase-state')?.textContent).toContain(enabled === true ? 'Global Auto-Purchase is on.' : enabled === false ? 'but no step runs automatically until an admin turns it on in Settings' : 'could not be loaded');
     });
 
     test('does not fetch configuration without permission', () => {
       (state.getCurrentUser as jest.Mock).mockReturnValueOnce({ id: 'reader', groups: [], effectivePermissions: [] });
       openNewPlanModal();
       expect(api.getConfig).not.toHaveBeenCalled();
-      expect(document.getElementById('plan-auto-purchase-state')?.textContent).toContain('unavailable');
+      expect(document.getElementById('plan-auto-purchase-state')?.textContent).toContain('unavailable to you');
     });
 
     test('shows configuration read failure explicitly', async () => {
@@ -137,7 +137,7 @@ describe('Plans Module', () => {
       await Promise.resolve();
       finish({ global: { auto_purchase_enabled: true } });
       await Promise.resolve();
-      expect(document.getElementById('plan-auto-purchase-state')?.textContent).toContain('is off');
+      expect(document.getElementById('plan-auto-purchase-state')?.textContent).toContain('Global Auto-Purchase is off.');
     });
 
     test('new and selected-recommendation modals clear an existing cap', () => {

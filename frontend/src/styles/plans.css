@@ -335,7 +335,13 @@ label.ramp-option {
 .plan-auto-field > label { align-self: end; }
 .plan-auto-field > small { margin: 0; }
 #plan-automation-card .field-error { margin: var(--cudly-sp-3) 0 0; font-size: var(--cudly-fs-sm); }
-#plan-automation-card #plan-auto-purchase-state { margin: var(--cudly-sp-3) 0 0; font-size: var(--cudly-fs-sm); }
+#plan-automation-card .plan-info-line { margin: var(--cudly-sp-3) 0 0; font-size: var(--cudly-fs-sm); }
+#plan-automation-card .plan-info-line.hidden { display: none; }
+#plan-modal .plan-armed-summary { flex: 1 1 22rem; min-width: 0; margin-right: auto; font-size: var(--cudly-fs-sm); }
+#plan-modal .plan-armed-summary.hidden, #plan-modal .plan-armed-summary p.hidden { display: none; }
+#plan-modal .plan-armed-summary p { margin: 0; }
+#plan-modal .plan-armed-summary p + p { margin-top: var(--cudly-sp-1); }
+#plan-modal .plan-armed-warning { color: var(--cudly-warn-fg); }
 .plan-nw { white-space: nowrap; }
 .plan-automation-enabled input:focus-visible + .slider { box-shadow: var(--cudly-focus-ring); }
 .plan-automation-enabled { display: flex; align-items: center; justify-content: flex-start; gap: var(--cudly-sp-3); margin-top: var(--cudly-sp-3); }

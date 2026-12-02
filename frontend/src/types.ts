@@ -424,6 +424,8 @@ export interface GlobalConfig {
   // it -- a different user with approve-any:purchases must approve (4-eyes /
   // dual-control rule). Defaults to false (feature is opt-in).
   require_different_approver?: boolean;
+  // Hours between approving a purchase and the cloud call (0 = immediate). Backend default 48.
+  purchase_delay_hours?: number;
   // EXPERIMENTAL, default false: take GCP Compute CUD terms from the
   // recommendation's root plan instead of defaulting to 1yr.
   experimental_gcp_plan_term?: boolean;
