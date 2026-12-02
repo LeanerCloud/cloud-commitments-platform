@@ -52,7 +52,16 @@ func (h *Handler) getPurchaseDetails(ctx context.Context, req *events.LambdaFunc
 	if err := validateUUID(executionID); err != nil {
 		return nil, err
 	}
+	execution, err := h.loadViewableExecution(ctx, req, executionID)
+	if err != nil {
+		return nil, err
+	}
+	return buildPurchaseDetailsResponse(execution, h.purchasePlanName(ctx, execution.PlanID)), nil
+}
 
+// loadViewableExecution returns the execution once the caller holds view:purchases and the execution lies
+// inside its account scope; an out-of-scope or missing execution is a 404.
+func (h *Handler) loadViewableExecution(ctx context.Context, req *events.LambdaFunctionURLRequest, executionID string) (*config.PurchaseExecution, error) {
 	session, err := h.requirePermission(ctx, req, "view", "purchases")
 	if err != nil {
 		return nil, err
@@ -76,8 +85,7 @@ func (h *Handler) getPurchaseDetails(ctx context.Context, req *events.LambdaFunc
 	if err := h.requireExecutionInScope(ctx, scope, execution, nil); err != nil {
 		return nil, err
 	}
-
-	return buildPurchaseDetailsResponse(execution, h.purchasePlanName(ctx, execution.PlanID)), nil
+	return execution, nil
 }
 
 // purchasePlanName is the display name of the execution's plan, or "" when

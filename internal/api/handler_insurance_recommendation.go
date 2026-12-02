@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/archera"
+	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
 )
 
 // insuranceRecommendationTimeout bounds secret resolution and the vendor reads. A var so tests can shorten it.
@@ -67,15 +68,21 @@ func (h *Handler) getInsuranceRecommendation(ctx context.Context, req *events.La
 	if stored == nil {
 		return nil, errNotFound
 	}
-	identity, err := archera.ProjectRecommendation(stored)
+	return h.quoteStoredRecommendation(ctx, stored)
+}
+
+// quoteStoredRecommendation quotes the recommendation as persisted (a stored row or an execution's sized copy),
+// with the 422 eligibility check ahead of any key read or vendor call.
+func (h *Handler) quoteStoredRecommendation(ctx context.Context, rec *config.RecommendationRecord) (*archera.RecommendationComparisonDTO, error) {
+	identity, err := archera.ProjectRecommendation(rec)
 	if err != nil {
 		return nil, errRecommendationNotEligible
 	}
-	quote, err := h.quoteRecommendation(ctx, stored.ID, identity)
+	quote, err := h.quoteRecommendation(ctx, rec.ID, identity)
 	if err != nil {
 		return nil, err
 	}
-	return h.quoteResponse(stored.ID, identity, quote)
+	return h.quoteResponse(rec.ID, identity, quote)
 }
 
 func (h *Handler) quoteResponse(id string, identity *archera.RecommendationIdentity, quote *insurance.RecommendationQuote) (*archera.RecommendationComparisonDTO, error) {
