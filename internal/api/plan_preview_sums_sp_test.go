@@ -12,11 +12,11 @@ import (
 
 var spNow = time.Date(2026, 12, 2, 10, 30, 0, 0, time.UTC)
 
-func sumsPlan(preset string, notify int) *config.PurchasePlan {
+func sumsPlan(preset string) *config.PurchasePlan {
 	ramp := config.PresetRampSchedules[preset]
 	ramp.StartDate = spNow
 	svc := map[string]config.ServiceConfig{"aws:savings-plans-compute": {Provider: "aws", Service: "savings-plans-compute", Enabled: true}}
-	return &config.PurchasePlan{Services: svc, RampSchedule: ramp, NotificationDaysBefore: notify, NextExecutionDate: ramp.FirstExecutionDate(spNow)}
+	return &config.PurchasePlan{Services: svc, RampSchedule: ramp, NotificationDaysBefore: 3, NextExecutionDate: ramp.FirstExecutionDate(spNow)}
 }
 
 func spRec() config.RecommendationRecord {
@@ -33,7 +33,7 @@ func spSteps(n int, recs ...config.RecommendationRecord) []simStep {
 
 func spRun(t *testing.T, preset string, sim []simStep, grace map[string]int) planPreviewSums {
 	t.Helper()
-	out, err := previewSums(sim, sumsPlan(preset, 3), spNow, &config.GlobalConfig{GracePeriodDays: grace})
+	out, err := previewSums(sim, sumsPlan(preset), spNow, &config.GlobalConfig{GracePeriodDays: grace})
 	require.NoError(t, err)
 	return out
 }
@@ -172,7 +172,7 @@ func TestPreviewSums_SPKeyedPerAccount(t *testing.T) {
 }
 
 func TestPreviewSums_SPRejectsStepCountMismatch(t *testing.T) {
-	_, err := previewSums(spSteps(3, spRec()), sumsPlan("weekly-25pct", 3), spNow, &config.GlobalConfig{})
+	_, err := previewSums(spSteps(3, spRec()), sumsPlan("weekly-25pct"), spNow, &config.GlobalConfig{})
 	require.Error(t, err)
 }
 
@@ -220,9 +220,17 @@ func TestPreviewSums_SPHeldWithCountTargetsMetIsATargetMetSkip(t *testing.T) {
 }
 
 func TestPreviewSums_SPRetryDeadlineUsesTheLongestGraceOfThePlansProviders(t *testing.T) {
-	plan := sumsPlan("weekly-25pct", 3)
+	plan := sumsPlan("weekly-25pct")
 	plan.Services["azure:compute"] = config.ServiceConfig{Provider: "azure", Service: "compute", Enabled: true}
 	out, err := previewSums(spSteps(4, spRec()), plan, spNow, &config.GlobalConfig{GracePeriodDays: map[string]int{"aws": 9, "azure": 0}})
 	require.NoError(t, err)
 	assert.Equal(t, reasonNone, out.Steps[2].NoPurchase)
+}
+
+func TestPreviewSums_SPRetryDeadlineIgnoresDisabledProviders(t *testing.T) {
+	plan := sumsPlan("weekly-25pct")
+	plan.Services["azure:compute"] = config.ServiceConfig{Provider: "azure", Service: "compute", Enabled: false}
+	out, err := previewSums(spSteps(4, spRec()), plan, spNow, &config.GlobalConfig{GracePeriodDays: map[string]int{"aws": 10, "azure": 30}})
+	require.NoError(t, err)
+	assert.Equal(t, reasonGraceDeadline, out.Steps[2].NoPurchase)
 }

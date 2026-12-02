@@ -89,3 +89,29 @@ const BoundKeySeparator = "#"
 func IsBoundServiceKey(key string) bool {
 	return strings.Contains(key, BoundKeySeparator)
 }
+
+// EnabledProviders returns the sorted distinct providers of the plan's enabled
+// services: the set the scheduler attaches steps for.
+func (p *PurchasePlan) EnabledProviders() []string {
+	seen := map[string]struct{}{}
+	var out []string
+	for k := range p.Services {
+		provider, enabled := p.Services[k].Provider, p.Services[k].Enabled
+		if _, dup := seen[provider]; enabled && !dup {
+			seen[provider] = struct{}{}
+			out = append(out, provider)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// GraceDays is the longest recent-purchase grace window among the plan's
+// enabled providers, the scheduler's retry deadline for a step with no match.
+func (p *PurchasePlan) GraceDays(global *GlobalConfig) int {
+	grace := 0
+	for _, provider := range p.EnabledProviders() {
+		grace = max(grace, global.GracePeriodFor(provider))
+	}
+	return grace
+}

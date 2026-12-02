@@ -169,15 +169,7 @@ func previewSums(sim []simStep, plan *config.PurchasePlan, now time.Time, global
 	if len(sim) != plan.RampSchedule.TotalSteps {
 		return planPreviewSums{}, fmt.Errorf("plan preview sums: %d simulated steps for a %d-step ramp", len(sim), plan.RampSchedule.TotalSteps)
 	}
-	providers, err := config.DerivePlanProviders(plan)
-	if err != nil {
-		return planPreviewSums{}, err
-	}
-	grace := 0
-	for _, p := range providers {
-		grace = max(grace, global.GracePeriodFor(p))
-	}
-	rule := newSPRule(sim, global, grace)
+	rule := newSPRule(sim, global, plan.GraceDays(global))
 	dates, err := config.PlannedStepDatesHeld(plan, now, rule.hold)
 	if err != nil {
 		return planPreviewSums{}, err

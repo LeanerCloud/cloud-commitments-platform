@@ -123,19 +123,7 @@ func (m *Manager) claimFromRows(ctx context.Context, tx pgx.Tx, locked *config.P
 }
 
 // planProviders returns the sorted distinct providers of the plan's enabled services.
-func planProviders(plan *config.PurchasePlan) []string {
-	seen := map[string]struct{}{}
-	var out []string
-	for k := range plan.Services {
-		provider, enabled := plan.Services[k].Provider, plan.Services[k].Enabled
-		if _, dup := seen[provider]; enabled && !dup {
-			seen[provider] = struct{}{}
-			out = append(out, provider)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
+func planProviders(plan *config.PurchasePlan) []string { return plan.EnabledProviders() }
 
 // planUnchanged reports whether the locked plan still describes the step the
 // tick listed: enabled, auto-purchase, same next date, same lock set. Dates are

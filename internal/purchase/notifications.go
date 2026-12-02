@@ -85,11 +85,7 @@ func (m *Manager) shouldNotifyPlan(plan config.PurchasePlan, autoPurchaseEnabled
 
 // planGraceDays is the longest grace window among the plan's providers.
 func planGraceDays(plan *config.PurchasePlan, global *config.GlobalConfig) int {
-	grace := 0
-	for _, p := range planProviders(plan) {
-		grace = max(grace, global.GracePeriodFor(p))
-	}
-	return grace
+	return plan.GraceDays(global)
 }
 
 // shouldRetryOverduePlan admits a plan whose next date has passed while its
