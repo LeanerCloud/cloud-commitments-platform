@@ -169,8 +169,8 @@ func mergeUpdatedPlan(existingPlan *config.PurchasePlan, req *PlanRequest, planI
 	if req.MaxStepCommitment == nil && !capPresent {
 		plan.MaxStepCommitment = existingPlan.MaxStepCommitment
 	}
-	if capPresent && req.MaxStepCommitment == nil && plan.AutoPurchase {
-		return nil, NewClientError(400, "max_step_commitment cannot be cleared while auto_purchase is enabled")
+	if err := refuseAutoWithoutCap(existingPlan, plan); err != nil {
+		return nil, err
 	}
 
 	// Fold the request's single service into the stored map rather than

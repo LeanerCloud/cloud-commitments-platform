@@ -40,7 +40,7 @@ func setPlanManaged(ctx context.Context, t *testing.T, f *createConcurrencyFixtu
 	if managed {
 		markers = `{"dates_managed":true,"allocation_mode":"equal_count"}`
 	}
-	_, err := f.pool.Exec(ctx, `UPDATE purchase_plans SET next_execution_date = now() + interval '3 days',
+	_, err := f.pool.Exec(ctx, `UPDATE purchase_plans SET max_step_commitment = 1000, next_execution_date = now() + interval '3 days',
 		ramp_schedule = (jsonb_set(ramp_schedule, '{current_step}', '0') - 'dates_managed') || $2::jsonb WHERE id = $1`, f.planID, markers)
 	require.NoError(t, err)
 }

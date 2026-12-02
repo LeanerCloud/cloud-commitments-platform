@@ -308,11 +308,11 @@ func seedCreatePlanStore(store *MockConfigStore) (*planAccountsWrite, *bool) {
 }
 
 func createPlanBody(accounts ...string) string {
-	return `{"name":"P","enabled":true,"auto_purchase":true,"provider":"aws","service":"ec2","target_accounts":["` +
+	return `{"name":"P","enabled":true,"auto_purchase":false,"provider":"aws","service":"ec2","target_accounts":["` +
 		strings.Join(accounts, `","`) + `"]}`
 }
 
-// A scoped caller must not create a plan (auto-purchase or not) against an
+// A scoped caller must not create a manual (non-auto-purchase) plan against an
 // account outside their allowed_accounts. The refusal lands before the plan
 // row is written, so there is no orphan to roll back.
 func TestCreatePlan_ScopedCallerCannotTargetOutOfScopeAccount(t *testing.T) {

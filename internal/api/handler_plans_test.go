@@ -1216,13 +1216,14 @@ func TestHandler_patchPlan_UpdateMultipleFields(t *testing.T) {
 		Enabled:                false,
 		AutoPurchase:           false,
 		NotificationDaysBefore: 3,
+		MaxStepCommitment:      ptr(1000.0),
 		Services: map[string]config.ServiceConfig{
 			"aws/rds": {Provider: "aws", Service: "rds"},
 		},
 	}
 
 	mockAuth.On("ValidateSession", ctx, "admin-token").Return(adminSession, nil)
-	mockAuth.grantAdmin()
+	mockAuth.grantAdminPurchaser()
 	mockStore.On("GetPurchasePlan", ctx, "11111111-1111-1111-1111-111111111111").Return(existingPlan, nil)
 	mockStore.On("UpdatePurchasePlan", ctx, mock.MatchedBy(func(p *config.PurchasePlan) bool {
 		return p.Enabled == true && p.Name == "New Name" && p.AutoPurchase == true && p.NotificationDaysBefore == 5

@@ -79,7 +79,7 @@ func newCreateConcurrencyFixture(ctx context.Context, t *testing.T) *createConcu
 	mockAuth := new(MockAuthService)
 	session := &Session{UserID: userID, Email: "creator@example.com"}
 	mockAuth.On("ValidateSession", mock.Anything, "admin-token").Return(session, nil).Maybe()
-	mockAuth.grantAdmin()
+	mockAuth.grantAdminPurchaser()
 
 	return &createConcurrencyFixture{
 		store:   store,

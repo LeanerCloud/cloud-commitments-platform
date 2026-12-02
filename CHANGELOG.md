@@ -64,6 +64,12 @@ are the full record until the next release.
 
 ### Changed
 
+- The plans API (create, PUT and PATCH) now refuses with 400 (code
+  `auto_purchase_requires_cap`) any write that newly leaves a plan enabled with
+  auto-purchase on and no `max_step_commitment`, including re-enabling a
+  disabled legacy plan of that shape. Existing plans in that state stay
+  editable, and can be disabled or disarmed.
+
 - **The purchase delay now defaults to 48 hours** (migration 000171,
   #1934). The column default and the global configuration row, when it is
   still 0, become 48, as documented. An existing install that chose 0 on

@@ -105,7 +105,6 @@ func TestAutoPurchaseGate_PlanWrites(t *testing.T) {
 		}(), body: `{"enabled":true}`, wantRefused: true},
 		{name: "patch disarm with admin API key allowed", caller: key, method: "patch", stored: apgStoredPlan(true, apgCap(1000)), body: `{"auto_purchase":false}`, wantRefused: false},
 		{name: "patch rename of armed plan by admin allowed", caller: admin, method: "patch", stored: apgStoredPlan(true, apgCap(1000)), body: `{"name":"x"}`, wantRefused: false},
-		{name: "patch auto_purchase on a plan with NULL cap is not armed: allowed", caller: admin, method: "patch", stored: apgStoredPlan(false, nil), body: `{"auto_purchase":true}`, wantRefused: false},
 		{name: "put raises cap: admin refused", caller: admin, method: "put", stored: apgStoredPlan(true, apgCap(1000)), body: `{"name":"p","enabled":true,"auto_purchase":true,"max_step_commitment":2000}`, wantRefused: true},
 		{name: "put raises cap: admin API key refused", caller: key, method: "put", stored: apgStoredPlan(true, apgCap(1000)), body: `{"name":"p","enabled":true,"auto_purchase":true,"max_step_commitment":2000}`, wantRefused: true},
 		{name: "put raises cap: execute:purchases allowed", caller: granted, method: "put", stored: apgStoredPlan(true, apgCap(1000)), body: `{"name":"p","enabled":true,"auto_purchase":true,"max_step_commitment":2000}`, wantRefused: false},

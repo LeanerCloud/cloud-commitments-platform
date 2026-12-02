@@ -34,6 +34,14 @@ func validatePatchedPlan(plan *config.PurchasePlan, req PatchPlanRequest) error 
 	return plan.Validate()
 }
 
+// checkPatchedPlan runs the 400 checks on a patched plan, ahead of the arm grant.
+func checkPatchedPlan(before, plan *config.PurchasePlan, req PatchPlanRequest) error {
+	if err := validatePatchedPlan(plan, req); err != nil {
+		return NewClientError(400, fmt.Sprintf("validation error: %s", err))
+	}
+	return refuseAutoWithoutCap(before, plan)
+}
+
 // applyPatchFields applies validated partial-update fields to a plan.
 func applyPatchFields(plan *config.PurchasePlan, req PatchPlanRequest) error {
 	if req.Name != nil {
@@ -101,8 +109,8 @@ func (h *Handler) patchPlan(ctx context.Context, httpReq *events.LambdaFunctionU
 		return nil, err
 	}
 
-	if err := validatePatchedPlan(plan, req); err != nil {
-		return nil, NewClientError(400, fmt.Sprintf("validation error: %s", err))
+	if err := checkPatchedPlan(&before, plan, req); err != nil {
+		return nil, err
 	}
 
 	if err := h.updatePlanGated(ctx, httpReq, session, &before, plan, "patchPlan"); err != nil {

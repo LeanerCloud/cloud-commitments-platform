@@ -38,8 +38,8 @@ func TestMergeUpdatedPlan_MaxStepCommitment(t *testing.T) {
 		assert.Equal(t, 100.0, *existing.MaxStepCommitment)
 	})
 	t.Run("explicit null refuses automatic mode", func(t *testing.T) {
-		plan, err := mergeUpdatedPlan(existing, &PlanRequest{Name: "p", RampSchedule: "immediate", AutoPurchase: true}, "id", true)
-		require.ErrorContains(t, err, "cannot be cleared")
+		plan, err := mergeUpdatedPlan(existing, &PlanRequest{Name: "p", RampSchedule: "immediate", Enabled: true, AutoPurchase: true}, "id", true)
+		requireAutoCapRefused(t, err)
 		assert.Nil(t, plan)
 	})
 	for name, v := range map[string]float64{"zero": 0, "negative": -1, "NaN": math.NaN(), "Inf": math.Inf(1)} {

@@ -24,7 +24,7 @@ func spHandler(t *testing.T) (*Handler, *MockConfigStore) {
 	auth := new(MockAuthService)
 	t.Cleanup(func() { auth.AssertExpectations(t) })
 	auth.On("ValidateSession", ctx, "admin-token").Return(&Session{UserID: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", Email: "admin@example.com"}, nil)
-	auth.grantAdmin()
+	auth.grantAdminPurchaser()
 	return &Handler{config: store, auth: auth}, store
 }
 
@@ -43,7 +43,7 @@ func requireSP400(t *testing.T, err error) {
 func TestCreatePlan_RejectsArmedMultiStepSavingsPlan(t *testing.T) {
 	t.Parallel()
 	h, _ := spHandler(t)
-	body := `{"name":"P","provider":"aws","service":"savingsplans","ramp_schedule":"weekly-25pct","enabled":true,"auto_purchase":true,"target_accounts":["bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"]}`
+	body := `{"name":"P","provider":"aws","service":"savingsplans","ramp_schedule":"weekly-25pct","enabled":true,"auto_purchase":true,"max_step_commitment":1000,"target_accounts":["bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"]}`
 	_, err := h.createPlan(context.Background(), spReq(body))
 	requireSP400(t, err)
 }
@@ -52,7 +52,7 @@ func TestMergeUpdatedPlan_RejectsArmedMultiStepSavingsPlan(t *testing.T) {
 	t.Parallel()
 	existing := &config.PurchasePlan{Name: "p", RampSchedule: config.RampSchedule{Type: "immediate", PercentPerStep: 100, TotalSteps: 1}}
 	_, err := mergeUpdatedPlan(existing, &PlanRequest{Name: "p", Provider: "aws", Service: "savingsplans",
-		RampSchedule: "weekly-25pct", Enabled: true, AutoPurchase: true}, "id", false)
+		RampSchedule: "weekly-25pct", Enabled: true, AutoPurchase: true, MaxStepCommitment: ptr(1000.0)}, "id", false)
 	requireSP400(t, err)
 }
 
@@ -71,7 +71,8 @@ func patchSP(t *testing.T, existing *config.PurchasePlan, body string, writes bo
 }
 
 func spPlan(service string, ramp config.RampSchedule) *config.PurchasePlan {
-	return &config.PurchasePlan{ID: spPlanID, Name: "p", NotificationDaysBefore: 3, RampSchedule: ramp,
+	capped := 1000.0
+	return &config.PurchasePlan{ID: spPlanID, Name: "p", NotificationDaysBefore: 3, RampSchedule: ramp, MaxStepCommitment: &capped,
 		Services: map[string]config.ServiceConfig{"aws/" + service: {Provider: "aws", Service: service, Enabled: true, Term: 3, Payment: "no-upfront", Coverage: 80}}}
 }
 

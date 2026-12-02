@@ -655,7 +655,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/PurchasePlan'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: >-
+            Invalid request, or the write would newly leave the plan enabled with
+            auto_purchase on and no max_step_commitment (code
+            auto_purchase_requires_cap; checked before the 403 arm check). A plan
+            already in that state can still be edited, disabled or disarmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorWithCode'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -739,7 +747,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/PurchasePlan'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: >-
+            Invalid request, or the write would newly leave the plan enabled with
+            auto_purchase on and no max_step_commitment (code
+            auto_purchase_requires_cap; checked before the 403 arm check). A plan
+            already in that state can still be edited, disabled or disarmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorWithCode'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -778,7 +794,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/PurchasePlan'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: >-
+            Invalid request, or the write would newly leave the plan enabled with
+            auto_purchase on and no max_step_commitment (code
+            auto_purchase_requires_cap; checked before the 403 arm check). A plan
+            already in that state can still be edited, disabled or disarmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorWithCode'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -7771,10 +7795,12 @@ components:
           exclusiveMinimum: true
           description: >-
             Ceiling on the total commitment (upfront + monthly * term) one ramp
-            step may auto-purchase. Omit on create for no cap (auto-purchase of
-            steps with recommendations is then refused); omit on update to keep
+            step may auto-purchase. Required on create while enabled and
+            auto_purchase are true; omit on update to keep
             the current cap. On update, explicit null clears a manual plan's
-            cap and is refused while auto_purchase is true.
+            cap. A write that would leave the plan enabled with auto_purchase on and no
+            cap is refused with 400 (code auto_purchase_requires_cap), except on a
+            plan that already was in that state.
         groups:
           type: array
           description: >-

@@ -256,6 +256,9 @@ func (h *Handler) validateAndGatePlan(ctx context.Context, req *events.LambdaFun
 	if err := after.Validate(); err != nil {
 		return NewClientError(400, fmt.Sprintf("validation error: %s", err))
 	}
+	if err := refuseAutoWithoutCap(before, after); err != nil {
+		return err
+	}
 	return h.requirePlanArmGrant(ctx, req, session, before, after, targets)
 }
 
