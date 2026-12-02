@@ -23,6 +23,66 @@ import (
 
 // Route-level behavior pin: the real Archera client over a recording transport, through the router.
 
+const (
+	recItem  = "22222222-2222-4222-8222-222222222222"
+	recOffer = "11111111-1111-4111-8111-111111111111"
+	recSpace = "sensitive-vendor-text"
+)
+
+type recClient struct {
+	itemsErr  error
+	cmp       *insurance.Comparison
+	request   insurance.ComparisonRequest
+	items     []insurance.LineItem
+	itemCalls int
+	cmpCalls  int
+}
+
+func (c *recClient) LineItems(context.Context, string) ([]insurance.LineItem, error) {
+	c.itemCalls++
+	return c.items, c.itemsErr
+}
+
+func (c *recClient) Comparison(_ context.Context, r insurance.ComparisonRequest) (*insurance.Comparison, error) {
+	c.cmpCalls++
+	c.request = r
+	return c.cmp, nil
+}
+
+func (c *recClient) Plan(context.Context, string) (*insurance.Plan, error) {
+	panic("unexpected plan read")
+}
+
+type recProvider struct {
+	client insurance.QuoteClient
+	keys   int
+}
+
+func (p *recProvider) Status() archera.Status { return archera.Status{Configured: true} }
+func (p *recProvider) PlanID() string         { return insTestPlan }
+func (p *recProvider) Client(context.Context) (insurance.QuoteClient, error) {
+	p.keys++
+	return p.client, nil
+}
+
+type quoteOnly struct{ insurance.QuoteClient }
+
+func recRecord() config.RecommendationRecord {
+	source, cloud := "Source-account-a", "cloud-account-a"
+	return config.RecommendationRecord{ID: "stored-a", Provider: "aws", Service: "savings-plans-ec2instance", Region: "us-east-1",
+		SourceAccountID: &source, CloudAccountID: &cloud, Term: 1, Payment: "no-upfront",
+		Details: []byte(`{"offering_id":"provider-offer-a","plan_type":"EC2Instance","region":"us-east-1","instance_family":"m5","hourly_commitment":0.5}`)}
+}
+
+func recVendor(t *testing.T) ([]insurance.LineItem, *insurance.Comparison) {
+	t.Helper()
+	items, err := insurance.DecodeLineItems(strings.NewReader("["+routeItemJSON+"]"), insTestPlan)
+	require.NoError(t, err)
+	cmp, err := insurance.DecodeComparison(strings.NewReader(routeCmpBody("0.5")), insTestOrg, insTestPlan, time.Unix(1, 0))
+	require.NoError(t, err)
+	return items, cmp
+}
+
 const routeItemJSON = `{"id":"` + recItem + `","plan_id":"` + insTestPlan + `","offer_id":"` + recOffer + `","account_id":"Source-account-a","selected_quantity":7,"selected_commitment":0.5,"is_selected":true,"contract_term":"one_year_gris","payment_option":"No Upfront","contract_spec":{"commitment_type":"x"},"offer":{"id":"` + recOffer + `","type":"savings_plan","provider":"aws","provider_offering_id":"provider-offer-a","offering_id":"cat","duration_seconds":31536000,"region":"us-east-1","az":null,"instance_type":null,"instance_family":"m5","product_description":null,"tenancy":null,"plan_type":"EC2Instance","is_multi_az":null,"is_flexible":null,"payment_option":"No Upfront"}}`
 
 const routeFin = `{"commitment_cost":{"total":110.10,"breakdown":{"cloud_provider_cost":{"total":100.05},"archera_premium":10.05}},"commitment_savings":{"net":-5.5,"gross":4.5},"covered_ondemand_cost":104.5}`
@@ -319,4 +379,23 @@ func TestRecommendationRoute_DuplicateComparisonRowIsAFixed502(t *testing.T) {
 	require.True(t, ok, "%v", err)
 	require.Equal(t, 502, ce.code)
 	require.Equal(t, "Archera returned data that does not match its line items", ce.message)
+}
+
+func TestRecommendationRoute_ClientWithoutLineItemReadIs503(t *testing.T) {
+	h, c := routeRig(t, &routeVendor{})
+	h.insurance = &recProvider{client: quoteOnly{&recClient{}}}
+	c.sched.On("GetRecommendationByID", mock.Anything, recRouteID).Return(c.rec, ([]string)(nil), nil)
+	_, err := routeGet(t, adminCtx(), h)
+	ce, ok := IsClientError(err)
+	require.True(t, ok, "%v", err)
+	require.Equal(t, 503, ce.code)
+	require.Equal(t, "Archera recommendation comparison is not supported", ce.message)
+}
+
+func TestQuoteFailureError_UnrepresentableValueIsAFixed502(t *testing.T) {
+	err := quoteFailureError(context.Background(), &insurance.QuoteError{Kind: insurance.QuoteErrUnrepresentable, Stage: quoteBuildStage})
+	ce, ok := IsClientError(err)
+	require.True(t, ok, "%v", err)
+	require.Equal(t, 502, ce.code)
+	require.Equal(t, "Archera returned a value that cannot be shown exactly", ce.message)
 }
