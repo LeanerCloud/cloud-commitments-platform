@@ -150,7 +150,7 @@ func TestPlannedStepDates_OnlyScheduleLengthAndInvalidInput(t *testing.T) {
 		"no start": noStart, "managed": managed, "in progress": inProgress,
 	} {
 		_, err := PlannedStepDates(p, datesNow)
-		assert.Error(t, err, name)
+		assert.ErrorIs(t, err, ErrPlanNotPlannable, name)
 	}
 }
 

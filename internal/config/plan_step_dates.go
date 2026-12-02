@@ -2,8 +2,13 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
+
+// ErrPlanNotPlannable marks a plan whose step dates cannot be derived: it has
+// already started, its dates are managed by hand, or its ramp is incomplete.
+var ErrPlanNotPlannable = errors.New("plan step dates cannot be derived")
 
 // PlannedStep is one step of a hypothetical plan: the earliest moment the
 // scheduler's daily notification gate admits it (the real attach is in (Attach, Attach+1d] for
@@ -75,15 +80,15 @@ func requirePlannable(plan *PurchasePlan) error {
 	}
 	switch {
 	case plan.NextExecutionDate == nil:
-		return errors.New("planned step dates: plan has no next execution date")
+		return fmt.Errorf("%w: plan has no next execution date", ErrPlanNotPlannable)
 	case ramp.TotalSteps < 1:
-		return errors.New("planned step dates: ramp has no steps")
+		return fmt.Errorf("%w: ramp has no steps", ErrPlanNotPlannable)
 	case ramp.StartDate.IsZero():
-		return errors.New("planned step dates: ramp has no start date")
+		return fmt.Errorf("%w: ramp has no start date", ErrPlanNotPlannable)
 	case ramp.CurrentStep != 0 || ramp.DatesManaged:
-		return errors.New("planned step dates: plan is in progress or has managed dates")
+		return fmt.Errorf("%w: plan is in progress or has managed dates", ErrPlanNotPlannable)
 	case ramp.Type != "immediate" && ramp.StepIntervalDays < 1:
-		return errors.New("planned step dates: ramp has no step interval")
+		return fmt.Errorf("%w: ramp has no step interval", ErrPlanNotPlannable)
 	}
 	return nil
 }

@@ -20,6 +20,8 @@ const (
 	amountUnknownCurrency   planAmountStatus = "unknown_currency"
 	amountUnsupported       planAmountStatus = "unsupported"
 	amountIncompletePricing planAmountStatus = "incomplete_pricing"
+	// amountNothingToBuy: the plan sized fine but no step buys anything (every rec rounds to zero units).
+	amountNothingToBuy planAmountStatus = "nothing_to_buy"
 )
 
 type noPurchaseReason string
@@ -60,7 +62,8 @@ type planPreviewSums struct {
 // planAmountStatusFor maps the simulator's refusals to a status; any other
 // error is the caller's 500/503, never a zero.
 func planAmountStatusFor(err error) (planAmountStatus, bool) {
-	if errors.Is(err, planstep.ErrUnsupportedPlan) || errors.Is(err, config.ErrRampLedgerUntrusted) {
+	if errors.Is(err, planstep.ErrUnsupportedPlan) || errors.Is(err, config.ErrRampLedgerUntrusted) ||
+		errors.Is(err, errPlanPreviewInProgress) || errors.Is(err, config.ErrPlanNotPlannable) || errors.Is(err, config.ErrNoVetoWindow) {
 		return amountUnsupported, true
 	}
 	return "", false
@@ -88,7 +91,7 @@ func sumPlanPreview(sim []simStep, dates []config.PlannedStep, ramp *config.Ramp
 		var commit float64
 		for j := range bought {
 			rec := &bought[j]
-			currencies[strings.ToUpper(strings.TrimSpace(rec.CommitmentCurrency))] = true
+			currencies[normalizedCurrency(rec)] = true
 			if !cum.add(rec) {
 				out.Status = worseStatus(out.Status, amountIncompletePricing)
 				continue
@@ -179,4 +182,8 @@ func currencyStatus(codes map[string]bool) planAmountStatus {
 		return amountMixedCurrency
 	}
 	return amountOK
+}
+
+func normalizedCurrency(rec *config.RecommendationRecord) string {
+	return strings.ToUpper(strings.TrimSpace(rec.CommitmentCurrency))
 }

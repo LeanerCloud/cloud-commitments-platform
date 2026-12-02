@@ -215,6 +215,11 @@ func TestPlanAmountStatusFor(t *testing.T) {
 	st, ok = planAmountStatusFor(fmt.Errorf("x: %w", config.ErrRampLedgerUntrusted))
 	assert.True(t, ok)
 	assert.Equal(t, amountUnsupported, st)
+	for _, e := range []error{errPlanPreviewInProgress, config.ErrPlanNotPlannable, config.ErrNoVetoWindow} {
+		st, ok = planAmountStatusFor(fmt.Errorf("x: %w", e))
+		assert.True(t, ok, e)
+		assert.Equal(t, amountUnsupported, st)
+	}
 	_, ok = planAmountStatusFor(errors.New("db down"))
 	assert.False(t, ok)
 }
