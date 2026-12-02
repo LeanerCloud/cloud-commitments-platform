@@ -56,6 +56,7 @@ func (h *Handler) previewPlan(ctx context.Context, httpReq *events.LambdaFunctio
 		return nil, err
 	}
 	req.Enabled, req.AutoPurchase = false, false
+	req.MaxStepCommitment = nil
 	plan := req.toPurchasePlan()
 	constraints, err := previewConstraints(req, plan)
 	if err != nil {
