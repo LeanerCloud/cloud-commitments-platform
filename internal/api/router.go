@@ -141,6 +141,7 @@ func (r *Router) registerRoutes() {
 		// handler is never reached for non-admins.
 		{ExactPath: "/api/plans", Method: "GET", Handler: r.listPlansHandler, Auth: AuthUser},
 		{ExactPath: "/api/plans", Method: "POST", Handler: r.createPlanHandler, Auth: AuthUser},
+		{ExactPath: "/api/plans/preview", Method: "POST", Handler: r.previewPlanHandler, Auth: AuthUser},
 		// Suffix routes must precede generic prefix routes so they are matched first.
 		{PathPrefix: "/api/plans/", PathSuffix: "/purchases", Method: "POST", Handler: r.createPlannedPurchasesHandler, Auth: AuthUser},
 		{PathPrefix: "/api/plans/", PathSuffix: "/accounts", Method: "GET", Handler: r.listPlanAccountsHandler, Auth: AuthUser},

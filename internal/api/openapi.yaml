@@ -675,6 +675,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorWithCode'
 
+  /api/plans/preview:
+    post:
+      operationId: previewPlan
+      tags: [Plans]
+      summary: Preview what a plan would buy, step by step
+      description: >-
+        Prices a hypothetical plan from the current recommendations without
+        storing anything. Takes the plan create body (name, enabled,
+        auto_purchase and max_step_commitment are ignored; notification_days_before
+        sets the step dates). Requires view:recommendations, access to every
+        target account, and a view:recommendations grant whose provider, service
+        and account constraints cover the plan. Plans the preview cannot price
+        (already started, no veto window, unsupported settings) answer 200 with
+        amount_status unsupported and no steps.
+      parameters:
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PlanRequest'
+                - type: object
+                  required: [target_accounts]
+      responses:
+        '200':
+          description: The preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanPreviewResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorWithCode'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
   /api/plans/{id}:
     parameters:
       - $ref: '#/components/parameters/ResourceID'
@@ -7738,6 +7783,102 @@ components:
             format: uuid
 
     # -- Plans --------------------------------------------------------------
+    PlanPreviewResponse:
+      type: object
+      required: [amount_status, currency, note, baseline_on_demand_monthly, steps, break_even_date, first_expiry]
+      description: >-
+        Money fields (every number below except cum_percent) are null unless
+        amount_status is ok. Amounts are estimates from current recommendations.
+      properties:
+        amount_status:
+          type: string
+          enum: [ok, no_recommendations, nothing_to_buy, incomplete_pricing, mixed_currency, unknown_currency, unsupported]
+          description: >-
+            nothing_to_buy: the plan sizes but no step buys anything (every
+            recommendation rounds to zero units). unsupported: the plan cannot be
+            priced from recommendations; steps is then empty.
+        currency:
+          type: string
+          description: ISO code of the commitment currency, empty unless amount_status is ok.
+        note:
+          type: string
+        baseline_on_demand_monthly:
+          type: number
+          nullable: true
+          description: Monthly on-demand cost of every matching recommendation at 100% of what is shown.
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanPreviewStep'
+        break_even_date:
+          type: string
+          format: date
+          nullable: true
+          description: >-
+            Cash basis, first date from which the cumulative net cash position
+            stays at or above zero; null if it ends negative.
+        first_expiry:
+          type: string
+          format: date
+          nullable: true
+    PlanPreviewStep:
+      type: object
+      required: [step, date, cum_percent, achieved_percent, monthly_savings, on_demand_monthly, commitment_monthly, upfront, step_commitment_total, no_purchase_reason, hidden_until, delayed, held_sp_skipped, recurring_monthly, first_expiry]
+      properties:
+        step:
+          type: integer
+        date:
+          type: string
+          format: date
+          description: UTC day the step would buy, assuming each step completes on its date.
+        cum_percent:
+          type: number
+          description: The ramp's cumulative percent after this step, before the target coverage.
+        achieved_percent:
+          type: number
+          nullable: true
+          description: 100 x covered on-demand / baseline_on_demand_monthly after this step.
+        monthly_savings:
+          type: number
+          nullable: true
+          description: Cumulative after this step.
+        on_demand_monthly:
+          type: number
+          nullable: true
+          description: Cumulative covered on-demand, after this step.
+        commitment_monthly:
+          type: number
+          nullable: true
+          description: Cumulative monthly commitment with upfront amortized over the term.
+        upfront:
+          type: number
+          nullable: true
+          description: Cumulative one-time upfront.
+        step_commitment_total:
+          type: number
+          nullable: true
+          description: This step's own total commitment, what max_step_commitment compares against.
+        no_purchase_reason:
+          type: string
+          nullable: true
+          enum: [target_met, grace_deadline, stalled_after_failure, null]
+        hidden_until:
+          type: string
+          format: date
+          nullable: true
+          description: Savings Plans grace hold end for this step's held recommendations.
+        delayed:
+          type: boolean
+        held_sp_skipped:
+          type: boolean
+        recurring_monthly:
+          type: number
+          nullable: true
+          description: Cumulative monthly cost of the commitments still running on this step's date (cash basis).
+        first_expiry:
+          type: string
+          format: date
+          nullable: true
     PlansResponse:
       type: object
       properties:

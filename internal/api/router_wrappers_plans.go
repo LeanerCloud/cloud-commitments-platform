@@ -49,3 +49,7 @@ func (r *Router) runPlannedPurchaseHandler(ctx context.Context, req *events.Lamb
 func (r *Router) deletePlannedPurchaseHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
 	return r.h.deletePlannedPurchase(ctx, req, params["id"])
 }
+
+func (r *Router) previewPlanHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
+	return r.h.previewPlan(ctx, req)
+}
