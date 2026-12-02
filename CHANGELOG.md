@@ -118,6 +118,11 @@ are the full record until the next release.
 
 ### Fixed
 
+- Payback Period on Opportunities (and the API's `avg_payback_months`) no
+  longer overstates the payback for AWS reservations and Azure. Their savings
+  are already net of the amortised upfront, so the period is now
+  upfront / (savings + upfront / term months), as in Cost Explorer. Savings
+  Plans and GCP are unchanged.
 - Profile update, password change and API key creation now share one throttled
   check of the current password. Every request to the three routes, successful
   or not, spends one of 10 per 15 minutes per client IP and per user, shared

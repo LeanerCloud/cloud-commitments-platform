@@ -95,8 +95,8 @@ describe('Bundle B: column header filter triggers', () => {
 
     test('payback card never shows a 0.0-month lower bound', async () => {
       await load(variants);
-      // no-upfront has no payback; all-upfront pays back in 120 / 20 = 6 months.
-      expect(paybackText()).toContain('Up to 6.0 months');
+      // no-upfront has no payback; all-upfront pays back in 120 / (20 + 120/12) = 4 months.
+      expect(paybackText()).toContain('Up to 4.0 months');
       expect(paybackText()).not.toContain('0.0');
     });
 
@@ -141,12 +141,12 @@ describe('Bundle B: column header filter triggers', () => {
 
     test('payback card treats a lower bound that rounds to 0.0 as no payback', async () => {
       const tiny = { ...base, resource_type: 'db.r6g.large' };
-      // Best end: 1 / 100 = 0.01 months, which rounds to "0.0"; worst end: 600 / 100 = 6 months.
+      // Best end: 1 / (100 + 1/12) = 0.01 months, which rounds to "0.0"; worst end: 600 / (100 + 50) = 4 months.
       await load([
         { ...tiny, id: 'v1705-tiny', term: 1, payment: 'partial-upfront', savings: 100, upfront_cost: 1 },
         { ...tiny, id: 'v1705-full', term: 1, payment: 'all-upfront', savings: 100, upfront_cost: 600 },
       ]);
-      expect(paybackText()).toContain('Up to 6.0 months');
+      expect(paybackText()).toContain('Up to 4.0 months');
       expect(paybackText()).not.toContain('0.0 \u2013');
     });
 
@@ -157,7 +157,7 @@ describe('Bundle B: column header filter triggers', () => {
         { ...credit, id: 'v1705-credit', term: 1, payment: 'partial-upfront', savings: 100, upfront_cost: -1 },
         { ...credit, id: 'v1705-paid', term: 1, payment: 'all-upfront', savings: 100, upfront_cost: 600 },
       ]);
-      expect(paybackText()).toContain('Up to 6.0 months');
+      expect(paybackText()).toContain('Up to 4.0 months');
       expect(paybackText()).not.toContain('-0.0');
     });
   });

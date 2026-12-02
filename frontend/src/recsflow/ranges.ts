@@ -1,6 +1,7 @@
 import { formatCurrency, NO_VALUE } from '../utils';
 import type { LocalRecommendation } from '../types';
 import { formatTermShort } from '../lib/table-format';
+import { grossMonthlySavings } from '../lib/payback';
 
 /** Summary metrics for a single cell's variants. Exported for tests. */
 export interface CellRangeSummary {
@@ -70,7 +71,7 @@ export interface PageLevelRange {
  *   upfrontMax       = sum of cellSummary.upfrontMax (each cell's highest
  *                      upfront, not paired with the savingsMax variant)
  *   paybackMonthsMin = sum of per-cell best-payback variant upfronts /
- *                      sum of their savings.  Each cell independently
+ *                      sum of their gross savings (grossMonthlySavings).  Each cell independently
  *                      picks the variant with the lowest upfront/savings
  *                      ratio. Using independent cross-extrema
  *                      (upfrontMin / savingsMax) is NOT attainable when a
@@ -105,8 +106,8 @@ export function pageLevelRange(groups: Map<string, LocalRecommendation[]>): Page
     upfrontMax += s.upfrontMax;
 
     // For payback: pick the variant with the best (lowest) payback ratio for
-    // the min-end, and the worst (highest) for the max-end. Treat savings ≤ 0
-    // as Infinity payback so zero-savings variants sort to the worst end.
+    // the min-end, and the worst (highest) for the max-end. Treat gross savings
+    // ≤ 0 as Infinity payback so zero-savings variants sort to the worst end.
     let bestRatio = Infinity;
     let bestUpfront = 0;
     let bestSavings = 0;
@@ -114,16 +115,17 @@ export function pageLevelRange(groups: Map<string, LocalRecommendation[]>): Page
     let worstUpfront = 0;
     let worstSavings = 0;
     for (const v of variants) {
-      const ratio = v.savings > 0 ? v.upfront_cost / v.savings : Infinity;
+      const gross = grossMonthlySavings(v);
+      const ratio = gross > 0 ? v.upfront_cost / gross : Infinity;
       if (ratio < bestRatio) {
         bestRatio = ratio;
         bestUpfront = v.upfront_cost;
-        bestSavings = v.savings;
+        bestSavings = gross;
       }
       if (ratio > worstRatio) {
         worstRatio = ratio;
         worstUpfront = v.upfront_cost;
-        worstSavings = v.savings;
+        worstSavings = gross;
       }
     }
     paybackBestUpfront += bestUpfront;

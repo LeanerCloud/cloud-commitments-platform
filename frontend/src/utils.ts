@@ -392,16 +392,6 @@ export function getStatusBadge(enabled: boolean, autoPurchase: boolean): StatusB
   return { class: 'info', label: 'Manual' };
 }
 
-/**
- * Calculate payback period in months.
- * Returns 0 when upfrontCost <= 0 (immediate payback) or monthlySavings <= 0 (no savings).
- */
-export function calculatePaybackMonths(upfrontCost: number, monthlySavings: number): number {
-  if (!monthlySavings || monthlySavings <= 0) return 0;
-  if (!upfrontCost || upfrontCost <= 0) return 0;
-  return Math.ceil(upfrontCost / monthlySavings);
-}
-
 /** Canonical set of known cloud providers used for whitelist checks. */
 const KNOWN_PROVIDERS = ['aws', 'azure', 'gcp'] as const;
 

@@ -17,7 +17,6 @@ import {
   isValidEmail,
   formatRampSchedule,
   getStatusBadge,
-  calculatePaybackMonths,
 } from '../utils';
 
 describe('formatCurrency', () => {
@@ -446,27 +445,5 @@ describe('getStatusBadge', () => {
     const result = getStatusBadge(true, false);
     expect(result.class).toBe('info');
     expect(result.label).toBe('Manual');
-  });
-});
-
-describe('calculatePaybackMonths', () => {
-  test('calculates correct payback period', () => {
-    expect(calculatePaybackMonths(1200, 100)).toBe(12);
-    expect(calculatePaybackMonths(600, 100)).toBe(6);
-    expect(calculatePaybackMonths(150, 100)).toBe(2);
-  });
-
-  test('rounds up partial months', () => {
-    expect(calculatePaybackMonths(550, 100)).toBe(6);
-  });
-
-  test('returns 0 for zero/negative savings', () => {
-    expect(calculatePaybackMonths(1000, 0)).toBe(0);
-    expect(calculatePaybackMonths(1000, -50)).toBe(0);
-  });
-
-  test('returns 0 for zero/negative upfront', () => {
-    expect(calculatePaybackMonths(0, 100)).toBe(0);
-    expect(calculatePaybackMonths(-100, 100)).toBe(0);
   });
 });

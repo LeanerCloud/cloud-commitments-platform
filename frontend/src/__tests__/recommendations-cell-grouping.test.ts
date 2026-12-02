@@ -207,18 +207,8 @@ describe('Issues #225 + #226: cell grouping with savings range and collapse/expa
       //   v3: savings=100, upfront=200  → ratio = 2     (2 months)
       //   v4: savings=150, upfront=600  → ratio = 4     (4 months)
       //
-      // Attainable min-payback selection: cell A picks v1 (ratio 0), cell B
-      // picks v3 (ratio 2). Total upfront=0+200=200, total savings=50+100=150.
-      // paybackMonthsMin = 200/150 ≈ 1.333...
-      //
-      // Cross-extrema (old code) would compute:
-      //   upfrontMin = 0 (from v1) + 200 (from v3) = 200
-      //   savingsMax = 200 (from v2) + 150 (from v4) = 350
-      //   paybackMonthsMin = 200/350 ≈ 0.571
-      // That's not attainable because it mixes upfront from v1 with savings
-      // from v2 (different variants of cell A).
-      //
-      // The new per-cell paired logic must produce 200/150 ≈ 1.333, not 0.571.
+      // AWS EC2, 1 yr: gross = savings + upfront / 12, so ratios are v1 0, v2 1.333, v3 1.714, v4 3.
+      // Attainable min: A picks v1, B picks v3 -> 200 / (50 + 116.667) = 1.2, not the cross-extrema 0.47.
       const cellA = [
         mkRec({ id: 'a-v1', resource_type: 'm5.large',  savings:  50, upfront_cost:   0 }),
         mkRec({ id: 'a-v2', resource_type: 'm5.large',  savings: 200, upfront_cost: 300 }),
@@ -230,17 +220,12 @@ describe('Issues #225 + #226: cell grouping with savings range and collapse/expa
       const groups = groupRecsByCell([...cellA, ...cellB]);
       const plr = pageLevelRange(groups);
 
-      // Per-cell paired: best ratio for A is v1 (0/50=0), best for B is v3 (200/100=2).
-      // Combined: upfront=0+200=200, savings=50+100=150 → paybackMin=200/150≈1.333
-      expect(plr.paybackMonthsMin).toBeCloseTo(200 / 150, 5);
+      expect(plr.paybackMonthsMin).toBeCloseTo(200 / (50 + 100 + 200 / 12), 5);
+      expect(plr.paybackMonthsMin).not.toBeCloseTo(200 / (225 + 200), 5);
 
-      // Cross-extrema would give 200/350≈0.571 — must NOT be the result.
-      expect(plr.paybackMonthsMin).not.toBeCloseTo(200 / 350, 5);
-
-      // paybackMonthsMax: worst payback per cell. A picks v2 (300/200=1.5),
-      // B picks v4 (600/150=4). Combined: upfront=300+600=900, savings=200+150=350.
-      // paybackMax = 900/350 ≈ 2.571
-      expect(plr.paybackMonthsMax).toBeCloseTo(900 / 350, 5);
+      // paybackMonthsMax: worst payback per cell. A picks v2, B picks v4:
+      // upfront 300+600, gross 225+200 -> 2.118.
+      expect(plr.paybackMonthsMax).toBeCloseTo(900 / (225 + 200), 5);
     });
   });
 
