@@ -230,3 +230,33 @@ func TestCashFlow_BreakEvenDateClampsMonthEnd(t *testing.T) {
 	require.NotNil(t, cf.BreakEven)
 	assert.Equal(t, ymd(2027, time.February, 28), *cf.BreakEven)
 }
+
+func TestCashFlow_StepOnExpiryDateExcludesTheExpiredCommitment(t *testing.T) {
+	sums := cfSums(t, []time.Time{jan1, ymd(2028, time.January, 1)},
+		[]config.RecommendationRecord{rec(300, 100, 0, 1)}, []config.RecommendationRecord{rec(300, 50, 0, 1)})
+	cf := cashFlowFor(sums)
+	assert.InDelta(t, 50, *cf.Steps[1].RecurringMonthly, 1e-9)
+	assert.Equal(t, ymd(2029, time.January, 1), *cf.Steps[1].FirstExpiry)
+}
+
+func TestCashFlow_ExpiredLossDoesNotHideLaterBreakEven(t *testing.T) {
+	// No upfront: +100/mo for 3 years and -100/mo for 1 year. Net is 0 for a year; the net is 0 until the loser ends, so Feb 1 2028 is the first date with a positive net.
+	sums := cfSums(t, []time.Time{jan1},
+		[]config.RecommendationRecord{rec(100, 0, 0, 3), rec(100, 200, 0, 1)})
+	cf := cashFlowFor(sums)
+	require.NotNil(t, cf.BreakEven)
+	assert.Equal(t, ymd(2028, time.February, 1), *cf.BreakEven)
+}
+
+func TestCashFlow_NoUpfrontWinnerExpiringKeepsBreakEven(t *testing.T) {
+	// +100/mo for 1 year and -10/mo for 3 years: net is 90 per month at first and never drops below 840.
+	cf := cashFlowFor(cfSums(t, []time.Time{jan1}, []config.RecommendationRecord{rec(100, 0, 0, 1), rec(10, 20, 0, 3)}))
+	require.NotNil(t, cf.BreakEven)
+	assert.Equal(t, jan1, *cf.BreakEven)
+}
+
+func TestCashFlow_NoUpfrontFlatAfterWinnerExpiresKeepsBreakEven(t *testing.T) {
+	cf := cashFlowFor(cfSums(t, []time.Time{jan1}, []config.RecommendationRecord{rec(100, 0, 0, 1), rec(100, 100, 0, 3)}))
+	require.NotNil(t, cf.BreakEven)
+	assert.Equal(t, jan1, *cf.BreakEven)
+}

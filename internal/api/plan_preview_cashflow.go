@@ -155,7 +155,8 @@ func brokenEven(buys []cashPurchase, g time.Time) bool {
 		net += float64(min(wholeMonths(b.at, g), b.months))*b.saving - b.upfront
 		saving += b.saving
 	}
-	return (paid > 0 || saving > 0) && math.Round(net*100) >= 0
+	cents := math.Round(net * 100)
+	return (paid > 0 || saving > 0 || cents > 0) && cents >= 0
 }
 
 // wholeMonths is how many calendar months have fully elapsed from from to g.
