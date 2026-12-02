@@ -334,6 +334,7 @@ label.ramp-option {
 .plan-auto-field { min-width: 0; display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: var(--cudly-sp-1); }
 .plan-auto-field > label { align-self: end; }
 .plan-auto-field > small { margin: 0; }
+#plan-automation-card .field-error { margin: var(--cudly-sp-3) 0 0; font-size: var(--cudly-fs-sm); }
 #plan-automation-card #plan-auto-purchase-state { margin: var(--cudly-sp-3) 0 0; font-size: var(--cudly-fs-sm); }
 .plan-nw { white-space: nowrap; }
 .plan-automation-enabled input:focus-visible + .slider { box-shadow: var(--cudly-focus-ring); }

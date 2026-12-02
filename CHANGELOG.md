@@ -73,6 +73,18 @@ are the full record until the next release.
 
 ### Changed
 
+- New purchase plans now start with Auto-Purchase ticked for users who can
+  execute purchases; users without that permission still start with it
+  unticked, and editing a plan or restoring a draft keeps the saved value.
+  Save stays disabled, with the reason shown in the Automation card, while
+  Auto-Purchase is on without an automatic buying limit (the cap field is now
+  labelled "Automatic buying limit per step"), and while Auto-Purchase is on, the
+  plan is enabled and a Savings Plans plan uses a ramp with more than one step
+  (a one-step custom ramp is allowed), which the API refuses. Previewed and
+  scheduled dates reflect the scheduler's current behaviour: on a ramp other
+  than Immediate, steps 1 and 2 are only about the notify days apart. This is
+  a known issue and will be tracked in a separate issue.
+
 - The legend of the "Potential savings range per service" chart on Home can
   now be used with the keyboard, and this browser remembers which layers you
   hid.

@@ -312,6 +312,7 @@ describe('Plans Module', () => {
           expect((document.getElementById('plan-service-fields') as HTMLElement).hidden).toBe(true);
 
           (document.getElementById('plan-account-ids') as HTMLInputElement).value = '11111111-1111-1111-1111-111111111111';
+          (document.getElementById('plan-auto-purchase') as HTMLInputElement).checked = false;
           (api.createPlan as jest.Mock).mockResolvedValue({});
           (api.getPlans as jest.Mock).mockResolvedValue({ plans: [] });
           (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });

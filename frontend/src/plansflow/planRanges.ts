@@ -1,7 +1,9 @@
 import * as api from '../api';
 import { canAccess } from '../permissions';
 import { serviceLabel } from '../lib/service-labels';
+import { isSavingsPlanService } from '../lib/purchase-compatibility';
 import { plansState } from './plansState';
+import { refreshPlanSaveButtonState } from './planSave';
 
 /**
  * Generate a plan name based on the selected ramp schedule
@@ -148,21 +150,69 @@ export function wirePlanRangeInputs(): void {
   wireRangeInput('ramp-step-percent', 1, 100);
   wireRangeInput('ramp-interval-days', 1, 365);
   wireRangeInput('plan-notify-days', 1, 30);
-  const cap = document.getElementById('plan-max-step-commitment') as HTMLInputElement | null;
-  const auto = document.getElementById('plan-auto-purchase') as HTMLInputElement | null;
-  if (cap && auto) {
-    cap.required = auto.checked;
-    if (!auto.dataset['capWired']) {
-      auto.dataset['capWired'] = '1';
-      auto.addEventListener('change', () => { cap.required = auto.checked; });
-    }
+  const controls: Array<HTMLElement | null> = [
+    ...['plan-auto-purchase', 'plan-max-step-commitment', 'plan-enabled', 'plan-provider', 'plan-service', 'ramp-step-percent']
+      .map((id) => document.getElementById(id)),
+    ...document.querySelectorAll<HTMLElement>('input[name="ramp-schedule"]'),
+  ];
+  for (const control of controls) {
+    if (!control || control.dataset['automationWired']) continue;
+    control.dataset['automationWired'] = '1';
+    control.addEventListener('input', syncPlanAutomation);
+    control.addEventListener('change', syncPlanAutomation);
   }
+  syncPlanAutomation();
   void refreshPlanAutomationState();
+}
+
+export const CAP_REQUIRED_MESSAGE = 'Enter an automatic buying limit, or untick Auto-Purchase to create a manual plan.';
+export const SAVINGS_PLANS_RAMP_MESSAGE = 'Savings Plans need the Immediate ramp while Auto-Purchase is on. Choose Immediate, or untick Auto-Purchase.';
+
+// Mirrors the backend's CheckNoMultiStepSavingsPlans: an armed plan with more than one ramp step.
+function rampHasSeveralSteps(): boolean {
+  const ramp = document.querySelector<HTMLInputElement>('input[name="ramp-schedule"]:checked')?.value ?? 'immediate';
+  if (ramp === 'immediate') return false;
+  if (ramp !== 'custom') return true;
+  const percent = parseInt((document.getElementById('ramp-step-percent') as HTMLInputElement | null)?.value ?? '', 10);
+  return Math.floor(100 / percent) > 1;
+}
+
+function planHasSavingsPlansService(): boolean {
+  const selected = plansState.pendingPlanRecommendations.map((r) => r.service);
+  if (selected.length === 0) selected.push((document.getElementById('plan-service') as HTMLSelectElement | null)?.value ?? '');
+  return selected.some(isSavingsPlanService);
+}
+
+/** The reasons Save is blocked by the Automation card, in display order. */
+export function planAutomationBlocks(): string[] {
+  const auto = document.getElementById('plan-auto-purchase') as HTMLInputElement | null;
+  if (!auto?.checked) return [];
+  const blocks: string[] = [];
+  if ((document.getElementById('plan-max-step-commitment') as HTMLInputElement | null)?.value.trim() === '') blocks.push(CAP_REQUIRED_MESSAGE);
+  const enabled = (document.getElementById('plan-enabled') as HTMLInputElement | null)?.checked ?? false;
+  if (enabled && planHasSavingsPlansService() && rampHasSeveralSteps()) blocks.push(SAVINGS_PLANS_RAMP_MESSAGE);
+  return blocks;
+}
+
+/** Re-derive everything that depends on the Auto-Purchase box: cap.required, the inline gates and Save. */
+export function syncPlanAutomation(): void {
+  const auto = document.getElementById('plan-auto-purchase') as HTMLInputElement | null;
+  const cap = document.getElementById('plan-max-step-commitment') as HTMLInputElement | null;
+  if (cap && auto) cap.required = auto.checked;
+  const blocks = planAutomationBlocks();
+  for (const [id, message] of [['plan-cap-gate', CAP_REQUIRED_MESSAGE], ['plan-sp-gate', SAVINGS_PLANS_RAMP_MESSAGE]] as const) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const blocked = blocks.includes(message);
+    el.textContent = blocked ? message : '';
+    el.classList.toggle('hidden', !blocked);
+  }
+  refreshPlanSaveButtonState();
 }
 
 export function parsePlanStepCap(raw: string, automatic: boolean): number | null {
   if (raw === '') {
-    if (automatic) throw new Error('Maximum commitment per step is required for Auto-Purchase');
+    if (automatic) throw new Error(CAP_REQUIRED_MESSAGE);
     return null;
   }
   const value = Number(raw);

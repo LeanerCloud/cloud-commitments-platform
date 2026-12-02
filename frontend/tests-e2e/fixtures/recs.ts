@@ -431,3 +431,26 @@ const signedInPages = new WeakSet<Page>();
 export async function seedAuth(page: Page): Promise<void> {
   signedInPages.add(page);
 }
+
+export type PermissionEntry = { action: string; resource: string };
+
+export const PURCHASER_PERMISSIONS: PermissionEntry[] = [
+  { action: 'admin', resource: '*' },
+  { action: 'execute', resource: 'purchases' },
+];
+
+/**
+ * Answer /api/auth/me/permissions with a complete, valid response (the client
+ * rejects one without is_admin and silently falls back to group gating).
+ * Register after mockApi so it wins over the shared default.
+ */
+export async function withPermissions(page: Page, permissions: PermissionEntry[], isAdmin = false): Promise<void> {
+  await page.route('**/api/auth/me/permissions', route => route.fulfill({ json: { permissions, is_admin: isAdmin } }));
+}
+
+/** Collect console warnings so a spec can prove permissions loaded instead of falling back. */
+export function trackPermissionFallback(page: Page): string[] {
+  const warnings: string[] = [];
+  page.on('console', m => { if (m.text().includes('Failed to fetch effective permissions')) warnings.push(m.text()); });
+  return warnings;
+}

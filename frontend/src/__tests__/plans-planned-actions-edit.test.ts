@@ -377,7 +377,7 @@ describe('Plans Module', () => {
       (document.getElementById('plan-max-step-commitment') as HTMLInputElement).value = '';
       await savePlan({ preventDefault: jest.fn() } as unknown as Event);
       expect(api.createPlan).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('required') }));
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('automatic buying limit') }));
     });
 
     test.each(['0.01', '100.10', '100000000000000.10', '1000000000000000'])('submits exact cap %s unchanged', async (cap) => {

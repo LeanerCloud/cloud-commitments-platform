@@ -312,6 +312,10 @@ describe('Plans Module', () => {
         (document.getElementById('plan-name') as HTMLInputElement).value = 'Weekly EC2';
         (document.getElementById('plan-coverage') as HTMLInputElement).value = '80';
         (document.getElementById('plan-notify-days') as HTMLInputElement).value = '3';
+        // Purchasers get Auto-Purchase ticked by default, which needs a limit before Save enables.
+        const cap = document.getElementById('plan-max-step-commitment') as HTMLInputElement;
+        cap.value = '100.10';
+        cap.dispatchEvent(new Event('input', { bubbles: true }));
         expect(saveButton().disabled).toBe(false);
       });
 

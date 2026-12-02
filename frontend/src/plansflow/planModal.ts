@@ -4,6 +4,8 @@ import { openModal, closeModal } from '../modal';
 import { describeGroup, groupSelection } from '../lib/plan-groups';
 import { mountPlanEditorPanel } from '../plan-editor-panel';
 import { renderPlanFiltersNotice } from '../plan-filters-notice';
+import * as state from '../state';
+import { canAccess } from '../permissions';
 import { clearPlanDraft } from '../lib/plan-form-draft';
 import { plansState } from './plansState';
 import { setupPlanAccountsSection, prefillAccountChips } from './planAccounts';
@@ -118,6 +120,19 @@ function prefillPurchaseConfigFromCommitment(rec: api.Recommendation): void {
   if (normalizedPayment) paymentSelect.value = normalizedPayment;
 }
 
+// New plans buy automatically for users allowed to spend. The default lives here
+// (not in the HTML) so edit and draft restore keep their saved value. It needs the
+// loaded permission set: canAccess falls back to group membership when the fetch
+// failed, and unknown permissions must never tick the box.
+function tickAutoPurchaseForPurchasers(): void {
+  const auto = document.getElementById('plan-auto-purchase') as HTMLInputElement | null;
+  if (!auto || !state.getCurrentUser()?.effectivePermissions || !canAccess('execute', 'purchases')) return;
+  auto.checked = true;
+  // Deliberately non-bubbling: a bubbling change reaches schedulePlanDraftSave, which bumps
+  // planModalEpoch and makes draft restore treat the fresh form as user-edited.
+  auto.dispatchEvent(new Event('change'));
+}
+
 /**
  * Open create plan modal with selected recommendations.
  *
@@ -160,6 +175,7 @@ export function openCreatePlanModal(snapshot?: readonly api.Recommendation[]): v
 
   // Wire live range validation on all five numeric inputs (#702).
   wirePlanRangeInputs();
+  tickAutoPurchaseForPurchasers();
 
   // Generate initial plan name
   updatePlanNameFromSchedule();
@@ -214,6 +230,7 @@ export function openNewPlanModal(): void {
 
   // Wire live range validation on all five numeric inputs (#702).
   wirePlanRangeInputs();
+  tickAutoPurchaseForPurchasers();
 
   // Generate initial plan name
   updatePlanNameFromSchedule();

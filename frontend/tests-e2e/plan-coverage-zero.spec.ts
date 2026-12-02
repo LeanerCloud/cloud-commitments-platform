@@ -23,6 +23,8 @@ test('Create plan refuses an empty or out-of-range coverage and posts 0 as 0', a
   await page.locator('#new-plan-btn').click();
   const modal = page.locator('#plan-modal');
   await expect(modal).toBeVisible();
+  // New plans start with Auto-Purchase ticked for purchasers; these specs are about manual plans.
+  await modal.locator('#plan-auto-purchase').uncheck();
   await modal.locator('#plan-name').fill('Zero target');
   await modal.locator('#plan-account-search').fill('AWS');
   await modal.locator('.account-suggestion-item').first().click();

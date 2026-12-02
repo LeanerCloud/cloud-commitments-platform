@@ -1138,9 +1138,9 @@
                         </div>
                         <div class="plan-card-grid">
                             <div class="plan-auto-field">
-                                <label for="plan-max-step-commitment">Maximum commitment per step (USD)</label>
-                                <input type="text" id="plan-max-step-commitment" inputmode="decimal" autocomplete="off" aria-describedby="plan-max-step-commitment-help">
-                                <small id="plan-max-step-commitment-help" class="help-text">Amount in US dollars ($). Total commitment over the full term, including upfront and recurring costs. Optional for manual plans; required for Auto-Purchase.</small>
+                                <label for="plan-max-step-commitment">Automatic buying limit per step (USD)</label>
+                                <input type="text" id="plan-max-step-commitment" inputmode="decimal" autocomplete="off" aria-describedby="plan-max-step-commitment-help plan-cap-gate">
+                                <small id="plan-max-step-commitment-help" class="help-text">Auto-Purchase buys a step only if its total commitment (upfront plus all monthly payments over the term) is at or below this amount. Required while Auto-Purchase is on.</small>
                             </div>
                             <div class="plan-auto-field">
                                 <label for="plan-notify-days">Notify days before</label>
@@ -1148,6 +1148,8 @@
                                 <small id="plan-notify-days-help" class="help-text">Send email notification this many days before each scheduled purchase.</small>
                             </div>
                         </div>
+                        <p id="plan-cap-gate" class="field-error hidden" role="status" aria-live="polite"></p>
+                        <p id="plan-sp-gate" class="field-error hidden" role="status" aria-live="polite"></p>
                         <p id="plan-auto-purchase-state" role="status">Global Auto-Purchase state is unavailable.</p>
                         <div class="plan-automation-enabled">
                             <label for="plan-enabled">Enabled</label>

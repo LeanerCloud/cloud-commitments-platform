@@ -4,6 +4,7 @@ import { applyPlanForm, clearPlanDraft, loadPlanDraft, readPlanForm, savePlanDra
 import { plansState } from './plansState';
 import { renderPlanAccountChips, updatePlanAccountIdsField } from './planAccounts';
 import { editPlan } from './planEdit';
+import { syncPlanAutomation } from './planRanges';
 import { closePlanModal, openNewPlanModal } from './planModal';
 
 const PLAN_DRAFT_DEBOUNCE_MS = 300;
@@ -68,6 +69,7 @@ async function restorePlanDraftUnsafe(stillOnPlans: () => boolean): Promise<bool
     return false;
   }
   applyPlanForm(form, draft);
+  syncPlanAutomation();
   plansState.planSelectedAccounts = draft.accounts.map(a => ({ ...a }));
   renderPlanAccountChips();
   updatePlanAccountIdsField();

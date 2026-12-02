@@ -5,7 +5,7 @@ import type { ApiError } from '../api/types';
 import { groupSelection } from '../lib/plan-groups';
 import { plansState } from './plansState';
 import { loadPlans } from './planCards';
-import { parsePlanStepCap } from './planRanges';
+import { parsePlanStepCap, planAutomationBlocks, SAVINGS_PLANS_RAMP_MESSAGE } from './planRanges';
 import { editPlan } from './planEdit';
 import { closePlanModal } from './planModal';
 
@@ -77,6 +77,10 @@ export async function savePlan(e: Event): Promise<void> {
   } catch (error) {
     capInput?.focus();
     showToast({ message: (error as Error).message, kind: 'error' });
+    return;
+  }
+  if (planAutomationBlocks().includes(SAVINGS_PLANS_RAMP_MESSAGE)) {
+    showToast({ message: SAVINGS_PLANS_RAMP_MESSAGE, kind: 'error' });
     return;
   }
 
@@ -198,6 +202,7 @@ export function refreshPlanSaveButtonState(): void {
   const submitBtn = Array.from(form.elements).find((element): element is HTMLButtonElement => element instanceof HTMLButtonElement && element.type === 'submit');
   if (!submitBtn) return;
   const hasAccounts = plansState.planSelectedAccounts.length > 0;
-  submitBtn.disabled = !hasAccounts || savingPlan;
-  submitBtn.title = savingPlan ? 'Saving…' : hasAccounts ? '' : 'Select at least one Target Account to save the plan';
+  const [automationBlock] = planAutomationBlocks();
+  submitBtn.disabled = !hasAccounts || savingPlan || automationBlock !== undefined;
+  submitBtn.title = savingPlan ? 'Saving…' : !hasAccounts ? 'Select at least one Target Account to save the plan' : automationBlock ?? '';
 }

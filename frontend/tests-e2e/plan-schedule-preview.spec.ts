@@ -62,6 +62,7 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
         await expect(panel.locator('svg [role="button"]')).toHaveCount(0);
         await expect(panel.locator('[data-editor="controls"]')).toBeHidden();
         await expect(panel.locator('.schedule-preview-scroll')).toHaveAttribute('role', 'region');
+        await parent.locator('#plan-auto-purchase').uncheck();
         await parent.locator('#plan-account-search').fill('AWS');
         await parent.locator('.account-suggestion-item').first().click(); await expect(parent.locator('button[type="submit"]')).toBeEnabled();
         await parent.locator('#plan-notify-days').fill('1.5');

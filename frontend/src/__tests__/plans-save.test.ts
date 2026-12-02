@@ -233,6 +233,8 @@ describe('Plans Module', () => {
     const stampAccountIds = () => {
       (document.getElementById('plan-account-ids') as HTMLInputElement).value
         = '11111111-1111-1111-1111-111111111111';
+      // New plans start with Auto-Purchase ticked for purchasers; these tests are about manual plans.
+      (document.getElementById('plan-auto-purchase') as HTMLInputElement).checked = false;
     };
 
     test('includes the snapshot stamped by openCreatePlanModal (#273 CR)', async () => {

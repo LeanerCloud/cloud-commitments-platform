@@ -21,6 +21,8 @@ async function openCreateForm(page: Page, posts: unknown[]) {
   await page.locator('#new-plan-btn').click();
   const modal = page.locator('#plan-modal');
   await expect(modal).toBeVisible();
+  // New plans start with Auto-Purchase ticked for purchasers; these specs are about manual plans.
+  await modal.locator('#plan-auto-purchase').uncheck();
   await modal.locator('#plan-name').fill('Hidden ramp');
   await modal.locator('#plan-account-search').fill('AWS');
   await modal.locator('.account-suggestion-item').first().click();

@@ -15,6 +15,7 @@ import { openModal, closeModal, FOCUSABLE_SELECTOR } from '../modal';
 jest.mock('../state', () => ({
   getSelectedRecommendationIDs: jest.fn(() => new Set()),
   getRecommendations: jest.fn(() => []),
+  getCurrentUser: jest.fn(() => null),
 }));
 jest.mock('../api', () => ({
   listAccounts: jest.fn(() => Promise.resolve([])),

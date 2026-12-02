@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { ACCOUNTS, mockApi, seedAuth } from './fixtures/recs';
+import { ACCOUNTS, mockApi, PURCHASER_PERMISSIONS, seedAuth, trackPermissionFallback, withPermissions } from './fixtures/recs';
 
 for (const width of [1280, 390]) {
   test(`plan cap round trip and Add Purchases at ${width}px`, async ({ page }) => {
@@ -11,6 +11,8 @@ for (const width of [1280, 390]) {
     page.on('response', response => { if (response.status() >= 400) failedResponses.push(response.url()); });
     await seedAuth(page);
     await mockApi(page);
+    await withPermissions(page, PURCHASER_PERMISSIONS, true);
+    const fallback = trackPermissionFallback(page);
     let plan: Record<string, unknown> = {
       id: 'plan-cap', name: 'Cap plan', enabled: true, auto_purchase: false,
       max_step_commitment: 100.10, notification_days_before: 3,
@@ -47,7 +49,7 @@ for (const width of [1280, 390]) {
     });
     await page.goto('/plans');
     await page.locator('[data-action="edit-plan"]').click();
-    const cap = page.getByLabel('Maximum commitment per step (USD)', { exact: true });
+    const cap = page.getByLabel('Automatic buying limit per step (USD)', { exact: true });
     await expect(cap).toHaveValue('100.1');
     await expect(page.locator('#plan-auto-purchase-state')).toContainText('is off');
     await cap.fill('100.10');
@@ -69,21 +71,26 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'New plan', exact: true }).click();
     await page.locator('#plan-advanced-settings summary').click();
     await expect(cap).toHaveValue('');
+    await expect(page.locator('#plan-auto-purchase')).toBeChecked();
     await page.locator('#plan-provider').selectOption('azure');
     await page.locator('#plan-service').selectOption('compute');
     await page.locator('#plan-term').selectOption('1');
     await page.locator('#plan-payment').selectOption('monthly');
     await page.locator('#plan-account-search').fill('Azure Prod');
     await page.locator('#plan-account-suggestions').getByText('Azure Prod (acct-100) (sub-aaaa)', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save plan', exact: true })).toBeDisabled();
+    await expect(page.locator('#plan-cap-gate')).toContainText('Enter an automatic buying limit');
     await cap.fill('100.10');
+    await expect(page.locator('#plan-cap-gate')).toBeHidden();
     await page.getByRole('button', { name: 'Save plan', exact: true }).click();
     await expect(page.locator('#plan-modal')).toBeHidden();
-    expect(writes[2]).toMatchObject({ max_step_commitment: 100.10, auto_purchase: false });
+    expect(writes[2]).toMatchObject({ max_step_commitment: 100.10, auto_purchase: true, enabled: true });
     await page.getByRole('button', { name: 'Add Purchases', exact: true }).click();
     await page.locator('#add-purchases-count').fill('1');
     await page.locator('#add-purchases-form').getByRole('button', { name: 'Add Purchases', exact: true }).click();
     await expect(page.locator('#planned-purchases-list')).toContainText('Standard_D2_v3');
     await expect(page.locator('#planned-purchases-list tbody td').nth(5)).toHaveText('20');
+    expect(fallback).toEqual([]);
     expect(errors).toEqual([]);
     expect(failedResponses).toEqual([]);
   });

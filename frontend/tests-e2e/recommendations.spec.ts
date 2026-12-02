@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { mockApi, RECS, seedAuth, type MockHandle, type SmokeRec } from './fixtures/recs';
+import { mockApi, PURCHASER_PERMISSIONS, RECS, seedAuth, trackPermissionFallback, withPermissions, type MockHandle, type SmokeRec } from './fixtures/recs';
 
 async function openOpportunities(page: Page): Promise<void> {
   await seedAuth(page);
@@ -104,6 +104,8 @@ test('selection updates the sticky action summary and submits the selected purch
 
 test('submits a plan bound to the selected recommendation ids', async ({ page }) => {
   const api = await mockApi(page);
+  await withPermissions(page, PURCHASER_PERMISSIONS, true);
+  const fallback = trackPermissionFallback(page);
   await openOpportunities(page);
   const selected = RECS.find((rec) => rec.id === 'r01') as SmokeRec;
 
@@ -116,13 +118,18 @@ test('submits a plan bound to the selected recommendation ids', async ({ page })
   await expect(modal.getByLabel('Term:')).toHaveValue(String(selected.term));
   await expect(modal.getByLabel('Payment:')).toHaveValue(selected.payment);
   await expect(modal.locator('#plan-account-ids')).toHaveValue(selected.cloud_account_id);
+  await expect(modal.getByRole('button', { name: 'Save plan' })).toBeDisabled();
+  await modal.getByLabel('Automatic buying limit per step (USD)').fill('5000');
   await modal.getByRole('button', { name: 'Save plan' }).click();
 
   await expect.poll(() => callsTo(api, '/api/plans').length).toBe(1);
   const body = callsTo(api, '/api/plans')[0] as {
     groups: { provider: string; service: string; term: number; payment: string; recommendation_ids: string[] }[];
     target_accounts: string[];
+    auto_purchase: boolean;
+    max_step_commitment: number | null;
   };
+  expect(body).toMatchObject({ auto_purchase: true, max_step_commitment: 5000 });
   expect(body.target_accounts).toEqual([selected.cloud_account_id]);
   expect(body.groups).toEqual([expect.objectContaining({
     provider: selected.provider,
@@ -133,10 +140,13 @@ test('submits a plan bound to the selected recommendation ids', async ({ page })
   })]);
   expect(body).not.toHaveProperty('recommendations');
   await expect(modal).toBeHidden();
+  expect(fallback).toEqual([]);
 });
 
 test('a mixed selection becomes one plan with one group per combination (#1746)', async ({ page }) => {
   const api = await mockApi(page);
+  await withPermissions(page, PURCHASER_PERMISSIONS, true);
+  const fallback = trackPermissionFallback(page);
   await openOpportunities(page);
   const first = RECS.find((rec) => rec.id === 'r01') as SmokeRec;
   const second = RECS.find((rec) => rec.id === 'r02') as SmokeRec;
@@ -149,6 +159,8 @@ test('a mixed selection becomes one plan with one group per combination (#1746)'
   await expect(modal.getByRole('list', { name: 'Selected recommendation groups' }).getByRole('listitem')).toHaveCount(2);
   await expect(modal.getByLabel('Provider:')).toBeHidden();
   await expect(modal.locator('#plan-account-ids')).toHaveValue(first.cloud_account_id);
+  await expect(modal.getByRole('button', { name: 'Save plan' })).toBeDisabled();
+  await modal.getByLabel('Automatic buying limit per step (USD)').fill('5000');
   await modal.getByRole('button', { name: 'Save plan' }).click();
 
   await expect.poll(() => callsTo(api, '/api/plans').length).toBe(1);
@@ -157,4 +169,5 @@ test('a mixed selection becomes one plan with one group per combination (#1746)'
     [first.term, [first.id]], [second.term, [second.id]],
   ]);
   await expect(modal).toBeHidden();
+  expect(fallback).toEqual([]);
 });
