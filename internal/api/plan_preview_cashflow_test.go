@@ -119,6 +119,45 @@ func TestCashFlow_NoUpfrontLossThenGainNeedsRunningNet(t *testing.T) {
 	assert.Equal(t, ymd(2027, time.July, 1), *cf.BreakEven)
 }
 
+func TestCashFlow_BreakEvenAfterOneYearTermEnds(t *testing.T) {
+	// 3y: 3000 upfront, 100/mo. 1y: no upfront, 100/mo but only for 12 months. 100k + 1200 >= 3000 at k = 18.
+	sums := cfSums(t, []time.Time{jan1},
+		[]config.RecommendationRecord{rec(100, 0, 3000, 3), rec(100, 0, 0, 1)})
+	cf := cashFlowFor(sums)
+	require.NotNil(t, cf.BreakEven)
+	assert.Equal(t, ymd(2028, time.July, 1), *cf.BreakEven)
+}
+
+func TestCashFlow_MidMonthPurchaseCountsOnlyWholeMonths(t *testing.T) {
+	// A (100 upfront, +100/mo) breaks even on Feb 1; B (Jan 20, no upfront, -100/mo) has no whole month by then.
+	sums := cfSums(t, []time.Time{jan1, ymd(2027, time.January, 20)},
+		[]config.RecommendationRecord{rec(100, 0, 100, 1)}, []config.RecommendationRecord{rec(100, 200, 0, 1)})
+	cf := cashFlowFor(sums)
+	require.NotNil(t, cf.BreakEven)
+	assert.Equal(t, ymd(2027, time.February, 1), *cf.BreakEven)
+}
+
+func TestCashFlow_CentsRoundingDecidesBreakEven(t *testing.T) {
+	cf := cashFlowFor(cfSums(t, []time.Time{jan1}, []config.RecommendationRecord{rec(100.10, 0, 1201.20, 1)}))
+	require.NotNil(t, cf.BreakEven)
+	assert.Equal(t, ymd(2028, time.January, 1), *cf.BreakEven)
+}
+
+func TestCashFlow_RecurringRoundedToCents(t *testing.T) {
+	cf := cashFlowFor(cfSums(t, []time.Time{jan1}, []config.RecommendationRecord{rec(1, 0.1, 0, 1), rec(1, 0.2, 0, 1)}))
+	assert.Equal(t, 0.3, *cf.Steps[0].RecurringMonthly)
+}
+
+func TestCashFlow_StepFiguresExcludeExpiredCommitments(t *testing.T) {
+	sums := cfSums(t, []time.Time{jan1, ymd(2028, time.February, 1)},
+		[]config.RecommendationRecord{rec(300, 100, 0, 1)}, []config.RecommendationRecord{rec(300, 50, 0, 1)})
+	cf := cashFlowFor(sums)
+	assert.InDelta(t, 100, *cf.Steps[0].RecurringMonthly, 1e-9)
+	assert.InDelta(t, 50, *cf.Steps[1].RecurringMonthly, 1e-9, "the step 1 rec ended Jan 1 2028")
+	assert.Equal(t, ymd(2029, time.February, 1), *cf.Steps[1].FirstExpiry)
+	assert.Equal(t, ymd(2028, time.January, 1), *cf.FirstExpiry)
+}
+
 func TestCashFlow_MixedTermsFirstExpiry(t *testing.T) {
 	sums := cfSums(t, []time.Time{jan1, ymd(2027, time.February, 1)},
 		[]config.RecommendationRecord{rec(300, 200, 0, 3)}, []config.RecommendationRecord{rec(300, 200, 0, 1)})
