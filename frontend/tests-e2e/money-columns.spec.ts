@@ -31,7 +31,7 @@ test('Opportunities money columns are right-aligned and yearly amounts keep sepa
 
 // The planned-purchases table restates text-align: left for its own cells,
 // so its money and count columns need their own right-align (issue #739).
-test('Plans money and count columns are right-aligned', async ({ page }) => {
+test('Ladders money and count columns are right-aligned', async ({ page }) => {
   await seedAuth(page);
   await mockApi(page);
   await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: [{

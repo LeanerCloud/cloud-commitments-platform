@@ -40,7 +40,7 @@ const USER_ID = 'user-1';
 
 const plan = {
   id: 'plan-1',
-  name: 'Sample Plan',
+  name: 'Sample Ladder',
   enabled: true,
   auto_purchase: true,
   services: { ec2: { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'all-upfront', coverage: 80 } },
@@ -50,7 +50,7 @@ const plan = {
 const purchase = (id: string, scheduled_date: string, status: string) => ({
   id,
   plan_id: 'plan-1',
-  plan_name: 'Sample Plan',
+  plan_name: 'Sample Ladder',
   scheduled_date,
   provider: 'aws',
   service: 'ec2',

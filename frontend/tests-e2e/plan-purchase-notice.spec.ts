@@ -35,7 +35,7 @@ for (const scenario of cases) {
         } else if (path.endsWith('/accounts')) {
           await route.fulfill({ json: [] });
         } else {
-          await route.fulfill({ json: { plans: [{ id: 'plan-notice', name: 'Notice plan', enabled: true,
+          await route.fulfill({ json: { plans: [{ id: 'plan-notice', name: 'Notice ladder', enabled: true,
             auto_purchase: false, notification_days_before: 3,
             services: { ec2: { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
             ramp_schedule: { current_step: 0, total_steps: 4, interval_days: 7, percent_per_step: 25 },

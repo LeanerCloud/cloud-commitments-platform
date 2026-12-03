@@ -24,7 +24,7 @@ describe('planFilterLines (#1737)', () => {
 });
 
 describe('renderPlanFiltersNotice (#1737)', () => {
-  test('clears a previous plan notice and hides it', () => {
+  test('clears a previous ladder notice and hides it', () => {
     const host = document.createElement('div');
     renderPlanFiltersNotice(host, { 'aws/ec2': { include_regions: ['us-east-1'] } });
     expect(host.classList.contains('hidden')).toBe(false);

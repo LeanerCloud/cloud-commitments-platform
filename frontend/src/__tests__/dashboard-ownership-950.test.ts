@@ -86,7 +86,7 @@ const ADMIN_GROUP = '00000000-0000-5000-8000-000000000001';
 const ownedPurchase = {
   execution_id: 'exec-1',
   plan_id: 'plan-1',
-  plan_name: 'Owned Plan',
+  plan_name: 'Owned Ladder',
   scheduled_date: '2026-06-01',
   provider: 'aws',
   service: 'ec2',

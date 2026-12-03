@@ -107,8 +107,8 @@ describe('editingInProgress', () => {
   });
   it.each([
     ['a step already bought', { current_step: 1 }, true],
-    ['a bound plan', { allocation_mode: 'bound_groups' }, true],
-    ['a plan not started', { current_step: 0 }, false],
+    ['a bound ladder', { allocation_mode: 'bound_groups' }, true],
+    ['a ladder not started', { current_step: 0 }, false],
   ])('is %s: %s', async (_name, ramp, expected) => {
     (api.getPlan as jest.Mock).mockResolvedValue(saved(ramp));
     await editPlan('plan-1');

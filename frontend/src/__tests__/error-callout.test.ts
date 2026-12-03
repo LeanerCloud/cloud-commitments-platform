@@ -6,18 +6,18 @@ import { buildErrorCallout, renderErrorCallout, ERROR_CALLOUT_HINT } from '../li
 
 describe('error callout', () => {
   test('keeps the exact failure line in p.error and is announced', () => {
-    const el = buildErrorCallout({ message: 'Failed to load plans: <b>boom</b>' });
+    const el = buildErrorCallout({ message: 'Failed to load ladders: <b>boom</b>' });
     expect(el.getAttribute('role')).toBe('alert');
     const line = el.querySelector('p.error');
     // textContent, not innerHTML: markup in the reason stays text.
-    expect(line?.textContent).toBe('Failed to load plans: <b>boom</b>');
+    expect(line?.textContent).toBe('Failed to load ladders: <b>boom</b>');
     expect(line?.querySelector('b')).toBeNull();
     expect(el.querySelector('.error-callout-hint')?.textContent).toBe(ERROR_CALLOUT_HINT);
     expect(el.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   test('has no button without a retry handler', () => {
-    const el = buildErrorCallout({ message: 'Failed to load plans: x' });
+    const el = buildErrorCallout({ message: 'Failed to load ladders: x' });
     expect(el.querySelector('button')).toBeNull();
   });
 

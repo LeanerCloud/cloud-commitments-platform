@@ -53,7 +53,7 @@ function loadRealIndexBody(): string {
 
 function plan(type: string, percent: number, interval: number): Record<string, unknown> {
   return {
-    id: 'plan-1', name: 'Ramp Plan', enabled: true, auto_purchase: false, notification_days_before: 3,
+    id: 'plan-1', name: 'Ramp Ladder', enabled: true, auto_purchase: false, notification_days_before: 3,
     services: { ec2: { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'all-upfront', coverage: 80 } },
     ramp_schedule: { type, percent_per_step: percent, step_interval_days: interval, current_step: 0, total_steps: Math.floor(100 / percent) },
   };
@@ -65,7 +65,7 @@ function listedRampLabel(): string {
   return detail?.querySelector('.plan-detail-value')?.textContent ?? '';
 }
 
-describe('plan list ramp label (#1185)', () => {
+describe('ladder list ramp label (#1185)', () => {
   beforeEach(() => {
     document.body.innerHTML = loadRealIndexBody();
     jest.clearAllMocks();
@@ -95,7 +95,7 @@ describe('plan list ramp label (#1185)', () => {
   });
 });
 
-describe('generated plan name step count (#1185)', () => {
+describe('generated ladder name step count (#1185)', () => {
   beforeEach(() => {
     document.body.innerHTML = loadRealIndexBody();
     jest.clearAllMocks();
@@ -106,7 +106,7 @@ describe('generated plan name step count (#1185)', () => {
     ['30', '3 steps'],
     ['25', '4 steps'],
     ['60', '1 step'],
-  ])('custom %s%% names the plan with %s, matching the backend', (percent, steps) => {
+  ])('custom %s%% names the ladder with %s, matching the backend', (percent, steps) => {
     setupPlanHandlers();
     openCreatePlanModal();
     const custom = document.querySelector('input[value="custom"]') as HTMLInputElement;
@@ -120,7 +120,7 @@ describe('generated plan name step count (#1185)', () => {
   });
 });
 
-describe('custom ramp inputs when Edit is the first plan modal (#1536)', () => {
+describe('custom ramp inputs when Edit is the first ladder modal (#1536)', () => {
   beforeEach(() => {
     document.body.innerHTML = loadRealIndexBody();
     jest.clearAllMocks();
@@ -130,7 +130,7 @@ describe('custom ramp inputs when Edit is the first plan modal (#1536)', () => {
   const stepInput = (): HTMLInputElement => document.getElementById('ramp-step-percent') as HTMLInputElement;
   const intervalInput = (): HTMLInputElement => document.getElementById('ramp-interval-days') as HTMLInputElement;
 
-  test('Edit on a preset plan, then Custom, leaves both inputs enabled', async () => {
+  test('Edit on a preset ladder, then Custom, leaves both inputs enabled', async () => {
     const stored = plan('weekly', 25, 7);
     (api.getPlans as jest.Mock).mockResolvedValue({ plans: [stored] });
     (api.getPlan as jest.Mock).mockResolvedValue(stored);

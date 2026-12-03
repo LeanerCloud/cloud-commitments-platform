@@ -183,7 +183,7 @@ describe('History Module', () => {
             term: 1,
             upfront_cost: 500,
             monthly_savings: 100,
-            plan_name: 'Test Plan'
+            plan_name: 'Test Ladder'
           }
         ]
       });

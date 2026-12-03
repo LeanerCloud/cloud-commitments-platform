@@ -79,7 +79,7 @@ function buildModal(): { modal: HTMLDivElement; trigger: HTMLButtonElement; firs
 function mountPlanModalDOM(): HTMLButtonElement {
   const trigger = document.createElement('button');
   trigger.id = 'new-plan-btn';
-  trigger.textContent = 'New plan';
+  trigger.textContent = 'New ladder';
   document.body.appendChild(trigger);
 
   const modal = document.createElement('div');
@@ -93,7 +93,7 @@ function mountPlanModalDOM(): HTMLButtonElement {
 
   const h2 = document.createElement('h2');
   h2.id = 'plan-modal-title';
-  h2.textContent = 'Create purchase plan';
+  h2.textContent = 'Create ladder';
   content.appendChild(h2);
 
   const form = document.createElement('form');

@@ -79,19 +79,19 @@ import * as api from '../api';
 
 const seedPurchases = [
   {
-    id: 'pp-1', plan_id: 'plan-a', plan_name: 'Plan A', scheduled_date: '2026-06-01',
+    id: 'pp-1', plan_id: 'plan-a', plan_name: 'Ladder A', scheduled_date: '2026-06-01',
     provider: 'aws', service: 'ec2', resource_type: 't3.medium', region: 'us-east-1',
     count: 1, term: 1, payment: 'all-upfront', upfront_cost: 100, estimated_savings: 10,
     status: 'pending', step_number: 1, total_steps: 4,
   },
   {
-    id: 'pp-2', plan_id: 'plan-a', plan_name: 'Plan A', scheduled_date: '2026-06-02',
+    id: 'pp-2', plan_id: 'plan-a', plan_name: 'Ladder A', scheduled_date: '2026-06-02',
     provider: 'aws', service: 'rds', resource_type: 'db.t3.large', region: 'us-east-1',
     count: 3, term: 3, payment: 'no-upfront', upfront_cost: 0, estimated_savings: 50,
     status: 'pending', step_number: 2, total_steps: 4,
   },
   {
-    id: 'pp-3', plan_id: 'plan-b', plan_name: 'Plan B', scheduled_date: '2026-06-03',
+    id: 'pp-3', plan_id: 'plan-b', plan_name: 'Ladder B', scheduled_date: '2026-06-03',
     provider: 'azure', service: 'compute', resource_type: 'D2s_v3', region: 'eastus',
     count: 5, term: 3, payment: 'partial-upfront', upfront_cost: 500, estimated_savings: 200,
     status: 'paused', step_number: 1, total_steps: 1,
@@ -145,7 +145,7 @@ describe('Planned Purchases column filters (issue #166 follow-up)', () => {
     );
   });
 
-  test('plan name and scheduled date filter narrow rows (#1680)', async () => {
+  test('ladder name and scheduled date filter narrow rows (#1680)', async () => {
     await loadPlans();
     const uncheck = (column: string, value: string): void => {
       document.querySelector<HTMLButtonElement>(
@@ -157,7 +157,7 @@ describe('Planned Purchases column filters (issue #166 follow-up)', () => {
       cb!.checked = false;
       cb!.dispatchEvent(new Event('change'));
     };
-    uncheck('plan_name', 'Plan B');
+    uncheck('plan_name', 'Ladder B');
     expect(countRows()).toBe(2);
     uncheck('scheduled_date', '2026-06-02');
     expect(countRows()).toBe(1);
@@ -191,7 +191,7 @@ describe('Planned Purchases column filters (issue #166 follow-up)', () => {
 
   // #1851: a bound plan spanning providers is shown as provider "multiple" and lists
   // its real providers; the provider options are those providers, never "multiple".
-  test('provider options list a bound plan\'s providers, not "multiple"', async () => {
+  test('provider options list a bound ladder\'s providers, not "multiple"', async () => {
     (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [
       { ...seedPurchases[0], id: 'b1', provider: 'multiple', providers: ['aws', 'gcp'] },
       { ...seedPurchases[1], id: 'u1', provider: 'azure' },
@@ -245,13 +245,13 @@ describe('Planned Purchases column filters (issue #166 follow-up)', () => {
   });
 
   test('provider set filter keeps a cross-provider bound row under each of its providers (#1746)', async () => {
-    const multi = { ...seedPurchases[0], id: 'pp-multi', plan_name: 'Bound Plan', provider: 'multiple', providers: ['aws', 'azure'] };
+    const multi = { ...seedPurchases[0], id: 'pp-multi', plan_name: 'Bound Ladder', provider: 'multiple', providers: ['aws', 'azure'] };
     (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [...seedPurchases, multi] });
     const idsFor = async (values: string[]): Promise<string[]> => {
       plansFilters = { provider: { kind: 'set', values } };
       await loadPlans();
       return Array.from(document.querySelectorAll<HTMLElement>('#planned-purchases-list tbody tr.planned-purchase-row'))
-        .map((r) => (r.textContent ?? '').includes('Bound Plan') ? 'bound' : 'other');
+        .map((r) => (r.textContent ?? '').includes('Bound Ladder') ? 'bound' : 'other');
     };
     expect(await idsFor(['azure'])).toEqual(['other', 'bound']);
     expect(await idsFor(['aws'])).toEqual(['other', 'other', 'bound']);

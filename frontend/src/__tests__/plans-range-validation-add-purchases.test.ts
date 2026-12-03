@@ -37,7 +37,7 @@ describe('Add Purchases modal: inline range validation (#771)', () => {
     ppList.id = 'planned-purchases-list';
     document.body.replaceChildren(plansList, ppList);
 
-    await openAddPurchasesModal('plan-xyz', 'My Test Plan', 3);
+    await openAddPurchasesModal('plan-xyz', 'My Test Ladder', 3);
   });
 
   function countInput(): HTMLInputElement {
@@ -220,7 +220,7 @@ describe('Add Purchases modal: suggested start date (QA 5.6)', () => {
     ppList.id = 'planned-purchases-list';
     document.body.replaceChildren(plansList, ppList);
 
-    await openAddPurchasesModal('plan-xyz', 'My Test Plan', 3);
+    await openAddPurchasesModal('plan-xyz', 'My Test Ladder', 3);
   });
 
   it('suggests a UTC date beyond the configured notice window', () => {
@@ -243,7 +243,7 @@ describe('Add Purchases start date matches the server rule: after today UTC (#50
     jest.useFakeTimers({ now: new Date(now) });
     (api.createPlannedPurchases as jest.Mock).mockResolvedValue({});
     (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
-    await openAddPurchasesModal('plan-past', 'Past plan', 0);
+    await openAddPurchasesModal('plan-past', 'Past ladder', 0);
     const input = document.getElementById('add-purchases-start-date') as HTMLInputElement;
     input.value = date;
     document.getElementById('add-purchases-form')?.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -300,14 +300,14 @@ describe('Add Purchases configured notice lead time', () => {
     [3, '2026-10-24T23:59:00+02:00', '2026-10-29'],
   ])('uses N=%s at %s to suggest %s', async (notice, now, expected) => {
     jest.useFakeTimers({ now: new Date(now) });
-    await openAddPurchasesModal('plan-notice', 'Notice plan', notice);
+    await openAddPurchasesModal('plan-notice', 'Notice ladder', notice);
     expect((document.getElementById('add-purchases-start-date') as HTMLInputElement).value).toBe(expected);
     expect(document.getElementById('add-purchases-date-help')?.textContent).toContain(`${notice}-day notification window`);
     expect(document.querySelector('button[type="submit"]')).not.toBeDisabled();
   });
 
   it.each([undefined, NaN, Infinity, -1, 31, 1.5])('fails visibly for invalid notice %s', async notice => {
-    await openAddPurchasesModal('plan-notice', 'Notice plan', notice as number);
+    await openAddPurchasesModal('plan-notice', 'Notice ladder', notice as number);
     expect(document.getElementById('add-purchases-error')?.textContent).toContain('missing or invalid');
     const count = document.getElementById('add-purchases-count') as HTMLInputElement;
     count.dispatchEvent(new Event('input'));
@@ -321,7 +321,7 @@ describe('Add Purchases configured notice lead time', () => {
     const refusal = 'start_date leaves too little notice before the first purchase; choose a start date on or after 2026-10-20';
     (api.createPlannedPurchases as jest.Mock).mockRejectedValue(new Error(refusal));
     (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
-    await openAddPurchasesModal('plan-notice', 'Notice plan', 3);
+    await openAddPurchasesModal('plan-notice', 'Notice ladder', 3);
     const date = document.getElementById('add-purchases-start-date') as HTMLInputElement;
     const minimum = date.min;
     date.value = '2026-10-16';
@@ -345,7 +345,7 @@ describe('Add Purchases configured notice lead time', () => {
     ['2026-10-20', ''],
   ])('warns for %s only when it is inside the (N+1)-day margin', async (selected, text) => {
     jest.useFakeTimers({ now: new Date('2026-10-15T23:59:00Z') });
-    await openAddPurchasesModal('plan-notice', 'Notice plan', 3);
+    await openAddPurchasesModal('plan-notice', 'Notice ladder', 3);
     const date = document.getElementById('add-purchases-start-date') as HTMLInputElement;
     date.value = selected;
     date.dispatchEvent(new Event('input'));

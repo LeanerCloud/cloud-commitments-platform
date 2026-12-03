@@ -337,7 +337,7 @@ describe('App Module', () => {
       expect(dashboard.setupDashboardHandlers).toHaveBeenCalled();
     });
 
-    test('sets up plan form submit handler', () => {
+    test('sets up ladder form submit handler', () => {
       document.body.innerHTML = `
         <form id="plan-form">
           <button type="submit">Save</button>

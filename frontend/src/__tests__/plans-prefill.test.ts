@@ -22,7 +22,7 @@ import * as api from '../api';
 import { populateTermSelect, populatePaymentSelect } from '../commitmentOptions';
 import { flushPromises } from './flush-promises';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -30,7 +30,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -93,7 +93,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -374,7 +374,7 @@ describe('Plans Module', () => {
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             notification_days_before: 3,
@@ -392,7 +392,7 @@ describe('Plans Module', () => {
       await flushPromises();
     });
 
-    test('default date leaves the displayed plan notification window intact', () => {
+    test('default date leaves the displayed ladder notification window intact', () => {
       const now = new Date();
       const expected = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 5));
       const input = document.getElementById('add-purchases-start-date') as HTMLInputElement;
@@ -454,7 +454,7 @@ describe('Plans Module', () => {
     });
 
     test('submit form preserves a specific scheduling refusal', async () => {
-      const refusal = 'purchase plan has no remaining steps';
+      const refusal = 'ladder has no remaining steps';
       (api.createPlannedPurchases as jest.Mock).mockRejectedValue(new Error(refusal));
 
       const form = document.getElementById('add-purchases-form') as HTMLFormElement;

@@ -18,7 +18,7 @@ import {
 import * as api from '../api';
 import { flushPromises } from './flush-promises';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -26,7 +26,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -89,7 +89,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -138,7 +138,7 @@ describe('Plans Module', () => {
         expect(html).not.toContain('estimate-label');
       });
 
-      test('reloads the list once when the page becomes visible on the Plans tab', async () => {
+      test('reloads the list once when the page becomes visible on the Ladders tab', async () => {
         document.body.insertAdjacentHTML('beforeend', '<div id="plans-tab" class="tab-content active"></div>');
         Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
         (api.getPlans as jest.Mock).mockResolvedValue({ plans: [] });
@@ -201,7 +201,7 @@ describe('Plans Module', () => {
         });
       });
 
-      test('the plan name is not clamped to the small truncate width (#1680)', () => {
+      test('the ladder name is not clamped to the small truncate width (#1680)', () => {
         const name = document.querySelector('.plan-name') as HTMLElement;
         expect(name.classList.contains('cell-truncate--sm')).toBe(false);
         expect(name.classList.contains('plan-name-cell')).toBe(true);
@@ -279,7 +279,7 @@ describe('Plans Module', () => {
           {
             id: 'purchase-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             scheduled_date: '2024-02-20',
             provider: 'aws',
             service: 'ec2',
@@ -313,7 +313,7 @@ describe('Plans Module', () => {
           {
             id: 'purchase-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             scheduled_date: '2024-02-20',
             provider: 'aws',
             service: 'ec2',
@@ -350,7 +350,7 @@ describe('Plans Module', () => {
           {
             id: 'purchase-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             scheduled_date: '2024-02-20',
             provider: 'aws',
             service: 'ec2',
@@ -381,7 +381,7 @@ describe('Plans Module', () => {
           {
             id: 'purchase-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             scheduled_date: '2024-02-20',
             provider: 'aws',
             service: 'ec2',
@@ -412,7 +412,7 @@ describe('Plans Module', () => {
           {
             id: 'purchase-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             scheduled_date: '2024-02-20',
             provider: 'aws',
             service: 'ec2',

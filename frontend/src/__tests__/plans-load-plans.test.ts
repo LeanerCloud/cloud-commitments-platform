@@ -15,7 +15,7 @@ import {
 
 import * as api from '../api';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -23,7 +23,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -86,7 +86,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -104,12 +104,12 @@ describe('Plans Module', () => {
   });
 
   describe('loadPlans', () => {
-    test('renders plan cards with status badges', async () => {
+    test('renders ladder cards with status badges', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: true,
             max_step_commitment: 500,
@@ -141,12 +141,12 @@ describe('Plans Module', () => {
       expect(list?.querySelector('.plan-status .badge.badge-success')?.textContent).toBe('Active');
     });
 
-    test('renders toggle switches for plans', async () => {
+    test('renders toggle switches for ladders', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -175,7 +175,7 @@ describe('Plans Module', () => {
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -207,7 +207,7 @@ describe('Plans Module', () => {
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -232,12 +232,12 @@ describe('Plans Module', () => {
       expect(list?.innerHTML).toContain('Next Purchase');
     });
 
-    test('handles plan without services gracefully', async () => {
+    test('handles ladder without services gracefully', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Empty Plan',
+            name: 'Empty Ladder',
             enabled: true,
             auto_purchase: false,
             services: {}
@@ -249,15 +249,15 @@ describe('Plans Module', () => {
       await loadPlans();
 
       const list = document.getElementById('plans-list');
-      expect(list?.innerHTML).toContain('Empty Plan');
+      expect(list?.innerHTML).toContain('Empty Ladder');
     });
 
-    test('handles plan with null services', async () => {
+    test('handles ladder with null services', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Null Services Plan',
+            name: 'Null Services Ladder',
             enabled: true,
             auto_purchase: false,
             services: null
@@ -269,7 +269,7 @@ describe('Plans Module', () => {
       await loadPlans();
 
       const list = document.getElementById('plans-list');
-      expect(list?.innerHTML).toContain('Null Services Plan');
+      expect(list?.innerHTML).toContain('Null Services Ladder');
     });
 
     // Regression guard for issue #973: a plan with unassigned=true must
@@ -277,12 +277,12 @@ describe('Plans Module', () => {
     // appear there. Before the fix the backend silently dropped zero-account
     // plans from account-filtered responses, so no "Unassigned" section was
     // ever rendered.
-    test('unassigned plan renders under Unassigned section, assigned plan does not (issue #973)', async () => {
+    test('unassigned ladder renders under Unassigned section, assigned ladder does not (issue #973)', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'assigned-plan',
-            name: 'Assigned Plan',
+            name: 'Assigned Ladder',
             enabled: true,
             auto_purchase: false,
             unassigned: false,
@@ -293,7 +293,7 @@ describe('Plans Module', () => {
           },
           {
             id: 'legacy-plan',
-            name: 'Legacy Unscoped Plan',
+            name: 'Legacy Unscoped Ladder',
             enabled: true,
             auto_purchase: false,
             unassigned: true,
@@ -312,8 +312,8 @@ describe('Plans Module', () => {
       const html = list?.innerHTML ?? '';
 
       // Both plans are rendered.
-      expect(html).toContain('Assigned Plan');
-      expect(html).toContain('Legacy Unscoped Plan');
+      expect(html).toContain('Assigned Ladder');
+      expect(html).toContain('Legacy Unscoped Ladder');
 
       // The "Unassigned" section header is present.
       expect(html).toContain('unassigned-plans-header');
@@ -321,19 +321,19 @@ describe('Plans Module', () => {
 
       // The unassigned section header must appear AFTER the assigned plan card
       // (assigned plans come first, unassigned section is appended after).
-      const assignedPos = html.indexOf('Assigned Plan');
+      const assignedPos = html.indexOf('Assigned Ladder');
       const unassignedHeaderPos = html.indexOf('unassigned-plans-header');
-      const legacyPos = html.indexOf('Legacy Unscoped Plan');
+      const legacyPos = html.indexOf('Legacy Unscoped Ladder');
       expect(assignedPos).toBeLessThan(unassignedHeaderPos);
       expect(unassignedHeaderPos).toBeLessThan(legacyPos);
     });
 
-    test('no Unassigned section when all plans are assigned', async () => {
+    test('no Unassigned section when all ladders are assigned', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-a',
-            name: 'Normal Plan',
+            name: 'Normal Ladder',
             enabled: true,
             auto_purchase: false,
             unassigned: false,
@@ -361,7 +361,7 @@ describe('Plans Module', () => {
           {
             id: 'purchase-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             scheduled_date: '2024-02-20',
             provider: 'aws',
             service: 'ec2',
@@ -382,7 +382,7 @@ describe('Plans Module', () => {
       await loadPlans();
 
       const container = document.getElementById('planned-purchases-list');
-      expect(container?.innerHTML).toContain('Test Plan');
+      expect(container?.innerHTML).toContain('Test Ladder');
       expect(container?.innerHTML).toContain('t3.medium');
       expect(container?.innerHTML).toContain('us-east-1');
     });
@@ -392,7 +392,7 @@ describe('Plans Module', () => {
       (api.getPlans as jest.Mock).mockResolvedValue({ plans: [] });
       (api.getPlannedPurchases as jest.Mock).mockResolvedValue({
         purchases: [{
-          id: 'purchase-rds', plan_id: 'plan-1', plan_name: 'RDS plan', scheduled_date: '2024-02-20',
+          id: 'purchase-rds', plan_id: 'plan-1', plan_name: 'RDS ladder', scheduled_date: '2024-02-20',
           provider: 'aws', service: 'rds', resource_type: 'db.t3.micro', region: 'us-east-1', count: 1,
           term: 1, payment: 'no-upfront', upfront_cost: 0, estimated_savings: 5, status: 'pending',
           step_number: 1, total_steps: 1,

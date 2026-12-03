@@ -23,7 +23,7 @@ const DASHBOARD = {
 };
 
 const PLAN = {
-  id: 'p1', name: 'Plan', enabled: true, auto_purchase: false, notification_days_before: 3, services: {},
+  id: 'p1', name: 'Ladder', enabled: true, auto_purchase: false, notification_days_before: 3, services: {},
   ramp_schedule: { type: 'weekly', current_step: 1, total_steps: 4, step_interval_days: 7, percent_per_step: 25 },
 };
 

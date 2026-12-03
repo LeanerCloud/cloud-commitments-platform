@@ -48,7 +48,7 @@ const OTHER_ID = 'other-bbbb';
 
 const samplePlan = {
   id: 'plan-1',
-  name: 'Sample Plan',
+  name: 'Sample Ladder',
   enabled: true,
   auto_purchase: true,
   services: {
@@ -61,7 +61,7 @@ const samplePlan = {
 const ownedPurchase = {
   id: 'pp-1',
   plan_id: 'plan-1',
-  plan_name: 'Sample Plan',
+  plan_name: 'Sample Ladder',
   scheduled_date: '2026-06-01T00:00:00Z',
   provider: 'aws',
   service: 'ec2',
@@ -159,7 +159,7 @@ describe('Scheduled-purchase ownership gating (issue #950)', () => {
     const html = ppHtml();
     ACTIONS.forEach((act) => expect(html).not.toContain(`data-action="${act}"`));
     // The row itself still renders (status badge visible), just no buttons.
-    expect(html).toContain('Sample Plan');
+    expect(html).toContain('Sample Ladder');
   });
 
   test("update-any holder sees buttons on another user's scheduled purchase", async () => {
@@ -213,7 +213,7 @@ describe('Plans-page Disable-button cancel-own gating (issue #1442)', () => {
     const html = ppHtml();
     expect(html).not.toContain('data-action="disable"');
     // The row still renders; only the action button is suppressed.
-    expect(html).toContain('Sample Plan');
+    expect(html).toContain('Sample Ladder');
   });
 
   test('Standard user (cancel-own) sees NO Disable on a legacy NULL-creator row', async () => {

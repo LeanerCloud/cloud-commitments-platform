@@ -29,7 +29,7 @@ function buildDOM(): void {
     <aside id="sidebar" aria-label="Primary navigation" aria-hidden="true">
       <button type="button" class="app-sidebar-toggle" aria-label="Toggle sidebar"></button>
       <a class="tab-btn" href="/home" data-tab="home">Home</a>
-      <a class="tab-btn" href="/plans" data-tab="plans">Plans</a>
+      <a class="tab-btn" href="/plans" data-tab="plans">Ladders</a>
       <div class="app-sidebar-extras" id="sidebar-extras"></div>
     </aside>
   `;
@@ -124,7 +124,7 @@ describe('setupMobileNav', () => {
   });
 
   test('closing via a sidebar link keeps focus on the new page heading (#730)', () => {
-    document.body.insertAdjacentHTML('beforeend', '<main><h2 id="page-h" tabindex="-1">Plans</h2></main>');
+    document.body.insertAdjacentHTML('beforeend', '<main><h2 id="page-h" tabindex="-1">Ladders</h2></main>');
     const pageHeading = document.getElementById('page-h') as HTMLElement;
     const link = sidebar().querySelectorAll<HTMLElement>('.tab-btn')[1]!;
     // Stands in for app.ts's tab handler, registered before the drawer's:

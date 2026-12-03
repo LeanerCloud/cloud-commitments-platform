@@ -19,7 +19,7 @@ import * as api from '../api';
 import * as state from '../state';
 import { populateTermSelect, populatePaymentSelect, isValidCombination } from '../commitmentOptions';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -27,7 +27,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -90,7 +90,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -108,7 +108,7 @@ describe('Plans Module', () => {
   });
 
   describe('ramp schedule form handlers', () => {
-    test('generates plan name based on immediate schedule', () => {
+    test('generates ladder name based on immediate schedule', () => {
       (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set([0]));
       openCreatePlanModal();
 
@@ -116,7 +116,7 @@ describe('Plans Module', () => {
       expect(planNameInput.value).toContain('Full Coverage Purchase');
     });
 
-    test('default plan name uses the service display name, not the upper-cased slug (#1944)', () => {
+    test('default ladder name uses the service display name, not the upper-cased slug (#1944)', () => {
       const serviceSelect = document.getElementById('plan-service') as HTMLSelectElement;
       const opt = document.createElement('option');
       opt.value = 'relational-db';
@@ -133,7 +133,7 @@ describe('Plans Module', () => {
       expect(planNameInput.value).toBe('Relational DB Full Coverage Purchase');
     });
 
-    test('generates plan name based on weekly-25pct schedule', () => {
+    test('generates ladder name based on weekly-25pct schedule', () => {
       (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set([0]));
       openCreatePlanModal();
 
@@ -145,7 +145,7 @@ describe('Plans Module', () => {
       expect(planNameInput.value).toContain('Weekly 25% Ramp-up');
     });
 
-    test('generates plan name based on monthly-10pct schedule', () => {
+    test('generates ladder name based on monthly-10pct schedule', () => {
       (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set([0]));
       openCreatePlanModal();
 
@@ -157,7 +157,7 @@ describe('Plans Module', () => {
       expect(planNameInput.value).toContain('Monthly 10% Ramp-up');
     });
 
-    test('generates plan name based on custom schedule', () => {
+    test('generates ladder name based on custom schedule', () => {
       (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set([0]));
       openCreatePlanModal();
 
@@ -169,7 +169,7 @@ describe('Plans Module', () => {
       expect(planNameInput.value).toContain('Custom');
     });
 
-    test('custom schedule fields update plan name', () => {
+    test('custom schedule fields update ladder name', () => {
       (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set([0]));
       openCreatePlanModal();
 
@@ -185,13 +185,13 @@ describe('Plans Module', () => {
       expect(planNameInput.value).toContain('Custom 15%');
     });
 
-    test('does not update plan name when editing existing plan', () => {
+    test('does not update ladder name when editing existing ladder', () => {
       (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set([0]));
       openCreatePlanModal();
 
       // Set a plan ID to simulate editing
       (document.getElementById('plan-id') as HTMLInputElement).value = 'existing-plan';
-      (document.getElementById('plan-name') as HTMLInputElement).value = 'Existing Plan Name';
+      (document.getElementById('plan-name') as HTMLInputElement).value = 'Existing Ladder Name';
 
       // Trigger ramp schedule change
       const weeklyRadio = document.querySelector('input[value="weekly-25pct"]') as HTMLInputElement;
@@ -199,7 +199,7 @@ describe('Plans Module', () => {
       weeklyRadio.dispatchEvent(new Event('change', { bubbles: true }));
 
       const planNameInput = document.getElementById('plan-name') as HTMLInputElement;
-      expect(planNameInput.value).toBe('Existing Plan Name');
+      expect(planNameInput.value).toBe('Existing Ladder Name');
     });
 
     test('updates custom config fields from preset', () => {
@@ -405,7 +405,7 @@ describe('Plans Module', () => {
     });
   });
 
-  describe('Plan account chip removal focus (issue #1648)', () => {
+  describe('Ladder account chip removal focus (issue #1648)', () => {
     const accounts = [
       { id: 'a1', name: 'Alpha', external_id: '111' },
       { id: 'a2', name: 'Beta', external_id: '222' },

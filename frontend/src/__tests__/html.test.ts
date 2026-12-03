@@ -82,7 +82,7 @@ describe('HTML Structure', () => {
       expect(opportunitiesTab).toBeTruthy();
     });
 
-    test('has plans tab button', () => {
+    test('has ladders tab button', () => {
       const plansTab = document.querySelector('[data-tab="plans"]');
       expect(plansTab).toBeTruthy();
     });
@@ -177,13 +177,13 @@ describe('HTML Structure', () => {
     });
   });
 
-  describe('Plans Tab', () => {
-    test('has plans header', () => {
+  describe('Ladders Tab', () => {
+    test('has ladders header', () => {
       const header = document.getElementById('plans-header');
       expect(header).toBeTruthy();
     });
 
-    test('has plans list container', () => {
+    test('has ladders list container', () => {
       const list = document.getElementById('plans-list');
       expect(list).toBeTruthy();
     });
@@ -294,20 +294,20 @@ describe('HTML Structure', () => {
         .toBe('coverage-display-only-help');
     });
 
-    test('keeps the plan form Target Coverage label, which sizes plan steps', () => {
+    test('keeps the ladder form Target Coverage label, which sizes ladder steps', () => {
       const plan = document.getElementById('plan-coverage');
       expect(plan?.closest('label')?.textContent?.trim()).toBe('Target coverage (%):');
     });
   });
 
   describe('Modals', () => {
-    test('has plan modal', () => {
+    test('has ladder modal', () => {
       const modal = document.getElementById('plan-modal');
       expect(modal).toBeTruthy();
       expect(modal?.classList.contains('hidden')).toBe(true);
     });
 
-    test('has plan form', () => {
+    test('has ladder form', () => {
       const form = document.getElementById('plan-form');
       expect(form).toBeTruthy();
     });
@@ -319,19 +319,19 @@ describe('HTML Structure', () => {
   });
 
   describe('Form Elements', () => {
-    test('plan name input exists', () => {
+    test('ladder name input exists', () => {
       const input = document.getElementById('plan-name') as HTMLInputElement | null;
       expect(input).toBeTruthy();
       expect(input?.hasAttribute('required')).toBe(true);
     });
 
-    test('plan provider select exists', () => {
+    test('ladder provider select exists', () => {
       const select = document.getElementById('plan-provider');
       expect(select).toBeTruthy();
       expect(select?.querySelectorAll('option').length).toBeGreaterThan(0);
     });
 
-    test('plan service select exists', () => {
+    test('ladder service select exists', () => {
       const select = document.getElementById('plan-service');
       expect(select).toBeTruthy();
     });

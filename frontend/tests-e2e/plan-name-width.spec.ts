@@ -3,7 +3,7 @@ import { mockApi, seedAuth } from './fixtures/recs';
 
 // A percentage max-width is ignored by auto table layout, so a 100-char plan
 // name must be capped with a plain length to keep the table in its wrapper (#1680).
-test('a 100-char plan name keeps Planned Purchases inside its wrapper', async ({ page }) => {
+test('a 100-char ladder name keeps Planned Purchases inside its wrapper', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1000 });
   await seedAuth(page);
   await mockApi(page);
@@ -25,7 +25,7 @@ test('a 100-char plan name keeps Planned Purchases inside its wrapper', async ({
 
 // The 24rem cap is for pathological names only: a typical name must render in
 // full, not behind an ellipsis (#1749, follow-up to #1680/#1742).
-test('a typical plan name is not truncated in Planned Purchases', async ({ page }) => {
+test('a typical ladder name is not truncated in Planned Purchases', async ({ page }) => {
   const planName = 'RDS Full Coverage Purchase';
   await page.setViewportSize({ width: 1920, height: 1000 });
   await seedAuth(page);

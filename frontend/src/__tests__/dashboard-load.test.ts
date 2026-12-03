@@ -226,7 +226,7 @@ describe('Dashboard Module', () => {
         purchases: [
           {
             execution_id: 'exec-1', plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             provider: 'aws',
             service: 'ec2',
             step_number: 1,
@@ -240,7 +240,7 @@ describe('Dashboard Module', () => {
       await loadDashboard();
 
       const upcomingList = document.getElementById('upcoming-list');
-      expect(upcomingList?.innerHTML).toContain('Test Plan');
+      expect(upcomingList?.innerHTML).toContain('Test Ladder');
       expect(upcomingList?.innerHTML).toContain('Step 1 of 4');
       expect(upcomingList?.innerHTML).toContain(' EC2 - Step 1 of 4');
       expect(upcomingList?.innerHTML).not.toContain('ec2');
@@ -263,7 +263,7 @@ describe('Dashboard Module', () => {
 
       (api.getUpcomingPurchases as jest.Mock).mockResolvedValueOnce({
         purchases: [{
-          execution_id: 'exec-1', plan_id: 'plan-1', plan_name: 'Retry Plan',
+          execution_id: 'exec-1', plan_id: 'plan-1', plan_name: 'Retry Ladder',
           scheduled_date: '2025-01-15', provider: 'aws', service: 'ec2',
           step_number: 1, total_steps: 2, estimated_savings: 120,
         }]
@@ -275,7 +275,7 @@ describe('Dashboard Module', () => {
 
       expect(api.getUpcomingPurchases).toHaveBeenCalledTimes(2);
       expect(api.getDashboardSummary).toHaveBeenCalledTimes(1);
-      expect(upcomingList?.innerHTML).toContain('Retry Plan');
+      expect(upcomingList?.innerHTML).toContain('Retry Ladder');
       expect(upcomingList?.querySelector('.error')).toBeNull();
     });
 

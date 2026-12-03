@@ -22,7 +22,7 @@ import { openNewPlanModal, closePlanModal } from '../plans';
 // Tests
 // ---------------------------------------------------------------------------
 
-describe('plan numeric inputs: live range validation (#702)', () => {
+describe('ladder numeric inputs: live range validation (#702)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     buildPlanModalDOM();

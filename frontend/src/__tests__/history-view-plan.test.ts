@@ -147,7 +147,7 @@ describe('History Module', () => {
       expect((document.getElementById('history-end') as HTMLInputElement).value).toBe('2026-02-04');
     });
 
-    test('leaves From/To inputs untouched when the plan has no purchases', async () => {
+    test('leaves From/To inputs untouched when the ladder has no purchases', async () => {
       // No data → no honest range to display. Clobbering the inputs with
       // `today` would lie to the user; preserve whatever was there.
       (api.getHistory as jest.Mock).mockResolvedValue({

@@ -272,7 +272,7 @@ describe('CSS Styles', () => {
     });
   });
 
-  describe('Plan Components', () => {
+  describe('Ladder Components', () => {
     test('has plan-card styles', () => {
       expect(css).toMatch(/\.plan-card\s*\{/);
     });

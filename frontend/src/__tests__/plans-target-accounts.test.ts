@@ -18,7 +18,7 @@ import {
 import * as api from '../api';
 import { flushPromises } from './flush-promises';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -26,7 +26,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -89,7 +89,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -182,7 +182,7 @@ describe('Plans Module', () => {
       );
     });
 
-    describe('account search for plans built from a selection (#1746)', () => {
+    describe('account search for ladders built from a selection (#1746)', () => {
       const rec = (id: string, term: number): api.Recommendation => ({
         id, provider: 'azure', service: 'compute', term, payment: 'monthly', cloud_account_id: 'acct-az',
       } as unknown as api.Recommendation);
@@ -209,7 +209,7 @@ describe('Plans Module', () => {
       });
     });
 
-    test('account search passes aws provider when plan provider is aws', async () => {
+    test('account search passes aws provider when ladder provider is aws', async () => {
       (api.listAccountsMinimal as jest.Mock).mockResolvedValue([]);
 
       openNewPlanModal();
@@ -310,13 +310,13 @@ describe('Plans Module', () => {
   describe('H-4: extractPlanInfo does not fabricate provider, term, or coverage', () => {
     const planBase = {
       id: 'plan-1',
-      name: 'Test Plan',
+      name: 'Test Ladder',
       enabled: true,
       auto_purchase: false,
       ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0, current_step: 0, total_steps: 1 },
     };
 
-    test('absent provider in services renders an em dash, not aws in plan card', async () => {
+    test('absent provider in services renders an em dash, not aws in ladder card', async () => {
       const mockBadge = (jest.requireMock('../utils') as { providerBadgeHtml: jest.Mock }).providerBadgeHtml;
       mockBadge.mockClear();
 
@@ -333,7 +333,7 @@ describe('Plans Module', () => {
       expect(mockBadge).toHaveBeenCalledWith(null);
     });
 
-    test('absent term in services renders an em dash, not 3yr in plan card', async () => {
+    test('absent term in services renders an em dash, not 3yr in ladder card', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [{ ...planBase, services: { ec2: { provider: 'aws', service: 'ec2', coverage: 80 } } }]
       });
@@ -347,7 +347,7 @@ describe('Plans Module', () => {
       expect(list?.textContent).toContain('—');
     });
 
-    test('absent coverage in services renders an em dash, not 80% in plan card', async () => {
+    test('absent coverage in services renders an em dash, not 80% in ladder card', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [{ ...planBase, services: { ec2: { provider: 'aws', service: 'ec2', term: 1 } } }]
       });
@@ -361,7 +361,7 @@ describe('Plans Module', () => {
       expect(list?.textContent).toContain('—');
     });
 
-    test('empty services object renders all em-dash fields in plan card', async () => {
+    test('empty services object renders all em-dash fields in ladder card', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [{ ...planBase, services: {} }]
       });

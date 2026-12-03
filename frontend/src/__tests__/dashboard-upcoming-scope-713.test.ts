@@ -53,7 +53,7 @@ const row = (execution_id: string, provider: UpcomingPurchase['provider'], plan_
   estimated_savings: 50,
 });
 
-const ROWS = [row('e-aws', 'aws', 'AWS Plan'), row('e-az', 'azure', 'Azure Plan')];
+const ROWS = [row('e-aws', 'aws', 'AWS Ladder'), row('e-az', 'azure', 'Azure Ladder')];
 
 const setScope = (provider: string, accountIDs: string[] = []) => {
   (state.getCurrentProvider as jest.Mock).mockReturnValue(provider);
@@ -70,7 +70,7 @@ describe('upcoming-scope helpers (#713)', () => {
   });
 
   test('a cross-provider bound row matches each of its providers (#1746)', () => {
-    const multi = { ...row('e-multi', 'multiple', 'Bound Plan'), providers: ['aws', 'azure'] };
+    const multi = { ...row('e-multi', 'multiple', 'Bound Ladder'), providers: ['aws', 'azure'] };
     expect(rowMatchesProvider(multi, 'aws')).toBe(true);
     expect(rowMatchesProvider(multi, 'azure')).toBe(true);
     expect(rowMatchesProvider(multi, 'gcp')).toBe(false);
@@ -101,7 +101,7 @@ describe('Home upcoming widget follows the topbar chips (#713)', () => {
     setScope('');
     await loadDashboard();
     expect(api.getUpcomingPurchases).toHaveBeenCalledWith('', []);
-    expect(planNames()).toEqual(['AWS Plan', 'Azure Plan']);
+    expect(planNames()).toEqual(['AWS Ladder', 'Azure Ladder']);
   });
 
   test('provider and account chips are sent with the request', async () => {
@@ -109,7 +109,7 @@ describe('Home upcoming widget follows the topbar chips (#713)', () => {
     (api.getUpcomingPurchases as jest.Mock).mockResolvedValue({ purchases: [ROWS[1]] });
     await loadDashboard();
     expect(api.getUpcomingPurchases).toHaveBeenCalledWith('azure', ['acct-1', 'acct-2']);
-    expect(planNames()).toEqual(['Azure Plan']);
+    expect(planNames()).toEqual(['Azure Ladder']);
     expect(list().querySelector('.upcoming-scope-note')).toBeNull();
   });
 
@@ -130,7 +130,7 @@ describe('Home upcoming widget follows the topbar chips (#713)', () => {
     retry.click();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(api.getUpcomingPurchases).toHaveBeenLastCalledWith('aws', ['acct-1']);
-    expect(planNames()).toEqual(['AWS Plan']);
+    expect(planNames()).toEqual(['AWS Ladder']);
   });
 
   test('an older overlapping load resolving last does not overwrite the newer chip (#713)', async () => {
@@ -142,10 +142,10 @@ describe('Home upcoming widget follows the topbar chips (#713)', () => {
     const loadA = loadDashboard();
     setScope('azure');
     await loadDashboard();
-    expect(planNames()).toEqual(['Azure Plan']);
+    expect(planNames()).toEqual(['Azure Ladder']);
     resolveAws({ purchases: [ROWS[0]] });
     await loadA;
-    expect(planNames()).toEqual(['Azure Plan']);
+    expect(planNames()).toEqual(['Azure Ladder']);
   });
 
   test('a Retry resolving after a newer load does not overwrite the newer render (#713)', async () => {
@@ -159,9 +159,9 @@ describe('Home upcoming widget follows the topbar chips (#713)', () => {
     (list().querySelector('button[data-action="retry-upcoming"]') as HTMLButtonElement).click();
     setScope('azure');
     await loadDashboard();
-    expect(planNames()).toEqual(['Azure Plan']);
+    expect(planNames()).toEqual(['Azure Ladder']);
     resolveRetry({ purchases: [ROWS[0]] });
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(planNames()).toEqual(['Azure Plan']);
+    expect(planNames()).toEqual(['Azure Ladder']);
   });
 });

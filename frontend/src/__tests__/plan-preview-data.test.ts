@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 afterEach(() => { jest.useRealTimers(); consoleErr.mockRestore(); consoleWarn.mockRestore(); });
 
-describe('plan preview controller', () => {
+describe('ladder preview controller', () => {
   test('debounce collapses N triggers into one call with the LAST body', async () => {
     const c = createPlanPreviewController(opts);
     for (const cov of [10, 20, 30]) { current = body(cov); c.trigger(); jest.advanceTimersByTime(PREVIEW_DEBOUNCE_MS - 1); }
@@ -297,7 +297,7 @@ describe('plan preview controller', () => {
   });
 });
 
-describe('a plan from selected recommendations (groups body)', () => {
+describe('a ladder from selected recommendations (groups body)', () => {
   const grouped = (extra: Partial<PlanPreviewRequest> = {}): PlanPreviewRequest => ({
     ramp_schedule: 'weekly-25pct', notification_days_before: 3, target_accounts: ['a1'],
     groups: [{ provider: 'aws', service: 'ec2', term: 1, payment: 'no-upfront', coverage: 80, recommendation_ids: ['r1'] }], ...extra,

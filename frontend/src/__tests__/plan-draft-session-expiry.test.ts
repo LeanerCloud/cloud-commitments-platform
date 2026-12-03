@@ -62,7 +62,7 @@ function reloadPageDom(): void {
   setupPlanHandlers();
 }
 
-describe('plan draft survives session expiry (#1735)', () => {
+describe('ladder draft survives session expiry (#1735)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
@@ -84,28 +84,28 @@ describe('plan draft survives session expiry (#1735)', () => {
     type('plan-name', 'Nobody');
     await settleDebounce();
     expect(sessionStorage.getItem(KEY)).toBeNull();
-    type('plan-name', 'Mid-edit plan');
+    type('plan-name', 'Mid-edit ladder');
     type('plan-coverage', '65');
     expect(sessionStorage.getItem(KEY)).toBeNull();
     await settleDebounce();
     const raw = sessionStorage.getItem(KEY) as string;
-    expect(JSON.parse(raw)).toMatchObject({ userId: 'u-admin', planId: '', fields: { 'plan-name': 'Mid-edit plan', 'plan-coverage': '65' } });
+    expect(JSON.parse(raw)).toMatchObject({ userId: 'u-admin', planId: '', fields: { 'plan-name': 'Mid-edit ladder', 'plan-coverage': '65' } });
     expect(raw).not.toMatch(/token|password|secret/i);
   });
 
   it('restores a new-plan draft after the post-login reload, including ramp and accounts', async () => {
     seed({
       ramp: 'weekly-25pct', accounts: [{ id: 'a1', name: 'Prod', external_id: '111' }],
-      fields: { 'plan-name': 'Mid-edit plan', 'plan-coverage': '65', 'plan-notify-days': '9' },
+      fields: { 'plan-name': 'Mid-edit ladder', 'plan-coverage': '65', 'plan-notify-days': '9' },
     });
     reloadPageDom();
     await expect(restorePlanDraft()).resolves.toBe(true);
-    expect(vals('plan-name', 'plan-coverage', 'plan-notify-days', 'plan-account-ids')).toEqual(['Mid-edit plan', '65', '9', 'a1']);
+    expect(vals('plan-name', 'plan-coverage', 'plan-notify-days', 'plan-account-ids')).toEqual(['Mid-edit ladder', '65', '9', 'a1']);
     expect(document.querySelector<HTMLInputElement>('input[name="ramp-schedule"]:checked')?.value).toBe('weekly-25pct');
     expect(document.querySelector('.account-chip-name')?.textContent).toBe('Prod (111)');
   });
 
-  it('restores an edit draft over the freshly loaded plan', async () => {
+  it('restores an edit draft over the freshly loaded ladder', async () => {
     (api.getPlan as jest.Mock).mockResolvedValue(PLAN);
     seed({ planId: 'plan-1', fields: { 'plan-name': 'Typed over saved', 'plan-coverage': '55' } });
     reloadPageDom();
@@ -141,7 +141,7 @@ describe('plan draft survives session expiry (#1735)', () => {
     expect(sessionStorage.getItem(KEY)).toBeNull();
   });
 
-  it.each([['switches tab', () => { stillOnPlans = false; }], ['types', () => type('plan-name', 'Typing')], ['opens another plan', () => openNewPlanModal()]])(
+  it.each([['switches tab', () => { stillOnPlans = false; }], ['types', () => type('plan-name', 'Typing')], ['opens another ladder', () => openNewPlanModal()]])(
     'does not overwrite when the user %s while the restore waits', async (_name, act) => {
       stillOnPlans = true;
       (api.listPlanAccounts as jest.Mock).mockReturnValue(new Promise(() => {}));
@@ -158,7 +158,7 @@ describe('plan draft survives session expiry (#1735)', () => {
     });
 
   it.each([[404, false], [403, false], [503, true], [undefined, true]])(
-    'after a failed plan load with status %s the draft is kept: %s', async (status, kept) => {
+    'after a failed ladder load with status %s the draft is kept: %s', async (status, kept) => {
       seed({ planId: 'plan-1' });
       (api.getPlan as jest.Mock).mockRejectedValue(Object.assign(new Error('load failed'), { status }));
       reloadPageDom();

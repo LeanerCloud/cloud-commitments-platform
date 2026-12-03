@@ -60,9 +60,9 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="plans-list"></div><div id="planned-purchases-list"></div>';
 });
 
-describe('openAddPurchasesModal plan id attribute (issue #37)', () => {
-  test('a quote in the plan id cannot break out of the hidden input value', async () => {
-    await openAddPurchasesModal(HOSTILE_ID, 'Plan', 3);
+describe('openAddPurchasesModal ladder id attribute (issue #37)', () => {
+  test('a quote in the ladder id cannot break out of the hidden input value', async () => {
+    await openAddPurchasesModal(HOSTILE_ID, 'Ladder', 3);
 
     const input = document.getElementById('add-purchases-plan-id') as HTMLInputElement;
     expect(input).not.toBeNull();
@@ -73,11 +73,11 @@ describe('openAddPurchasesModal plan id attribute (issue #37)', () => {
     expect(input.hasAttribute('autofocus')).toBe(false);
   });
 
-  test('the submitted plan id is the original, untruncated value', async () => {
+  test('the submitted ladder id is the original, untruncated value', async () => {
     (api.createPlannedPurchases as jest.Mock).mockResolvedValue({});
     (api.getPlans as jest.Mock).mockResolvedValue({ plans: [] });
     (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
-    await openAddPurchasesModal(HOSTILE_ID, 'Plan', 0);
+    await openAddPurchasesModal(HOSTILE_ID, 'Ladder', 0);
 
     const date = document.getElementById('add-purchases-start-date') as HTMLInputElement;
     const future = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
@@ -93,7 +93,7 @@ describe('openAddPurchasesModal plan id attribute (issue #37)', () => {
 describe('planned purchases Count cell (issue #37)', () => {
   function purchase(count: unknown) {
     return {
-      id: 'pp-1', plan_id: 'plan-1', plan_name: 'Plan', scheduled_date: '2026-11-01',
+      id: 'pp-1', plan_id: 'plan-1', plan_name: 'Ladder', scheduled_date: '2026-11-01',
       provider: 'aws', service: 'ec2', resource_type: 't3.medium', region: 'us-east-1',
       count, term: 1, payment: 'no-upfront', upfront_cost: 0, estimated_savings: 10,
       status: 'pending', step_number: 1, total_steps: 1,

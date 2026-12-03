@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
-for (const width of [320, 390]) test(`plan card actions stay inside the viewport at ${width}px`, async ({ page }, testInfo) => {
+for (const width of [320, 390]) test(`ladder card actions stay inside the viewport at ${width}px`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width, height: 900 });
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.fallback() : route.abort());
   await seedAuth(page); await mockApi(page);
-  const plan = { id: 'p1', name: 'Plan', enabled: true, auto_purchase: false, notification_days_before: 3, services: {},
+  const plan = { id: 'p1', name: 'Ladder', enabled: true, auto_purchase: false, notification_days_before: 3, services: {},
     ramp_schedule: { type: 'weekly', current_step: 1, total_steps: 4, step_interval_days: 7, percent_per_step: 25 } };
   await page.route('**/api/plans**', route => route.fulfill({ json: { plans: [plan] } }));
   await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: [] } }));

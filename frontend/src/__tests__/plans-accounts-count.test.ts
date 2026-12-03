@@ -5,7 +5,7 @@ import { renderPlanAccountChips } from '../plansflow/planAccounts';
 const acct = (n: number) => ({ id: `a${n}`, name: `Acct ${n}`, external_id: `${n}`.repeat(12) });
 const chip = () => document.getElementById('plan-accounts-count')?.textContent;
 
-describe('plan accounts count chip', () => {
+describe('ladder accounts count chip', () => {
   beforeEach(() => { setupHtmlDom(); plansState.planSelectedAccounts = []; });
 
   test('follows add, remove and clear', () => {

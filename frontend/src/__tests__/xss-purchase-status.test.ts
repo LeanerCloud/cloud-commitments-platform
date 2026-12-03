@@ -109,7 +109,7 @@ function makePurchase(status: string) {
   return {
     id: 'pp-1',
     plan_id: 'plan-1',
-    plan_name: 'Test Plan',
+    plan_name: 'Test Ladder',
     scheduled_date: '2024-06-01',
     provider: 'aws',
     service: 'ec2',

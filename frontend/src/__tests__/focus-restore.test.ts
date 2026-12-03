@@ -36,7 +36,7 @@ describe('captureFocus', () => {
   });
 
   test('records tag and identifying attributes of the focused control', () => {
-    render('<button type="button" data-rec-id="r1" data-action="plan" class="x">Plan</button>');
+    render('<button type="button" data-rec-id="r1" data-action="plan" class="x">Ladder</button>');
     container.querySelector('button')!.focus();
     expect(captureFocus(container)).toEqual({
       tag: 'BUTTON',
@@ -49,7 +49,7 @@ describe('restoreFocus', () => {
   const markup = (checked: string) =>
     `<input type="checkbox" data-rec-id="r1">` +
     `<input type="checkbox" data-rec-id="r2" ${checked}>` +
-    `<button type="button" data-rec-id="r2" data-action="plan">Plan</button>`;
+    `<button type="button" data-rec-id="r2" data-action="plan">Ladder</button>`;
 
   test('focuses the matching control after a rebuild', () => {
     render(markup(''));

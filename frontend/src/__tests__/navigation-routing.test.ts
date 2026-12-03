@@ -20,7 +20,7 @@ describe('Navigation Module', () => {
       <div class="tabs">
         <button class="tab-btn active" data-tab="home">Dashboard</button>
         <button class="tab-btn" data-tab="opportunities">Recommendations</button>
-        <button class="tab-btn" data-tab="plans">Plans</button>
+        <button class="tab-btn" data-tab="plans">Ladders</button>
         <button class="tab-btn" data-tab="purchases">History</button>
         <button class="tab-btn" data-tab="inventory">Inventory &amp; Coverage</button>
         <button class="tab-btn" data-tab="admin">Settings</button>

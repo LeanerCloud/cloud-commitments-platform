@@ -429,7 +429,7 @@ describe('formatRampSchedule', () => {
 });
 
 describe('getStatusBadge', () => {
-  test('returns the muted tone for disabled plans', () => {
+  test('returns the muted tone for disabled ladders', () => {
     const result = getStatusBadge(false, true);
     expect(result.class).toBe('muted');
     expect(result.label).toBe('Disabled');

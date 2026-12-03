@@ -123,7 +123,7 @@ export function buildPlanModalDOM(): void {
 
   const title = document.createElement('h3');
   title.id = 'plan-modal-title';
-  title.textContent = 'New purchase plan';
+  title.textContent = 'New ladder';
   modal.appendChild(title);
 
   const form = document.createElement('form');

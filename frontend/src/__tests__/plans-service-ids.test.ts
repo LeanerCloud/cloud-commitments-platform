@@ -55,7 +55,7 @@ function azureOptgroup(): HTMLOptGroupElement {
   return document.querySelector('#plan-service > optgroup[data-provider="azure"]') as HTMLOptGroupElement;
 }
 
-describe('plan modal service ids (#608)', () => {
+describe('ladder modal service ids (#608)', () => {
   beforeEach(() => {
     document.body.innerHTML = loadRealIndexBody();
     // Drop the selection snapshot a prefill test left in module state, or a
@@ -106,10 +106,10 @@ describe('plan modal service ids (#608)', () => {
     ['vm', 'compute'], // plan saved before #608 with the old option id
     ['sql', 'relational-db'],
     ['redis', 'cache'],
-  ])('edit flow of a saved Azure plan with service %s selects the %s option', async (saved, expected) => {
+  ])('edit flow of a saved Azure ladder with service %s selects the %s option', async (saved, expected) => {
     (api.getPlans as jest.Mock).mockResolvedValue({
       plans: [{
-        id: 'plan-1', name: 'Azure Plan', enabled: true, auto_purchase: false,
+        id: 'plan-1', name: 'Azure Ladder', enabled: true, auto_purchase: false,
         notification_days_before: 3,
         services: { [saved]: { provider: 'azure', service: saved, enabled: true, term: 1, payment: 'upfront', coverage: 80 } },
         ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0 },
@@ -128,7 +128,7 @@ describe('plan modal service ids (#608)', () => {
   });
   async function editSavedPlan(provider: string, saved: string): Promise<void> {
     const plan = {
-      id: 'plan-1', name: 'Legacy Plan', enabled: true, auto_purchase: false,
+      id: 'plan-1', name: 'Legacy Ladder', enabled: true, auto_purchase: false,
       notification_days_before: 3,
       services: { [saved]: { provider, service: saved, enabled: true, term: 1, payment: 'upfront', coverage: 80 } },
       ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0 },
@@ -143,7 +143,7 @@ describe('plan modal service ids (#608)', () => {
   test.each([
     ['gcp', 'cloudsql', 'relational-db'],
     ['gcp', 'memorystore', 'cache'],
-  ])('edit flow of a saved %s plan with service %s selects the %s option', async (provider, saved, expected) => {
+  ])('edit flow of a saved %s ladder with service %s selects the %s option', async (provider, saved, expected) => {
     await editSavedPlan(provider, saved);
 
     const select = document.getElementById('plan-service') as HTMLSelectElement;
@@ -159,7 +159,7 @@ describe('plan modal service ids (#608)', () => {
     ['aws', 'ec2'],
     ['aws', 'rds'],
     ['aws', 'savings-plans-compute'],
-  ])('edit flow of a saved %s plan with service %s selects its option without an error', async (provider, saved) => {
+  ])('edit flow of a saved %s ladder with service %s selects its option without an error', async (provider, saved) => {
     await editSavedPlan(provider, saved);
 
     const select = document.getElementById('plan-service') as HTMLSelectElement;
@@ -170,7 +170,7 @@ describe('plan modal service ids (#608)', () => {
   test.each([
     ['azure', 'cosmosdb'],
     ['gcp', 'cloudstorage'],
-  ])('edit flow of a saved %s/%s plan reports an unsupported service and leaves the select empty', async (provider, saved) => {
+  ])('edit flow of a saved %s/%s ladder reports an unsupported service and leaves the select empty', async (provider, saved) => {
     await editSavedPlan(provider, saved);
 
     const select = document.getElementById('plan-service') as HTMLSelectElement;
