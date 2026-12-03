@@ -36,7 +36,7 @@ const previewIgnoredIds = ['plan-account-search', 'plan-name', 'plan-description
 const previewNotice = 'UTC, estimate, not scheduled.';
 
 const readOnlyNotice = 'Hypothetical dates counted from today with the schedule settings. They are not saved or scheduled.';
-const restartNotice = 'This preview restarts from today for a plan already in progress; executed purchases are not shown. Dates are hypothetical and not saved or scheduled.';
+const restartNotice = 'This preview restarts from today for a ladder already in progress; executed purchases are not shown. Dates are hypothetical and not saved or scheduled.';
 const scheduleSettingIds = ['plan-coverage', 'ramp-step-percent', 'ramp-interval-days', 'plan-notify-days'];
 
 export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, options: PlanEditorPanelOptions = {}): () => void {
@@ -44,13 +44,13 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   host.hidden = false;
   host.closest('.plan-editor-layout')?.classList.add('has-editor-draft');
   const statusId = `${host.id || 'plan-editor'}-status`;
-  host.innerHTML = `<h3>Proposed purchase dates</h3><p class="editor-draft-notice">${editable ? 'Local draft. These dates are not scheduled. Save plan does not save date changes.' : options.restartsFromToday ? restartNotice : readOnlyNotice}</p>
+  host.innerHTML = `<h3>Proposed purchase dates</h3><p class="editor-draft-notice">${editable ? 'Local draft. These dates are not scheduled. Save ladder does not save date changes.' : options.restartsFromToday ? restartNotice : readOnlyNotice}</p>
     ${editable ? '' : `<p class="editor-status" data-editor="summary" id="${statusId}"></p><p class="sr-only" data-editor="status" role="status" aria-live="polite"></p>`}
     ${editable ? '' : `<div class="plan-preview-live" data-editor="preview" hidden>
       <div data-editor="tiles"></div>
       <p class="plan-preview-legend-title" id="${statusId}-legend">Metrics to show</p>
       <div data-editor="legend"></div>
-      <div class="plan-preview-chart-box"><canvas data-editor="chart" role="img" aria-label="Plan preview"></canvas></div>
+      <div class="plan-preview-chart-box"><canvas data-editor="chart" role="img" aria-label="Ladder preview"></canvas></div>
       <p class="help-text" data-editor="estimate"></p>
     </div>`}
     <p class="help-text" data-editor="reason">Amount unavailable. Saved purchases and history are not shown.</p>

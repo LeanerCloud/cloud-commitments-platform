@@ -38,7 +38,7 @@ export function createEditorDraft(input: DraftContext): EditorDraft {
     context = Object.freeze({ kind: 'create', totalSteps: input.totalSteps, shares: Object.freeze([...input.shares]), dates: Object.freeze([...input.dates]) });
   } else {
     if (input.slots.length !== count) throw new Error('Incomplete schedule projection.');
-    if (!input.planId || !input.revision) throw new Error('Missing plan revision.');
+    if (!input.planId || !input.revision) throw new Error('Missing ladder revision.');
     if (input.slots.some((slot, i) => slot.step_number !== i + 1 || !capabilities.includes(slot.capability)
       || !['missing', 'unique', 'ambiguous'].includes(slot.root_state))) throw new Error('Unsupported schedule projection.');
     context = Object.freeze({ kind: 'edit', planId: input.planId, revision: input.revision, totalSteps: input.totalSteps, slots: Object.freeze(input.slots.map(slot => Object.freeze({ ...slot }))) });

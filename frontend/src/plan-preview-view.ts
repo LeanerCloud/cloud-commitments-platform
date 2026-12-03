@@ -16,13 +16,13 @@ const STATUS_REASONS: Record<Exclude<PlanPreviewResponse['amount_status'], 'ok'>
   incomplete_pricing: `${PREFIX}some matching recommendations have no on-demand price.`,
   mixed_currency: `${PREFIX}the matching recommendations are priced in more than one currency.`,
   unknown_currency: `${PREFIX}some matching recommendations have no known currency.`,
-  unsupported: `${PREFIX}this plan's settings cannot be priced from recommendations.`,
+  unsupported: `${PREFIX}this ladder's settings cannot be priced from recommendations.`,
 };
 
 const IDLE_REASONS = {
   no_permission: `${PREFIX}you need permission to view recommendations.`,
   no_accounts: 'Select an account to see amounts.',
-  in_progress: 'Amounts are not shown for a plan already in progress.',
+  in_progress: 'Amounts are not shown for a ladder already in progress.',
   // The form's own message already says what is missing.
   incomplete: '',
 } as const;

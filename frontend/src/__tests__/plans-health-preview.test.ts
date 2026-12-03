@@ -17,7 +17,7 @@ import {
 
 import * as api from '../api';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -25,7 +25,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -88,7 +88,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -106,7 +106,7 @@ describe('Plans Module', () => {
   });
 
   // Issue #340 follow-up (PR #376): per-plan health-score badge.
-  describe('plan health-score badge', () => {
+  describe('ladder health-score badge', () => {
     // Mirror of the band thresholds in plans.ts. Declared here rather than
     // imported because plans.ts does not export them; if they diverge the
     // boundary cases below fail, which is the point.
@@ -115,7 +115,7 @@ describe('Plans Module', () => {
 
     const basePlan = {
       id: 'plan-1',
-      name: 'Test Plan',
+      name: 'Test Ladder',
       enabled: true,
       auto_purchase: true,
       services: {
@@ -290,16 +290,16 @@ describe('Plans Module', () => {
   });
 
   describe('inline schedule preview', () => {
-    const restartNotice = 'restarts from today for a plan already in progress; executed purchases are not shown';
+    const restartNotice = 'restarts from today for a ladder already in progress; executed purchases are not shown';
     const host = (): HTMLElement => document.getElementById('plan-editor-panel')!;
     const points = (): number => host().querySelectorAll('[data-preview-step]').length;
     const backendPlan = (ramp: Record<string, unknown>, coverage: number | null = 80) => ({
-      id: 'plan-1', name: 'Plan', enabled: true, auto_purchase: false, notification_days_before: 3,
+      id: 'plan-1', name: 'Ladder', enabled: true, auto_purchase: false, notification_days_before: 3,
       services: { ec2: { provider: 'aws', service: 'ec2', term: 1, payment: 'all-upfront', ...(coverage === null ? {} : { coverage }) } },
       ramp_schedule: ramp,
     });
     const openEdit = async (plan: unknown): Promise<void> => {
-      (api.getPlans as jest.Mock).mockResolvedValue({ plans: [{ id: 'plan-1', name: 'Plan', enabled: true, auto_purchase: false, services: {} }] });
+      (api.getPlans as jest.Mock).mockResolvedValue({ plans: [{ id: 'plan-1', name: 'Ladder', enabled: true, auto_purchase: false, services: {} }] });
       (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
       (api.getPlan as jest.Mock).mockResolvedValue(plan);
       await loadPlans();
@@ -311,7 +311,7 @@ describe('Plans Module', () => {
       jest.useFakeTimers({ now: new Date('2026-10-15T12:00:00Z') });
       const form = document.getElementById('plan-form')!.innerHTML;
       document.body.innerHTML = `<div id="plans-list"></div><div id="planned-purchases-list"></div>
-        <div id="plan-modal" class="modal hidden"><div class="modal-content"><h2 id="plan-modal-title">Create purchase plan</h2>
+        <div id="plan-modal" class="modal hidden"><div class="modal-content"><h2 id="plan-modal-title">Create ladder</h2>
         <div class="plan-editor-layout"><section id="plan-editor-panel" hidden></section><form id="plan-form">${form}</form></div>
         <div class="modal-buttons"><button type="button" id="close-plan-modal-btn">Cancel</button><button type="submit" form="plan-form">Save</button></div>
         </div></div><div id="purchase-modal" class="hidden"></div>`;

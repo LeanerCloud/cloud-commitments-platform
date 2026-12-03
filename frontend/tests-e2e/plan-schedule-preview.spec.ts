@@ -17,7 +17,7 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
     await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.fallback() : route.abort());
     await seedAuth(page);
     await mockApi(page);
-    const plan = { id: 'draft-plan', name: 'Existing plan', enabled: true, auto_purchase: false, notification_days_before: 3,
+    const plan = { id: 'draft-plan', name: 'Existing ladder', enabled: true, auto_purchase: false, notification_days_before: 3,
       services: { ec2: { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
       ramp_schedule: { type: 'weekly', current_step: 1, total_steps: 4, step_interval_days: 7, percent_per_step: 25 } };
     await page.route('**/api/plans**', route => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith('/accounts') ? []
@@ -107,7 +107,7 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
         const panel = parent.locator('#plan-editor-panel');
         await expect(panel).toBeVisible();
         await expect(panel.locator('[data-preview-step]')).toHaveCount(4);
-        await expect(panel.locator('.editor-draft-notice')).toContainText('restarts from today for a plan already in progress; executed purchases are not shown');
+        await expect(panel.locator('.editor-draft-notice')).toContainText('restarts from today for a ladder already in progress; executed purchases are not shown');
         await expect(panel.locator('[data-editor="controls"]')).toBeHidden();
         await page.screenshot({ path: testInfo.outputPath('edit-inline-graph.png'), fullPage: true });
       }

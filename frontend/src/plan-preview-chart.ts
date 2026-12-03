@@ -179,7 +179,7 @@ function renderPreviewTable(canvas: HTMLCanvasElement, r: PlanPreviewResponse, t
   cols.push(['Expires', s => (s.first_expiry ? formatDate(s.first_expiry) : $(null))]);
   // The table goes after the chart's sizing box, never inside a box Chart.js measures.
   renderChartTable(canvas.parentElement ?? canvas, PLAN_PREVIEW_TABLE_ID, {
-    caption: 'Plan preview by step',
+    caption: 'Ladder preview by step',
     columns: ['Date', ...cols.map(c => c[0]), 'Note'],
     rows: r.steps.map(s => [formatDate(s.date), ...cols.map(c => c[1](s)), planPreviewStepNotes(s).join(' ')]),
   });
@@ -197,7 +197,7 @@ function textAlternative(canvas: HTMLCanvasElement, r: PlanPreviewResponse, targ
   const first = r.steps[0]!;
   const last = r.steps[r.steps.length - 1]!;
   const symbol = currencySymbol(r.currency);
-  setChartSummary(canvas, `Plan preview, ${r.steps.length} step${r.steps.length === 1 ? '' : 's'} from ${formatDate(first.date)} to ${formatDate(last.date)}. `
+  setChartSummary(canvas, `Ladder preview, ${r.steps.length} step${r.steps.length === 1 ? '' : 's'} from ${formatDate(first.date)} to ${formatDate(last.date)}. `
     + `Savings reach ${formatCurrency(last.monthly_savings, symbol)} per month at ${pct(last.achieved_percent!)} coverage. The table below lists every step.`);
   renderPreviewTable(canvas, r, targetCoverage, view);
 }
@@ -252,7 +252,7 @@ export function renderPlanPreviewChart(canvas: HTMLCanvasElement, legendHost: HT
       state.hidden = readHidden(PLAN_PREVIEW_LEGEND_KEY, SERIES_LABELS);
       state.rate = readRateOn();
       state.legend = mountChartLegend(legendHost, state.chart, {
-        label: 'Plan preview series', storageKey: PLAN_PREVIEW_LEGEND_KEY, onToggle: h => { state.hidden = h; state.redraw?.(); },
+        label: 'Ladder preview series', storageKey: PLAN_PREVIEW_LEGEND_KEY, onToggle: h => { state.hidden = h; state.redraw?.(); },
       });
     }
     state.redraw = () => renderPreviewTable(canvas, response, targetCoverage, state);

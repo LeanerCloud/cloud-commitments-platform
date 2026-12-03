@@ -31,15 +31,15 @@ const MAX_PLAN_GROUPS = 200;
 // returns null when the backend would accept it.
 export function planSelectionLimit(recs: readonly Recommendation[]): string | null {
   if (recs.length > MAX_PLAN_RECOMMENDATIONS) {
-    return `A plan can hold at most ${MAX_PLAN_RECOMMENDATIONS} recommendations. Refine your selection.`;
+    return `A ladder can hold at most ${MAX_PLAN_RECOMMENDATIONS} recommendations. Refine your selection.`;
   }
   const groups = groupSelection(recs, 0);
   if (groups.length > MAX_PLAN_GROUPS) {
-    return `A plan can hold at most ${MAX_PLAN_GROUPS} groups of provider, service, term and payment. Refine your selection.`;
+    return `A ladder can hold at most ${MAX_PLAN_GROUPS} groups of provider, service, term and payment. Refine your selection.`;
   }
   const largest = Math.max(0, ...groups.map((g) => g.recommendation_ids.length));
   if (largest > MAX_GROUP_RECOMMENDATIONS) {
-    return `A plan can hold at most ${MAX_GROUP_RECOMMENDATIONS} recommendations of one provider, service, term and payment. Refine your selection.`;
+    return `A ladder can hold at most ${MAX_GROUP_RECOMMENDATIONS} recommendations of one provider, service, term and payment. Refine your selection.`;
   }
   return null;
 }

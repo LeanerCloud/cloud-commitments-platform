@@ -110,7 +110,7 @@ describe('priced preview', () => {
     ['incomplete_pricing', 'Amount unavailable: some matching recommendations have no on-demand price.'],
     ['mixed_currency', 'Amount unavailable: the matching recommendations are priced in more than one currency.'],
     ['unknown_currency', 'Amount unavailable: some matching recommendations have no known currency.'],
-    ['unsupported', "Amount unavailable: this plan's settings cannot be priced from recommendations."],
+    ['unsupported', "Amount unavailable: this ladder's settings cannot be priced from recommendations."],
     ['nothing_to_buy', 'Nothing to buy: at this coverage target every recommendation rounds to zero units.'],
   ] as const)('falls back to the staircase with the %s reason', async (status, text) => {
     (previewPlan as jest.Mock).mockResolvedValue(unpriced(status));
@@ -151,7 +151,7 @@ describe('priced preview', () => {
 describe('no request', () => {
   it.each([
     ['without view:recommendations', () => { allowed = false; }, 'Amount unavailable: you need permission to view recommendations.'],
-    ['for a plan in progress', () => { inProgress = true; }, 'Amounts are not shown for a plan already in progress.'],
+    ['for a ladder in progress', () => { inProgress = true; }, 'Amounts are not shown for a ladder already in progress.'],
     ['without an account', () => { body = { ...BODY, target_accounts: [] }; }, 'Select an account to see amounts.'],
   ])('%s', async (_name, arrange, text) => {
     arrange();

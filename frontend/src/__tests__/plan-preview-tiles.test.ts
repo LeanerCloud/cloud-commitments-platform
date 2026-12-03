@@ -108,7 +108,7 @@ describe('cash-basis caption under the table', () => {
     const note = (): string | undefined => document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-note`)?.textContent ?? undefined;
     expect(note()).toBe(PLAN_PREVIEW_TABLE_NOTE);
     expect(note()).toMatch(/Commitment\/mo covers all commitments, upfront amortized\.$/);
-    expect(document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} caption`)!.textContent).toBe('Plan preview by step');
+    expect(document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} caption`)!.textContent).toBe('Ladder preview by step');
     expect(PLAN_PREVIEW_CASH_CAPTION).toBe('Recurring, upfront and break-even are cash basis and ignore the amortize-upfront setting by design.');
     document.querySelector<HTMLButtonElement>('#legend button')!.click();
     expect(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-note`)).toHaveLength(1);

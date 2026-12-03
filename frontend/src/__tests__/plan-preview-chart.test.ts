@@ -172,7 +172,7 @@ describe('ok response', () => {
     const scroller = document.querySelector<HTMLElement>(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-scroll`)!;
     expect(scroller.tabIndex).toBe(0);
     expect(scroller.getAttribute('role')).toBe('region');
-    expect(scroller.getAttribute('aria-label')).toBe('Plan preview by step');
+    expect(scroller.getAttribute('aria-label')).toBe('Ladder preview by step');
   });
 
   test('toggling after a re-render uses the current response', () => {
@@ -343,7 +343,7 @@ describe('legend and lifecycle', () => {
     store.set(PLAN_PREVIEW_LEGEND_KEY, JSON.stringify([SERIES_ON_DEMAND]));
     render(canvas, host, ok());
     expect(live().isDatasetVisible(3)).toBe(false);
-    expect(host.getAttribute('aria-label')).toBe('Plan preview series');
+    expect(host.getAttribute('aria-label')).toBe('Ladder preview series');
   });
 
   test('theme change repaints', async () => {
