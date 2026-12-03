@@ -56,15 +56,25 @@ describe('priced preview', () => {
     expect(q('reason').hidden).toBe(true);
     expect(host.querySelector<HTMLElement>('.schedule-preview-scroll')!.hidden).toBe(true);
     expect(q('summary').hidden).toBe(true);
-    expect(q('status').textContent).toBe('');
+    expect(q('status').textContent).toBe('Preview: 4 steps, first purchase Dec 9, 2026 (UTC).');
   });
 
-  it('keeps the whole chart when a later request is pending', async () => {
+  it('announces the reason when no amounts show', async () => {
+    body = { ...BODY, target_accounts: [] };
     await mount();
-    (previewPlan as jest.Mock).mockReturnValue(new Promise(() => undefined));
+    expect(q('status').textContent).toBe('Select an account to see amounts.');
+  });
+
+  it('dims the chart at once on an edit and tells the caller, until the answer lands', async () => {
+    await mount();
+    onState.mockClear();
+    (previewPlan as jest.Mock).mockResolvedValue({ ...okResponse, note: 'second' });
     edit('plan-coverage', '70');
-    jest.advanceTimersByTime(PREVIEW_DEBOUNCE_MS);
+    expect(q('preview').hasAttribute('aria-busy')).toBe(true);
+    expect(onState).toHaveBeenCalledWith({ kind: 'loading' });
     expect(q('preview').hidden).toBe(false);
+    await settle();
+    expect(q('preview').hasAttribute('aria-busy')).toBe(false);
   });
 
   it.each([
@@ -160,6 +170,17 @@ describe('what retriggers the preview', () => {
     expect(previewPlan).toHaveBeenCalledTimes(2);
   });
 
+  it.each(['plan-max-step-commitment', 'plan-account-search', 'plan-auto-purchase', 'plan-enabled'])('editing %s does not', async id => {
+    form.insertAdjacentHTML('beforeend', `<input id="${id}">`);
+    await mount();
+    onState.mockClear();
+    edit(id, 'x');
+    await settle();
+    expect(previewPlan).toHaveBeenCalledTimes(1);
+    expect(q('preview').hasAttribute('aria-busy')).toBe(false);
+    expect(onState).not.toHaveBeenCalled();
+  });
+
   it('an account change does', async () => {
     await mount();
     document.dispatchEvent(new Event(PLAN_ACCOUNTS_CHANGED));
@@ -175,6 +196,7 @@ describe('teardown', () => {
     expect(onState).toHaveBeenLastCalledWith(null);
     expect(handle.destroy).toHaveBeenCalled();
     edit('plan-coverage', '70');
+    document.dispatchEvent(new Event(PLAN_ACCOUNTS_CHANGED));
     await settle();
     expect(previewPlan).toHaveBeenCalledTimes(1);
   });

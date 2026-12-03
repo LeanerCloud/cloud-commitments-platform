@@ -284,12 +284,22 @@ describe('armed summary', () => {
       expect(summary()).toContain(formatDate('2026-12-10'));
     });
 
-    it('keeps the last priced preview while a request is pending', async () => {
+    it('drops the preview dates while a request is pending, so a stale date is never quoted', async () => {
       await openArmed();
       chooseRamp('weekly-25pct');
       setPlanPreviewState(priced());
+      set('plan-notify-days', '10');
       setPlanPreviewState({ kind: 'loading' });
-      expect(summary()).toContain(formatDate('2026-12-09'));
+      expect(summary()).toContain(`First purchase on or after ${formatDate('2026-12-13')} (UTC), after a 10-day notice.`);
+      expect(warning()).toBe('');
+    });
+
+    it('ignores an ok status whose money fields are missing', async () => {
+      await openArmed('5000');
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState({ kind: 'ok', response: { ...okResponse, steps: okResponse.steps.map(s => ({ ...s, monthly_savings: null })) } });
+      expect(cap()).toBe('');
+      expect(summary()).toContain(formatDate('2026-12-10'));
     });
 
     it('ignores an unpriced preview', async () => {

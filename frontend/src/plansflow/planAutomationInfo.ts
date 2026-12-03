@@ -4,6 +4,7 @@ import { firstStepDates, stepsAreCompressed, type RampTiming } from '../lib/plan
 import { formatCurrency, formatDate } from '../utils';
 import type { PlanPreviewResponse } from '../api/types-plans-history';
 import type { PlanPreviewState } from '../plan-preview-data';
+import { planPreviewMoneyAvailable } from '../plan-preview-chart';
 import { plansState } from './plansState';
 import { currentRampShape, parsePlanStepCap, planAutomationBlocks, wholeNumberInput } from './planRanges';
 
@@ -52,10 +53,9 @@ function capUsd(): number | null {
   }
 }
 
-/** Called by the preview panel on every state; only a priced preview is kept (a pending request keeps the last one). */
+/** Called by the preview panel on every state; only a priced preview is kept, and a pending one drops it (its dates may be stale). */
 export function setPlanPreviewState(state: PlanPreviewState | null): void {
-  if (state?.kind === 'loading') return;
-  previewed = state?.kind === 'ok' && state.response.amount_status === 'ok' ? state.response : null;
+  previewed = state?.kind === 'ok' && planPreviewMoneyAvailable(state.response) ? state.response : null;
   renderAutomationInfo();
 }
 

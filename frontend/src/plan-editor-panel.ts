@@ -4,6 +4,7 @@ import { createEditorDraft, draftDateChanges, EditorDraft, redistributeEditorBlo
 import { renderSchedulePlot, schedulePlotFrame, updateSchedulePlot, SchedulePlotFrame } from './plan-schedule-plot';
 import type { PlanPreviewRequest } from './api/types-plans-history';
 import { createPlanPreviewController, PLAN_ACCOUNTS_CHANGED, type PlanPreviewController, type PlanPreviewState } from './plan-preview-data';
+import { formatDate } from './utils';
 import { createPlanPreviewView, type PlanPreviewView } from './plan-preview-view';
 
 export function readPlanScheduleInput(form: HTMLFormElement): PlanScheduleIntentInput {
@@ -31,7 +32,7 @@ export interface PlanPreviewOptions {
 }
 
 // Fields the preview endpoint ignores: editing them never needs a new estimate.
-const previewIgnoredIds = ['plan-name', 'plan-description', 'plan-auto-purchase', 'plan-max-step-commitment', 'plan-enabled'];
+const previewIgnoredIds = ['plan-account-search', 'plan-name', 'plan-description', 'plan-auto-purchase', 'plan-max-step-commitment', 'plan-enabled'];
 const previewNotice = 'UTC, estimate, not scheduled.';
 
 const readOnlyNotice = 'Hypothetical dates counted from today with the schedule settings. They are not saved or scheduled.';
@@ -211,7 +212,16 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
     field('preview').hidden = !chartShown;
     notice.textContent = chartShown ? previewNotice : baseNotice;
     summary!.hidden = chartShown;
-    if (chartShown) status!.textContent = '';
+    field('preview').toggleAttribute('aria-busy', state.kind === 'loading' && chartShown);
+    if (chartShown && state.kind === 'ok') {
+      const steps = state.response.steps;
+      const text = `Preview: ${steps.length} ${steps.length === 1 ? 'step' : 'steps'}, first purchase ${formatDate(steps[0]!.date)} (UTC).`;
+      if (status!.textContent !== text) status!.textContent = text;
+    } else if (!chartShown && state.kind !== 'loading') {
+      // The one live region also carries the reason, so a screen reader hears why no amounts show.
+      const reason = field('reason');
+      if (!reason.hidden && status!.textContent !== reason.textContent) status!.textContent = reason.textContent;
+    }
     if (chartShown) plotHost.hidden = caption.hidden = true;
     else if (was) build(false);
     options.preview!.onState?.(state);
@@ -225,7 +235,11 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   }
   const retrigger = (event: Event): void => {
     const id = (event.target as HTMLElement | null)?.id ?? '';
-    if (!previewIgnoredIds.includes(id)) previewController?.trigger();
+    if (!previewController || previewIgnoredIds.includes(id)) return;
+    // The shown figures describe the previous form until the answer lands: dim them and let the footer use its own rule.
+    field('preview').toggleAttribute('aria-busy', chartShown);
+    options.preview?.onState?.({ kind: 'loading' });
+    previewController.trigger();
   };
   document.addEventListener(PLAN_ACCOUNTS_CHANGED, retrigger);
   host.addEventListener('input', input); host.addEventListener('change', change); host.addEventListener('keydown', keydown);
