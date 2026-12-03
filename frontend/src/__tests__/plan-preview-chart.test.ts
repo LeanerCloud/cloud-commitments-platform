@@ -172,7 +172,7 @@ describe('ok response', () => {
     const scroller = document.querySelector<HTMLElement>(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-scroll`)!;
     expect(scroller.tabIndex).toBe(0);
     expect(scroller.getAttribute('role')).toBe('region');
-    expect(scroller.getAttribute('aria-label')).toMatch(/^Plan preview by step/);
+    expect(scroller.getAttribute('aria-label')).toBe('Plan preview by step');
   });
 
   test('toggling after a re-render uses the current response', () => {

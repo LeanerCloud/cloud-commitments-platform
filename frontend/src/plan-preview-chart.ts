@@ -117,6 +117,7 @@ export function planPreviewChartConfig(r: PlanPreviewResponse, targetCoverage: n
 }
 
 export const PLAN_PREVIEW_CASH_CAPTION = 'Recurring, upfront and break-even are cash basis and ignore the amortize-upfront setting by design.';
+export const PLAN_PREVIEW_TABLE_NOTE = `${PLAN_PREVIEW_CASH_CAPTION} Commitment/mo covers all commitments, upfront amortized.`;
 export const PLAN_PREVIEW_TABLE_KEY = 'cudly.legend.plan-preview-table';
 export const RATE_COLUMN_ID = 'committed-rate';
 export const rateColumnLabel = (symbol: string): string => `Committed ${symbol}/h (all commitments, upfront amortized)`;
@@ -177,7 +178,7 @@ function renderPreviewTable(canvas: HTMLCanvasElement, r: PlanPreviewResponse, t
   if (view.rate) cols.push([rateLabel, s => (s.commitment_monthly === null ? $(null) : $(s.commitment_monthly / HOURS_PER_MONTH))]);
   cols.push(['Expires', s => (s.first_expiry ? formatDate(s.first_expiry) : $(null))]);
   renderChartTable(canvas, PLAN_PREVIEW_TABLE_ID, {
-    caption: 'Plan preview by step. Commitment/mo covers all commitments, upfront amortized.',
+    caption: 'Plan preview by step',
     columns: ['Date', ...cols.map(c => c[0]), 'Note'],
     rows: r.steps.map(s => [formatDate(s.date), ...cols.map(c => c[1](s)), planPreviewStepNotes(s).join(' ')]),
   });
@@ -186,7 +187,7 @@ function renderPreviewTable(canvas: HTMLCanvasElement, r: PlanPreviewResponse, t
   details.querySelector('.chart-table-note')?.remove();
   const note = document.createElement('p');
   note.className = 'chart-table-note';
-  note.textContent = PLAN_PREVIEW_CASH_CAPTION;
+  note.textContent = PLAN_PREVIEW_TABLE_NOTE;
   details.appendChild(note);
   renderRateChip(canvas, details, rateLabel, view.rate);
 }

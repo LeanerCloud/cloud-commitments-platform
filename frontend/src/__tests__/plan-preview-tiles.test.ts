@@ -1,6 +1,6 @@
 import { Chart } from 'chart.js';
 import type { PlanPreviewResponse, PlanPreviewStep } from '../api/types-plans-history';
-import { PLAN_PREVIEW_CASH_CAPTION, PLAN_PREVIEW_TABLE_ID, renderPlanPreviewChart } from '../plan-preview-chart';
+import { PLAN_PREVIEW_CASH_CAPTION, PLAN_PREVIEW_TABLE_ID, PLAN_PREVIEW_TABLE_NOTE, renderPlanPreviewChart } from '../plan-preview-chart';
 import { BREAK_EVEN_NONE, planPreviewTiles, renderPlanPreviewTiles } from '../plan-preview-tiles';
 import { okResponse } from './mocks/planPreviewFixture';
 
@@ -85,7 +85,9 @@ describe('cash-basis caption under the table', () => {
     const canvas = document.getElementById('c') as HTMLCanvasElement;
     const handle = renderPlanPreviewChart(canvas, document.getElementById('legend')!, ok(), 100);
     const note = (): string | undefined => document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-note`)?.textContent ?? undefined;
-    expect(note()).toBe(PLAN_PREVIEW_CASH_CAPTION);
+    expect(note()).toBe(PLAN_PREVIEW_TABLE_NOTE);
+    expect(note()).toMatch(/Commitment\/mo covers all commitments, upfront amortized\.$/);
+    expect(document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} caption`)!.textContent).toBe('Plan preview by step');
     expect(PLAN_PREVIEW_CASH_CAPTION).toBe('Recurring, upfront and break-even are cash basis and ignore the amortize-upfront setting by design.');
     document.querySelector<HTMLButtonElement>('#legend button')!.click();
     expect(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-note`)).toHaveLength(1);
