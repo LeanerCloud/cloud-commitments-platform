@@ -1,0 +1,86 @@
+import { Chart } from 'chart.js';
+import type { PlanPreviewResponse, PlanPreviewStep } from '../api/types-plans-history';
+import { PLAN_PREVIEW_CASH_CAPTION, PLAN_PREVIEW_TABLE_ID, renderPlanPreviewChart } from '../plan-preview-chart';
+import { BREAK_EVEN_NONE, planPreviewTiles, renderPlanPreviewTiles } from '../plan-preview-tiles';
+import { okResponse } from './mocks/planPreviewFixture';
+
+const ok = (patch: Partial<PlanPreviewResponse> = {}): PlanPreviewResponse => ({ ...okResponse, ...patch });
+const value = (r: PlanPreviewResponse, kpi: string): string => planPreviewTiles(r).find(t => t.kpi === kpi)!.value;
+const nulled = (s: PlanPreviewStep): PlanPreviewStep => ({ ...s, achieved_percent: null, monthly_savings: null, on_demand_monthly: null, commitment_monthly: null, upfront: null });
+const noMoney = (status: PlanPreviewResponse['amount_status']): PlanPreviewResponse =>
+  ok({ amount_status: status, baseline_on_demand_monthly: null, break_even_date: null, first_expiry: null, steps: okResponse.steps.map(nulled) });
+
+describe('planPreviewTiles', () => {
+  test('all-upfront fixture: break-even month, first expiry and last-step savings rate', () => {
+    const tiles = planPreviewTiles(ok());
+    expect(tiles.map(t => [t.label, t.value])).toEqual([
+      ['Projected break-even', 'Oct 2027'],
+      ['First expiry', 'Dec 9, 2027'],
+      ['Effective savings rate', '30.0%'],
+    ]);
+    expect(tiles[0]!.title).toMatch(/first purchase date/);
+  });
+
+  test('no upfront and positive: the break-even is the first purchase date', () => {
+    expect(value(ok({ break_even_date: okResponse.steps[0]!.date }), 'break-even')).toBe('Dec 2026');
+  });
+
+  test.each(['no-upfront-non-positive', 'never-break-even'])('%s: a null date reads as none within the term', () => {
+    expect(value(ok({ break_even_date: null }), 'break-even')).toBe(BREAK_EVEN_NONE);
+  });
+
+  test('a null first expiry and a zero covered cost show a dash', () => {
+    const steps = okResponse.steps.map(s => ({ ...s, on_demand_monthly: 0 }));
+    const r = ok({ first_expiry: null, steps });
+    expect(value(r, 'first-expiry')).toBe('-');
+    expect(value(r, 'effective-rate')).toBe('-');
+  });
+
+  test.each(['nothing_to_buy', 'unsupported', 'incomplete_pricing', 'mixed_currency', 'unknown_currency'] as const)('%s: no money tiles', status => {
+    expect(planPreviewTiles(noMoney(status))).toEqual([]);
+  });
+  test('a null money field on an ok response: no tiles', () => {
+    expect(planPreviewTiles(ok({ steps: [nulled(okResponse.steps[0]!)] }))).toEqual([]);
+  });
+});
+
+describe('renderPlanPreviewTiles', () => {
+  test('renders one tile per figure with the rule as a tooltip, replacing earlier content', () => {
+    const host = document.createElement('div');
+    host.textContent = 'stale';
+    renderPlanPreviewTiles(host, ok());
+    expect(host.querySelectorAll('.kpi-tile')).toHaveLength(3);
+    expect(host.textContent).not.toContain('stale');
+    expect((host.querySelector('[data-kpi="break-even"]') as HTMLElement).title).toMatch(/cash basis/i);
+    renderPlanPreviewTiles(host, noMoney('nothing_to_buy'));
+    expect(host.children).toHaveLength(0);
+  });
+
+  test('server strings are rendered as text, never markup', () => {
+    const host = document.createElement('div');
+    const evil = '<img src=x onerror=alert(1)>';
+    renderPlanPreviewTiles(host, ok({ break_even_date: evil, first_expiry: evil, currency: evil, note: evil }));
+    expect(host.querySelector('img')).toBeNull();
+  });
+});
+
+describe('cash-basis caption under the table', () => {
+  // jsdom has no 2D context: chart creation logs and the legend still mounts on the instance.
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Chart.prototype, 'update').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+  test('is present and survives a legend toggle', () => {
+    document.body.innerHTML = '<div id="legend"></div><div><canvas id="c"></canvas></div>';
+    const canvas = document.getElementById('c') as HTMLCanvasElement;
+    const handle = renderPlanPreviewChart(canvas, document.getElementById('legend')!, ok(), 100);
+    const note = (): string | undefined => document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-note`)?.textContent ?? undefined;
+    expect(note()).toBe(PLAN_PREVIEW_CASH_CAPTION);
+    expect(PLAN_PREVIEW_CASH_CAPTION).toBe("Figures are cash basis: they ignore the amortize-upfront setting. Estimates from today's recommendations.");
+    document.querySelector<HTMLButtonElement>('#legend button')!.click();
+    expect(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-note`)).toHaveLength(1);
+    expect(document.querySelector(`#${PLAN_PREVIEW_TABLE_ID}`)!.lastElementChild!.className).toBe('chart-table-note');
+    handle.destroy();
+  });
+});

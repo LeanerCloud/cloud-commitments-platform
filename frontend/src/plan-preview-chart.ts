@@ -115,6 +115,7 @@ export function planPreviewChartConfig(r: PlanPreviewResponse, targetCoverage: n
   };
 }
 
+export const PLAN_PREVIEW_CASH_CAPTION = "Figures are cash basis: they ignore the amortize-upfront setting. Estimates from today's recommendations.";
 export const PLAN_PREVIEW_TABLE_KEY = 'cudly.legend.plan-preview-table';
 export const COL_RATE = 'Committed $/h (all commitments, upfront amortized)';
 export const HOURS_PER_MONTH = 730;
@@ -176,6 +177,13 @@ function renderPreviewTable(canvas: HTMLCanvasElement, r: PlanPreviewResponse, t
     rows: r.steps.map(s => [formatDate(s.date), ...cols.map(c => c[1](s)), planPreviewStepNotes(s).join(' ')]),
   });
   const details = document.getElementById(PLAN_PREVIEW_TABLE_ID);
+  if (details) {
+    details.querySelector('.chart-table-note')?.remove();
+    const note = document.createElement('p');
+    note.className = 'chart-table-note';
+    note.textContent = PLAN_PREVIEW_CASH_CAPTION;
+    details.appendChild(note);
+  }
   if (details) renderRateChip(details, () => bound.get(canvas)?.redraw?.());
 }
 
