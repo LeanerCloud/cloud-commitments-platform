@@ -27,7 +27,7 @@ make build-lambda
 
 The dashboard lives under [`frontend`](frontend). Its package scripts and dependencies are defined in [`frontend/package.json`](frontend/package.json). Use the [development guide](docs/DEVELOPMENT.md) for local frontend work.
 
-The dashboard is experimental. It shows recommendations, purchase plans, execution history, inventory, coverage, and account settings. Review provider and purchase state before enabling an operation.
+The dashboard is experimental. It shows recommendations, laddering, execution history, inventory, coverage, and account settings. Review provider and purchase state before enabling an operation.
 
 Per-account service overrides are available from **Settings -> Accounts**. Expand an account, open **Service overrides**, select a provider and service, set term, payment, coverage, or enabled, and save. Blank fields inherit the global purchasing defaults. The same settings are available through `PUT /api/accounts/{id}/service-overrides/{provider}/{service}`.
 

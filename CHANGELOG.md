@@ -64,13 +64,13 @@ are the full record until the next release.
 
 ### Added
 
-- The Create purchase plan dialog now previews the plan as you edit it, for users
+- The Create ladder dialog now previews the ladder as you edit it, for users
   who can view recommendations: tiles (steps, first and last purchase, effective
   savings rate, upfront, projected break-even, first expiry), a chart of coverage,
   monthly savings and usage still on-demand with a keyboard-operable legend, and a
   "View as table" disclosure. Amounts are estimated from current recommendations;
   when they cannot be priced (no matching recommendations, missing on-demand price,
-  mixed or unknown currency, nothing to buy at the coverage target) or the plan is
+  mixed or unknown currency, nothing to buy at the coverage target) or the ladder is
   already in progress, the panel shows the reason beside the coverage-only
   staircase. Saving works the same without the permission. The armed summary now
   quotes the preview's first purchase date, and the Automation card notes a step
@@ -94,19 +94,19 @@ are the full record until the next release.
 
 ### Changed
 
-- New purchase plans now start with Auto-Purchase ticked for users who can
+- New ladders now start with Auto-Purchase ticked for users who can
   execute purchases; users without that permission still start with it
-  unticked, and editing a plan or restoring a draft keeps the saved value.
+  unticked, and editing a ladder or restoring a draft keeps the saved value.
   Save stays disabled, with the reason shown in the Automation card, while
   Auto-Purchase is on without an automatic buying limit (the cap field is now
   labelled "Automatic buying limit per step"), and while Auto-Purchase is on, the
-  plan is enabled and a Savings Plans plan uses a ramp with more than one step
+  ladder is enabled and a Savings Plans ladder uses a ramp with more than one step
   (a one-step custom ramp is allowed), which the API refuses. Previewed and
   scheduled dates reflect the scheduler's current behaviour: on a ramp other
   than Immediate, steps 1 and 2 are only about the notify days apart. This is
   a known issue and will be tracked in a separate issue.
 
-- The plan form now shows, while a plan would buy automatically, "Will buy
+- The ladder form now shows, while a ladder would buy automatically, "Will buy
   automatically up to $X per step" with the date of the first purchase, and warns
   when steps 1 and 2 of a ramp other than Immediate land closer together than the
   ramp interval (they are only about the notify days apart, the known issue noted
@@ -115,8 +115,8 @@ are the full record until the next release.
   switch is on, and when 4-eyes approval is on that each step waits for a second
   approver. If the server refuses to arm Auto-Purchase (403), for example for a
   purchaser whose permission is limited to some accounts, the message now appears
-  inside the Automation card; on a new plan, "Save as manual plan" saves it with
-  Auto-Purchase off, keeping the limit. A plan with Auto-Purchase on and no
+  inside the Automation card; on a new ladder, "Save as manual ladder" saves it with
+  Auto-Purchase off, keeping the limit. A ladder with Auto-Purchase on and no
   limit shows "Auto-Purchase on, no limit: will not buy" on its card, and
   enabling a disabled one explains on the card that a limit is needed.
 
