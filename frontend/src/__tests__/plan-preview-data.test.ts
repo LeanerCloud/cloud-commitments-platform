@@ -296,3 +296,35 @@ describe('plan preview controller', () => {
     expect(consoleErr).not.toHaveBeenCalled();
   });
 });
+
+describe('a plan from selected recommendations (groups body)', () => {
+  const grouped = (extra: Partial<PlanPreviewRequest> = {}): PlanPreviewRequest => ({
+    ramp_schedule: 'weekly-25pct', notification_days_before: 3, target_accounts: ['a1'],
+    groups: [{ provider: 'aws', service: 'ec2', term: 1, payment: 'no-upfront', coverage: 80, recommendation_ids: ['r1'] }], ...extra,
+  });
+  const start = (): PlanPreviewControllerOptions => { const c = createPlanPreviewController(opts); c.trigger(); return opts; };
+
+  it('sends the request without flat service fields', async () => {
+    current = grouped();
+    start();
+    await fire();
+    expect(mockPreview).toHaveBeenCalledTimes(1);
+    expect(sent(0).groups).toHaveLength(1);
+  });
+
+  it('says to select an account instead of sending a body the server refuses', async () => {
+    current = grouped({ target_accounts: [] });
+    start();
+    await fire();
+    expect(mockPreview).not.toHaveBeenCalled();
+    expect(last()).toEqual({ kind: 'idle', reason: 'no_accounts' });
+  });
+
+  it.each([0, undefined])('stays incomplete while a group has coverage %s', async coverage => {
+    current = grouped({ groups: [{ provider: 'aws', service: 'ec2', coverage, recommendation_ids: ['r1'] }] });
+    start();
+    await fire();
+    expect(mockPreview).not.toHaveBeenCalled();
+    expect(last()).toEqual({ kind: 'idle', reason: 'incomplete' });
+  });
+});

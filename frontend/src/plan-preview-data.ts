@@ -15,7 +15,7 @@ import type { PlanPreviewRequest, PlanPreviewResponse } from './api/types-plans-
 export const PREVIEW_DEBOUNCE_MS = 300;
 // Used when a 429 carries no usable Retry-After.
 export const PREVIEW_DEFAULT_RETRY_SECONDS = 60;
-// Dispatched on the plan form when the selected accounts change, so a preview reprices without a field event.
+// Dispatched on `document` when the selected accounts change, so a preview reprices without a field event.
 export const PLAN_ACCOUNTS_CHANGED = 'plan-accounts-changed';
 
 export type PlanPreviewIdleReason = 'no_permission' | 'no_accounts' | 'in_progress' | 'incomplete';
@@ -48,10 +48,15 @@ export interface PlanPreviewController {
 const WARN_MESSAGE = 'plan preview: unexpected error, using the coverage-only view';
 
 function isComplete(body: PlanPreviewRequest): boolean {
-  if (!body.provider || !body.service) return false;
-  if (!(body.term && body.term > 0)) return false;
-  if (!(body.target_coverage && body.target_coverage > 0)) return false;
   if (!body.ramp_schedule) return false;
+  if (body.groups?.length) {
+    // A plan from selected recommendations carries its service fields per group.
+    if (!body.groups.every(g => g.provider && g.service && (g.coverage ?? 0) > 0)) return false;
+  } else {
+    if (!body.provider || !body.service) return false;
+    if (!(body.term && body.term > 0)) return false;
+    if (!(body.target_coverage && body.target_coverage > 0)) return false;
+  }
   if (body.ramp_schedule === 'custom') {
     const step = body.custom_step_percent ?? 0;
     const days = body.custom_interval_days ?? 0;
@@ -100,7 +105,7 @@ export function createPlanPreviewController(opts: PlanPreviewControllerOptions):
     if (opts.isInProgress()) return idle('in_progress');
     const body = opts.buildBody();
     if (!body) return idle('incomplete');
-    if (!body.target_accounts?.length && !body.groups?.length) return idle('no_accounts');
+    if (!body.target_accounts?.length) return idle('no_accounts');
     if (!isComplete(body)) return idle('incomplete');
     return body;
   };
