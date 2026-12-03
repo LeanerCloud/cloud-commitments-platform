@@ -1,13 +1,14 @@
 import { Chart } from 'chart.js';
 import type { PlanPreviewResponse, PlanPreviewStep } from '../api/types-plans-history';
 import {
-  COL_RATE, PLAN_PREVIEW_LEGEND_KEY, PLAN_PREVIEW_TABLE_ID, PLAN_PREVIEW_TABLE_KEY, SERIES_ACHIEVED, SERIES_ON_DEMAND, SERIES_RAMP, SERIES_SAVINGS,
+  RATE_COLUMN_ID, rateColumnLabel, PLAN_PREVIEW_LEGEND_KEY, PLAN_PREVIEW_TABLE_ID, PLAN_PREVIEW_TABLE_KEY, SERIES_ACHIEVED, SERIES_ON_DEMAND, SERIES_RAMP, SERIES_SAVINGS,
   planPreviewChartConfig, planPreviewStepNotes, renderPlanPreviewChart,
 } from '../plan-preview-chart';
 import * as chartUtils from '../modules/chart-utils';
 import { okResponse } from './mocks/planPreviewFixture';
 import { localStorageMock } from './setup';
 
+const COL_RATE = rateColumnLabel('$');
 const ALL = [SERIES_ACHIEVED, SERIES_RAMP, SERIES_SAVINGS, SERIES_ON_DEMAND];
 const ok = (patch: Partial<PlanPreviewResponse> = {}): PlanPreviewResponse => ({ ...okResponse, ...patch });
 const withStep = (i: number, patch: Partial<PlanPreviewStep>): PlanPreviewResponse =>
@@ -151,12 +152,27 @@ describe('ok response', () => {
   test('the table follows legend toggles live and the extra columns stay', () => {
     render(canvas, host, ok());
     const head = (): string[] => Array.from(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} thead th`)).map(t => t.textContent!);
-    expect(head()).toEqual(['Date', ...ALL, 'Commitment/month (upfront amortized)', 'Recurring/month', 'Upfront', 'Expires', 'Note']);
+    expect(head()).toEqual(['Date', ...ALL, 'Commitment/mo', 'Recurring/mo', 'Upfront to date', 'Expires', 'Note']);
     chips()[2]!.click();
     expect(head()).not.toContain(SERIES_SAVINGS);
-    expect(head()).toContain('Recurring/month');
+    expect(head()).toContain('Recurring/mo');
     chips()[2]!.click();
     expect(head()).toContain(SERIES_SAVINGS);
+  });
+
+  test('Upfront is the running total and Expires is per step', () => {
+    render(canvas, host, withStep(1, { first_expiry: '2028-01-08' }));
+    const cells = (i: number): string[] => Array.from(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} tbody tr`)[i]!.children).map(c => c.textContent!);
+    expect(cells(1).slice(-3, -1)).toEqual(['$33,600.00', 'Jan 8, 2028']);
+    expect(cells(0).slice(-3, -1)).toEqual(['$16,800.00', 'Dec 9, 2027']);
+  });
+
+  test('the scroller is a focusable named region', () => {
+    render(canvas, host, ok());
+    const scroller = document.querySelector<HTMLElement>(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-scroll`)!;
+    expect(scroller.tabIndex).toBe(0);
+    expect(scroller.getAttribute('role')).toBe('region');
+    expect(scroller.getAttribute('aria-label')).toMatch(/^Plan preview by step/);
   });
 
   test('toggling after a re-render uses the current response', () => {
@@ -189,15 +205,47 @@ describe('ok response', () => {
       rate().click();
       expect(rate().getAttribute('aria-pressed')).toBe('true');
       expect(col()).toEqual(['$1.92', '$3.84', '$5.75', '$7.67']);
-      expect(store.get(PLAN_PREVIEW_TABLE_KEY)).toBe(JSON.stringify([COL_RATE]));
+      expect(store.get(PLAN_PREVIEW_TABLE_KEY)).toBe(JSON.stringify([RATE_COLUMN_ID]));
       render(canvas, host, ok());
       expect(head()).toContain(COL_RATE);
       rate().click();
       expect(head()).not.toContain('$/h');
     });
 
+    test('uses its own storage key, leaving hidden series alone', () => {
+      expect(PLAN_PREVIEW_TABLE_KEY).not.toBe(PLAN_PREVIEW_LEGEND_KEY);
+      store.set(PLAN_PREVIEW_LEGEND_KEY, JSON.stringify([SERIES_SAVINGS]));
+      render(canvas, host, ok());
+      rate().click();
+      expect(store.get(PLAN_PREVIEW_LEGEND_KEY)).toBe(JSON.stringify([SERIES_SAVINGS]));
+      expect(chips().map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false', 'true']);
+    });
+
+    test('the header uses the response currency symbol', () => {
+      render(canvas, host, ok({ currency: 'EUR' }));
+      rate().click();
+      expect(head()).toContain(rateColumnLabel('\u20ac'));
+    });
+
+    test('works with blocked storage, and legend state survives a theme repaint', async () => {
+      localStorageMock.getItem.mockImplementation(() => { throw new Error('blocked'); });
+      localStorageMock.setItem.mockImplementation(() => { throw new Error('blocked'); });
+      render(canvas, host, ok());
+      rate().click();
+      expect(rate().getAttribute('aria-pressed')).toBe('true');
+      expect(head()).toContain(COL_RATE);
+      chips()[2]!.click();
+      document.documentElement.setAttribute('data-theme', 'dark');
+      await new Promise(r => setTimeout(r, 0));
+      document.documentElement.removeAttribute('data-theme');
+      expect(head()).not.toContain(SERIES_SAVINGS);
+      expect(head()).toContain(COL_RATE);
+      rate().click();
+      expect(head()).not.toContain(COL_RATE);
+    });
+
     test('a stored choice is restored on mount', () => {
-      store.set(PLAN_PREVIEW_TABLE_KEY, JSON.stringify([COL_RATE]));
+      store.set(PLAN_PREVIEW_TABLE_KEY, JSON.stringify([RATE_COLUMN_ID]));
       render(canvas, host, ok());
       expect(head()).toContain(COL_RATE);
       expect(rate().getAttribute('aria-pressed')).toBe('true');

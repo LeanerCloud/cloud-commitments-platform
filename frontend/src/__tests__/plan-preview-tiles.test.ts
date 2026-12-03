@@ -25,8 +25,17 @@ describe('planPreviewTiles', () => {
     expect(value(ok({ break_even_date: okResponse.steps[0]!.date }), 'break-even')).toBe('Dec 2026');
   });
 
-  test.each(['no-upfront-non-positive', 'never-break-even'])('%s: a null date reads as none within the term', () => {
+  test('a null break-even date (no-upfront non-positive, or never) reads as not within the term', () => {
     expect(value(ok({ break_even_date: null }), 'break-even')).toBe(BREAK_EVEN_NONE);
+  });
+
+  test('the break-even month is the UTC month, so a day-1 date does not slip back', () => {
+    expect(value(ok({ break_even_date: '2027-10-01' }), 'break-even')).toBe('Oct 2027');
+  });
+
+  test('the savings rate comes from the last step', () => {
+    const steps = okResponse.steps.map((s, i) => (i === 0 ? { ...s, monthly_savings: 1000 } : s));
+    expect(value(ok({ steps }), 'effective-rate')).toBe('30.0%');
   });
 
   test('a null first expiry and a zero covered cost show a dash', () => {
@@ -77,7 +86,7 @@ describe('cash-basis caption under the table', () => {
     const handle = renderPlanPreviewChart(canvas, document.getElementById('legend')!, ok(), 100);
     const note = (): string | undefined => document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-note`)?.textContent ?? undefined;
     expect(note()).toBe(PLAN_PREVIEW_CASH_CAPTION);
-    expect(PLAN_PREVIEW_CASH_CAPTION).toBe("Figures are cash basis: they ignore the amortize-upfront setting. Estimates from today's recommendations.");
+    expect(PLAN_PREVIEW_CASH_CAPTION).toBe('Recurring, upfront and break-even are cash basis and ignore the amortize-upfront setting by design.');
     document.querySelector<HTMLButtonElement>('#legend button')!.click();
     expect(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} .chart-table-note`)).toHaveLength(1);
     expect(document.querySelector(`#${PLAN_PREVIEW_TABLE_ID}`)!.lastElementChild!.className).toBe('chart-table-note');

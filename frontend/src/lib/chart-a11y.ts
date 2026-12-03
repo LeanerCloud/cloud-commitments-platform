@@ -42,10 +42,16 @@ export function renderChartTable(anchor: Element, id: string, data: ChartTableDa
     details.appendChild(summary);
     anchor.insertAdjacentElement('afterend', details);
   }
-  details.querySelector('.chart-table-scroll')?.remove();
+  const prior = details.querySelector('.chart-table-scroll');
+  const scrollLeft = prior?.scrollLeft ?? 0;
+  prior?.remove();
 
   const scroll = document.createElement('div');
   scroll.className = 'chart-table-scroll';
+  // A focusable named region lets keyboard users scroll a table wider than its box.
+  scroll.tabIndex = 0;
+  scroll.setAttribute('role', 'region');
+  scroll.setAttribute('aria-label', data.caption);
   const table = document.createElement('table');
   const caption = document.createElement('caption');
   caption.textContent = data.caption;
@@ -70,6 +76,7 @@ export function renderChartTable(anchor: Element, id: string, data: ChartTableDa
   }
   scroll.appendChild(table);
   details.appendChild(scroll);
+  scroll.scrollLeft = scrollLeft;
 }
 
 /** Remove a chart's table, e.g. when the chart is replaced by an empty state. */

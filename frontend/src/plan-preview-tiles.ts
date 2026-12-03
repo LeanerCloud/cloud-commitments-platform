@@ -3,7 +3,7 @@ import { buildKpiTile } from './lib/kpi-tile';
 import { formatDate } from './utils';
 import { planPreviewMoneyAvailable } from './plan-preview-chart';
 
-export const BREAK_EVEN_NONE = 'None within the term';
+export const BREAK_EVEN_NONE = 'Not within the term';
 const BREAK_EVEN_RULE = 'Cash basis. With no upfront cost it is the first purchase date when the covered on-demand cost exceeds the recurring cost; otherwise it is the first month from which cumulative net cash stays at or above zero.';
 
 export interface PlanPreviewTile { kpi: string; label: string; value: string; title: string }

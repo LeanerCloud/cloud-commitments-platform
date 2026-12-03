@@ -1,6 +1,7 @@
 import { Chart, registerables, type ChartConfiguration, type ChartDataset } from 'chart.js';
 import type { PlanPreviewResponse, PlanPreviewStep } from './api/types-plans-history';
 import { formatCurrency, formatDate } from './utils';
+import { HOURS_PER_MONTH } from './lib/hours-per-month';
 import { upsertChart } from './modules/chart-utils';
 import { mountChartLegend, readHidden, type ChartLegendHandle } from './lib/chart-legend';
 import { renderChartTable, setChartSummary } from './lib/chart-a11y';
@@ -115,25 +116,25 @@ export function planPreviewChartConfig(r: PlanPreviewResponse, targetCoverage: n
   };
 }
 
-export const PLAN_PREVIEW_CASH_CAPTION = "Figures are cash basis: they ignore the amortize-upfront setting. Estimates from today's recommendations.";
+export const PLAN_PREVIEW_CASH_CAPTION = 'Recurring, upfront and break-even are cash basis and ignore the amortize-upfront setting by design.';
 export const PLAN_PREVIEW_TABLE_KEY = 'cudly.legend.plan-preview-table';
-export const COL_RATE = 'Committed $/h (all commitments, upfront amortized)';
-export const HOURS_PER_MONTH = 730;
+export const RATE_COLUMN_ID = 'committed-rate';
+export const rateColumnLabel = (symbol: string): string => `Committed ${symbol}/h (all commitments, upfront amortized)`;
 
-function readEnabledOptional(): boolean {
-  // The key stores the optional columns the user switched ON: the $/h column is off until then.
-  return readHidden(PLAN_PREVIEW_TABLE_KEY, [COL_RATE]).has(COL_RATE);
+function readRateOn(): boolean {
+  // The key stores the optional columns switched ON: the $/h column is off until then.
+  return readHidden(PLAN_PREVIEW_TABLE_KEY, [RATE_COLUMN_ID]).has(RATE_COLUMN_ID);
 }
 
-function writeEnabledOptional(on: boolean): void {
+function writeRateOn(on: boolean): void {
   try {
-    localStorage.setItem(PLAN_PREVIEW_TABLE_KEY, JSON.stringify(on ? [COL_RATE] : []));
+    localStorage.setItem(PLAN_PREVIEW_TABLE_KEY, JSON.stringify(on ? [RATE_COLUMN_ID] : []));
   } catch {
-    // Non-fatal: the toggle still applies for this page view.
+    // Non-fatal: the in-memory state still applies for this page view.
   }
 }
 
-function renderRateChip(details: HTMLElement, onChange: () => void): void {
+function renderRateChip(canvas: HTMLCanvasElement, details: HTMLElement, label: string, on: boolean): void {
   let btn = details.querySelector<HTMLButtonElement>('.plan-preview-table-chip');
   if (!btn) {
     const row = document.createElement('div');
@@ -143,18 +144,21 @@ function renderRateChip(details: HTMLElement, onChange: () => void): void {
     btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'chart-legend-chip plan-preview-table-chip';
-    btn.textContent = COL_RATE;
     btn.addEventListener('click', () => {
-      writeEnabledOptional(!readEnabledOptional());
-      onChange();
+      const st = bound.get(canvas);
+      if (!st) return;
+      st.rate = !st.rate;
+      writeRateOn(st.rate);
+      st.redraw?.();
     });
     row.appendChild(btn);
     details.querySelector('summary')?.insertAdjacentElement('afterend', row);
   }
-  btn.setAttribute('aria-pressed', String(readEnabledOptional()));
+  btn.textContent = label;
+  btn.setAttribute('aria-pressed', String(on));
 }
 
-function renderPreviewTable(canvas: HTMLCanvasElement, r: PlanPreviewResponse, targetCoverage: number, hidden: ReadonlySet<string>): void {
+function renderPreviewTable(canvas: HTMLCanvasElement, r: PlanPreviewResponse, targetCoverage: number, view: Pick<Bound, 'hidden' | 'rate'>): void {
   const symbol = currencySymbol(r.currency);
   const $ = (v: number | null): string => formatCurrency(v, symbol, 2);
   const series: Array<[string, (s: PlanPreviewStep) => string]> = [
@@ -163,40 +167,40 @@ function renderPreviewTable(canvas: HTMLCanvasElement, r: PlanPreviewResponse, t
     [SERIES_SAVINGS, s => $(s.monthly_savings)],
     [SERIES_ON_DEMAND, s => $(r.baseline_on_demand_monthly! - s.on_demand_monthly!)],
   ];
-  const cols: Array<[string, (s: PlanPreviewStep) => string]> = series.filter(c => !hidden.has(c[0]));
+  const cols: Array<[string, (s: PlanPreviewStep) => string]> = series.filter(c => !view.hidden.has(c[0]));
   cols.push(
-    ['Commitment/month (upfront amortized)', s => $(s.commitment_monthly)],
-    ['Recurring/month', s => $(s.recurring_monthly)],
-    ['Upfront', s => $(s.upfront)],
+    ['Commitment/mo', s => $(s.commitment_monthly)],
+    ['Recurring/mo', s => $(s.recurring_monthly)],
+    ['Upfront to date', s => $(s.upfront)],
   );
-  if (readEnabledOptional()) cols.push([COL_RATE, s => (s.commitment_monthly === null ? $(null) : $(s.commitment_monthly / HOURS_PER_MONTH))]);
+  const rateLabel = rateColumnLabel(symbol);
+  if (view.rate) cols.push([rateLabel, s => (s.commitment_monthly === null ? $(null) : $(s.commitment_monthly / HOURS_PER_MONTH))]);
   cols.push(['Expires', s => (s.first_expiry ? formatDate(s.first_expiry) : $(null))]);
   renderChartTable(canvas, PLAN_PREVIEW_TABLE_ID, {
-    caption: 'Plan preview by step',
+    caption: 'Plan preview by step. Commitment/mo covers all commitments, upfront amortized.',
     columns: ['Date', ...cols.map(c => c[0]), 'Note'],
     rows: r.steps.map(s => [formatDate(s.date), ...cols.map(c => c[1](s)), planPreviewStepNotes(s).join(' ')]),
   });
   const details = document.getElementById(PLAN_PREVIEW_TABLE_ID);
-  if (details) {
-    details.querySelector('.chart-table-note')?.remove();
-    const note = document.createElement('p');
-    note.className = 'chart-table-note';
-    note.textContent = PLAN_PREVIEW_CASH_CAPTION;
-    details.appendChild(note);
-  }
-  if (details) renderRateChip(details, () => bound.get(canvas)?.redraw?.());
+  if (!details) return;
+  details.querySelector('.chart-table-note')?.remove();
+  const note = document.createElement('p');
+  note.className = 'chart-table-note';
+  note.textContent = PLAN_PREVIEW_CASH_CAPTION;
+  details.appendChild(note);
+  renderRateChip(canvas, details, rateLabel, view.rate);
 }
 
-function textAlternative(canvas: HTMLCanvasElement, r: PlanPreviewResponse, targetCoverage: number, hidden: ReadonlySet<string>): void {
+function textAlternative(canvas: HTMLCanvasElement, r: PlanPreviewResponse, targetCoverage: number, view: Pick<Bound, 'hidden' | 'rate'>): void {
   const first = r.steps[0]!;
   const last = r.steps[r.steps.length - 1]!;
   const symbol = currencySymbol(r.currency);
   setChartSummary(canvas, `Plan preview, ${r.steps.length} step${r.steps.length === 1 ? '' : 's'} from ${formatDate(first.date)} to ${formatDate(last.date)}. `
     + `Savings reach ${formatCurrency(last.monthly_savings, symbol)} per month at ${pct(last.achieved_percent!)} coverage. The table below lists every step.`);
-  renderPreviewTable(canvas, r, targetCoverage, hidden);
+  renderPreviewTable(canvas, r, targetCoverage, view);
 }
 
-interface Bound { hidden: ReadonlySet<string>; redraw: (() => void) | null; chart: Chart | null; legend: ChartLegendHandle | null; stopTheme: (() => void) | null; owner: PlanPreviewChartHandle | null }
+interface Bound { hidden: ReadonlySet<string>; rate: boolean; redraw: (() => void) | null; chart: Chart | null; legend: ChartLegendHandle | null; stopTheme: (() => void) | null; owner: PlanPreviewChartHandle | null }
 const bound = new WeakMap<HTMLCanvasElement, Bound>();
 
 function teardown(canvas: HTMLCanvasElement, state: Bound): void {
@@ -206,7 +210,7 @@ function teardown(canvas: HTMLCanvasElement, state: Bound): void {
   document.getElementById(PLAN_PREVIEW_TABLE_ID)?.remove();
   bound.delete(canvas);
   // A stale handle holding this state must find nothing left to release.
-  Object.assign(state, { hidden: new Set(), redraw: null, chart: null, legend: null, stopTheme: null, owner: null });
+  Object.assign(state, { hidden: new Set(), rate: false, redraw: null, chart: null, legend: null, stopTheme: null, owner: null });
 }
 
 /**
@@ -222,7 +226,7 @@ function teardown(canvas: HTMLCanvasElement, state: Bound): void {
 export function renderPlanPreviewChart(canvas: HTMLCanvasElement, legendHost: HTMLElement, response: PlanPreviewResponse, targetCoverage = 100): PlanPreviewChartHandle {
   const prior = bound.get(canvas);
   if (prior) prior.stopTheme?.();
-  const state: Bound = prior ?? { hidden: new Set(), redraw: null, chart: null, legend: null, stopTheme: null, owner: null };
+  const state: Bound = prior ?? { hidden: new Set(), rate: false, redraw: null, chart: null, legend: null, stopTheme: null, owner: null };
   const money = planPreviewMoneyAvailable(response);
   const handle: PlanPreviewChartHandle = {
     moneyAvailable: money,
@@ -242,13 +246,15 @@ export function renderPlanPreviewChart(canvas: HTMLCanvasElement, legendHost: HT
     state.chart = upsertChart(state.chart, canvas, planPreviewChartConfig(response, targetCoverage)! as ChartConfiguration);
     if (state.legend) state.legend.refresh(state.chart);
     else {
+      // Seeded from storage once; after that the in-memory state wins so blocked storage still works.
+      state.hidden = readHidden(PLAN_PREVIEW_LEGEND_KEY, SERIES_LABELS);
+      state.rate = readRateOn();
       state.legend = mountChartLegend(legendHost, state.chart, {
         label: 'Plan preview series', storageKey: PLAN_PREVIEW_LEGEND_KEY, onToggle: h => { state.hidden = h; state.redraw?.(); },
       });
     }
-    state.hidden = readHidden(PLAN_PREVIEW_LEGEND_KEY, SERIES_LABELS);
-    state.redraw = () => renderPreviewTable(canvas, response, targetCoverage, state.hidden);
-    textAlternative(canvas, response, targetCoverage, state.hidden);
+    state.redraw = () => renderPreviewTable(canvas, response, targetCoverage, state);
+    textAlternative(canvas, response, targetCoverage, state);
   };
   paint();
   state.stopTheme = onThemeChange(paint);

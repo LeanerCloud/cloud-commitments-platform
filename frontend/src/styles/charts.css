@@ -173,10 +173,9 @@
 .chart-table th[scope="row"],
 .chart-table thead th:first-child {
     text-align: left;
-}
-
-.chart-table th[scope="row"] {
-    background: none;
+    position: sticky;
+    left: 0;
+    background: var(--cudly-surface);
 }
 
 /* Inventory & Coverage -> Trends (issue #30): breakdown tables scroll
@@ -227,12 +226,12 @@
 /* Plan preview tiles (plan-preview-tiles.ts) and the cash-basis note under the table. */
 .plan-preview-tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
     gap: var(--cudly-sp-3);
     margin-bottom: var(--cudly-sp-3);
 }
 
-.plan-preview-tiles .kpi-tile-value { overflow-wrap: anywhere; }
+.plan-preview-tiles .kpi-tile-value { overflow-wrap: normal; text-wrap: balance; }
 
 .chart-table-note {
     margin: var(--cudly-sp-2) 0 0;

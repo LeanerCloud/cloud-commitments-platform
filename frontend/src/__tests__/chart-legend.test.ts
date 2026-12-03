@@ -72,6 +72,7 @@ describe('mountChartLegend', () => {
     chip(1).click();
     expect(onToggle).toHaveBeenCalledTimes(2);
     expect([...onToggle.mock.calls[1][0]]).toEqual([]);
+    expect([...onToggle.mock.calls[0][0]]).toEqual(['Lowest']);
     handle.refresh();
     handle.destroy();
     expect(onToggle).toHaveBeenCalledTimes(2);
