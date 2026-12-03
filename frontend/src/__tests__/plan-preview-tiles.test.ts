@@ -31,6 +31,17 @@ describe('planPreviewTiles', () => {
     expect(planPreviewTiles(ok({ steps })).some(t => t.kpi === 'upfront')).toBe(false);
   });
 
+  test('steps that buy nothing are not counted as purchases', () => {
+    const steps = okResponse.steps.map((s, i) => (i === 3 ? { ...s, no_purchase_reason: 'target_met' as const } : s));
+    const r = ok({ steps });
+    expect(value(r, 'steps')).toBe('3');
+    expect(value(r, 'last-purchase')).toBe('Dec 16, 2026');
+  });
+
+  test('the upfront tile uses the response currency symbol', () => {
+    expect(value(ok({ currency: 'EUR' }), 'upfront')).toBe('\u20AC67,200');
+  });
+
   test('no upfront and positive: the break-even is the first purchase date', () => {
     expect(value(ok({ break_even_date: okResponse.steps[0]!.date }), 'break-even')).toBe('Dec 2026');
   });
