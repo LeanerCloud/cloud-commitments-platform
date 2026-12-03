@@ -58,7 +58,7 @@ function summaryTexts(cap: number): SummaryTexts {
   const limit = formatCurrency(cap, '$', Number.isInteger(cap) ? 0 : 2);
   const off = globalState.kind === 'known' && !globalState.on;
   const unknown = globalState.kind === 'no-access' || globalState.kind === 'error';
-  if (off) return { summary: `Nothing buys while the global switch is off. Once it is on, this plan buys up to ${limit} per step.`, warning: '', showsDates: false };
+  if (off) return { summary: `Nothing buys automatically while the global switch is off. Once it is on, this plan buys up to ${limit} per step.`, warning: '', showsDates: false };
   const lead = `Will buy automatically up to ${limit} per step${unknown ? ' if the global switch is on' : ''}.`;
   const notice = wholeNumberInput('plan-notify-days', 1, 30);
   const shape = currentRampShape();

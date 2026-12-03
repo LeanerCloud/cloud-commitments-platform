@@ -274,6 +274,18 @@ describe('Savings Plans gate', () => {
     expect(api.createPlan).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['plan-notify-days', '3.0', 'Notification Days must be a whole number between 1 and 30'],
+    ['ramp-interval-days', '7.0', 'Ramp Interval Days must be a whole number between 1 and 365'],
+  ])('savePlan refuses %s %j with the shared parser: refused before any request', async (id, value, message) => {
+    chooseService('ec2');
+    chooseRamp('custom');
+    el<HTMLInputElement>(id).value = value;
+    await savePlan({ preventDefault: jest.fn() } as unknown as Event);
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error', message }));
+    expect(api.createPlan).not.toHaveBeenCalled();
+  });
+
   it('blocks a selection that includes a Savings Plans recommendation', () => {
     closePlanModal();
     openCreatePlanModal([{ id: 'r1', provider: 'aws', service: 'savings-plans-compute', term: 3, payment: 'no-upfront' }] as unknown as readonly api.Recommendation[]);

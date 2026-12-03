@@ -224,7 +224,7 @@ describe('armed summary', () => {
     configIs({ auto_purchase_enabled: false });
     await openArmed();
     chooseRamp('weekly-25pct');
-    expect(summary()).toBe('Nothing buys while the global switch is off. Once it is on, this plan buys up to $5,000 per step.');
+    expect(summary()).toBe('Nothing buys automatically while the global switch is off. Once it is on, this plan buys up to $5,000 per step.');
     expect(warning()).toBe('');
   });
 
@@ -258,7 +258,18 @@ describe('armed summary', () => {
       expect(hidden()).toBe(false);
     });
 
-    it('stay when the summary has no dates: global off, an edit, or no summary', async () => {
+    it('stay on an edit of an armed plan, whose summary states the limit only', async () => {
+      (api.getPlan as jest.Mock).mockResolvedValue({
+        id: 'plan-1', name: 'Saved', enabled: true, auto_purchase: true, max_step_commitment: 750, notification_days_before: 3,
+        services: { 'aws:ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
+        ramp_schedule: { type: 'weekly', percent_per_step: 25, step_interval_days: 7 },
+      });
+      await editPlan('plan-1');
+      expect(summary()).toBe('Will buy automatically up to $750 per step.');
+      expect(hidden()).toBe(false);
+    });
+
+    it('stay when the summary has no dates: global off or no summary', async () => {
       configIs({ auto_purchase_enabled: false });
       await openArmed();
       expect(hidden()).toBe(false);
