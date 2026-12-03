@@ -13,7 +13,7 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     page.on('requestfailed', request => errors.push(request.url()));
     page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
-    page.on('request', request => { if (request.url().includes('/api/') && request.method() !== 'GET') writes.push(request.url()); });
+    page.on('request', request => { if (request.url().includes('/api/') && request.method() !== 'GET' && !request.url().endsWith('/api/plans/preview')) writes.push(request.url()); });
     await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.fallback() : route.abort());
     await seedAuth(page);
     await mockApi(page);

@@ -38,6 +38,9 @@ for (const width of [1280, 390]) {
         expect(request.postDataJSON().count).toBe(1);
         scheduled = true;
         await route.fulfill({ json: { created: 1 } });
+      } else if (path.endsWith('/plans/preview')) {
+        // A read-only POST: not a plan write, and no recommendations here.
+        await route.fulfill({ json: { amount_status: 'no_recommendations', currency: 'USD', note: '', baseline_on_demand_monthly: null, steps: [], break_even_date: null, first_expiry: null } });
       } else if (request.method() === 'PUT' || request.method() === 'POST') {
         const body = request.postDataJSON() as Record<string, unknown>;
         writes.push(body);

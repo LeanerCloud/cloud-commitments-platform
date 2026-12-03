@@ -11,6 +11,8 @@ import { plansState } from './plansState';
 import { setupPlanAccountsSection, prefillAccountChips } from './planAccounts';
 import { updatePlanNameFromSchedule, wirePlanRangeInputs } from './planRanges';
 import { clearSaveRefusal } from './planSaveRefusal';
+import { buildPlanPreviewRequest } from './planRequest';
+import { setPlanPreviewState } from './planAutomationInfo';
 import { setupRampScheduleHandlers, syncCustomRampConfigToSelection } from './rampSchedule';
 
 // showSelectionGroups lists the groups of a mixed selection in place of the
@@ -55,7 +57,10 @@ export function openPlanForm(modal: HTMLElement, restartsFromToday = false): voi
     if (advanced?.contains(event.target as Node)) advanced.open = true;
   };
   form?.addEventListener('invalid', revealInvalid, true);
-  const disposePanel = host && form ? mountPlanEditorPanel(host, form, { restartsFromToday }) : undefined;
+  const disposePanel = host && form ? mountPlanEditorPanel(host, form, { restartsFromToday, preview: {
+    buildBody: buildPlanPreviewRequest, canPreview: () => canAccess('view', 'recommendations'),
+    isInProgress: () => plansState.editingInProgress, onState: setPlanPreviewState,
+  } }) : undefined;
   disposePlanEditor = () => {
     try { disposePanel?.(); }
     finally { form?.removeEventListener('invalid', revealInvalid, true); }
@@ -82,6 +87,7 @@ export function closePlanModal(): void {
   // closes — by Save, Cancel, or any other path — that moment is over.
   plansState.pendingPlanRecommendations = [];
   plansState.editingBoundPlan = false;
+  plansState.editingInProgress = false;
   plansState.editingServices = [];
   setPlanFieldsLocked(false, false);
   showSelectionGroups([]);
@@ -171,6 +177,7 @@ export function openCreatePlanModal(snapshot?: readonly api.Recommendation[]): v
   }
   showSelectionGroups(groups.length > 1 ? groups.map((g) => describeGroup(g, g.recommendation_ids.length)) : []);
   plansState.editingBoundPlan = false;
+  plansState.editingInProgress = false;
   plansState.editingServices = [];
   setPlanFieldsLocked(hasSelection, false);
 
@@ -220,6 +227,7 @@ export function openNewPlanModal(): void {
   // recs. See #273 CR.
   plansState.pendingPlanRecommendations = [];
   plansState.editingBoundPlan = false;
+  plansState.editingInProgress = false;
   plansState.editingServices = [];
   setPlanFieldsLocked(false, false);
   showSelectionGroups([]);

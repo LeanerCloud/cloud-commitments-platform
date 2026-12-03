@@ -64,6 +64,20 @@ are the full record until the next release.
 
 ### Added
 
+- The Create purchase plan dialog now previews the plan as you edit it, for users
+  who can view recommendations: tiles (steps, first and last purchase, effective
+  savings rate, upfront, projected break-even, first expiry), a chart of coverage,
+  monthly savings and usage still on-demand with a keyboard-operable legend, and a
+  "View as table" disclosure. Amounts are estimated from current recommendations;
+  when they cannot be priced (no matching recommendations, missing on-demand price,
+  mixed or unknown currency, nothing to buy at the coverage target) or the plan is
+  already in progress, the panel shows the reason beside the coverage-only
+  staircase. Saving works the same without the permission. The armed summary now
+  quotes the preview's first purchase date, and the Automation card notes a step
+  that commits more than the automatic buying limit, or recommendations priced in
+  a currency the USD limit cannot judge. Without a preview, the fallback staircase
+  counts its dates with the scheduler's rule, so the form never shows two sets of
+  dates.
 - Purchase modal: when the Archera integration is configured, an EC2 Instance
   Savings Plan row at 100% capacity has a "Check Archera quote" button. It
   shows Archera's figures for the row you are buying, as of the last refresh,

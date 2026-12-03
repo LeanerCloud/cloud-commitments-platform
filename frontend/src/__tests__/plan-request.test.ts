@@ -4,6 +4,8 @@ import { openNewPlanModal, closePlanModal, setupPlanHandlers, _resetRampHandlers
 import { plansState } from '../plansflow/plansState';
 import { updatePlanAccountIdsField } from '../plansflow/planAccounts';
 import { buildPlanRequest } from '../plansflow/planRequest';
+import { editPlan } from '../plansflow/planEdit';
+import * as api from '../api';
 import * as state from '../state';
 
 jest.mock('../api', () => ({
@@ -93,5 +95,24 @@ describe('buildPlanRequest', () => {
   it.each([['plan-coverage', '101'], ['plan-coverage', '1.5'], ['plan-coverage', ''], ['plan-notify-days', '0'], ['plan-notify-days', '31']])('refuses %s=%j', (id, value) => {
     set(id, value);
     expect(buildPlanRequest({ preview: true }).ok).toBe(false);
+  });
+});
+
+describe('editingInProgress', () => {
+  const saved = (ramp: Record<string, unknown>) => ({
+    id: 'plan-1', name: 'Saved', enabled: true, auto_purchase: false, notification_days_before: 3,
+    services: { 'aws:ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
+    ramp_schedule: { type: 'weekly', percent_per_step: 25, step_interval_days: 7, ...ramp },
+  });
+  it.each([
+    ['a step already bought', { current_step: 1 }, true],
+    ['a bound plan', { allocation_mode: 'bound_groups' }, true],
+    ['a plan not started', { current_step: 0 }, false],
+  ])('is %s: %s', async (_name, ramp, expected) => {
+    (api.getPlan as jest.Mock).mockResolvedValue(saved(ramp));
+    await editPlan('plan-1');
+    expect(plansState.editingInProgress).toBe(expected);
+    closePlanModal();
+    expect(plansState.editingInProgress).toBe(false);
   });
 });

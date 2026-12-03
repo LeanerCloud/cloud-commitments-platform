@@ -5,6 +5,7 @@ import type { PlannedPurchase, Recommendation } from '../api';
 export const plansState: {
   pendingPlanRecommendations: Recommendation[];
   editingBoundPlan: boolean;
+  editingInProgress: boolean;
   editingServices: string[];
   planAccountsLoad: Promise<void>;
   planModalEpoch: number;
@@ -28,6 +29,8 @@ export const plansState: {
   // editingBoundPlan is true while the modal edits a plan bound to selected
   // recommendations (#1746). Its service fields are read-only and never sent.
   editingBoundPlan: false,
+  // True while the modal edits a plan that already bought a step or is bound: the preview does not price those (O5).
+  editingInProgress: false,
   // The service slugs of the plan being edited, for a plan whose service select cannot show them (several services).
   editingServices: [],
   // Settles when the account chips of the most recently opened plan modal are loaded.
