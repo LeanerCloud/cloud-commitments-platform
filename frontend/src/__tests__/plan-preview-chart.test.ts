@@ -1,7 +1,7 @@
 import { Chart } from 'chart.js';
 import type { PlanPreviewResponse, PlanPreviewStep } from '../api/types-plans-history';
 import {
-  PLAN_PREVIEW_LEGEND_KEY, PLAN_PREVIEW_TABLE_ID, SERIES_ACHIEVED, SERIES_ON_DEMAND, SERIES_RAMP, SERIES_SAVINGS,
+  COL_RATE, PLAN_PREVIEW_LEGEND_KEY, PLAN_PREVIEW_TABLE_ID, PLAN_PREVIEW_TABLE_KEY, SERIES_ACHIEVED, SERIES_ON_DEMAND, SERIES_RAMP, SERIES_SAVINGS,
   planPreviewChartConfig, planPreviewStepNotes, renderPlanPreviewChart,
 } from '../plan-preview-chart';
 import * as chartUtils from '../modules/chart-utils';
@@ -133,8 +133,9 @@ describe('ok response', () => {
     const rows = (): Element[] => Array.from(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} tbody tr`));
     expect(rows()).toHaveLength(4);
     expect(document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} thead`)!.textContent).toContain(SERIES_ON_DEMAND);
-    // date, achieved, ramp (25% of a target of 80), savings, still on-demand, note
-    expect(Array.from(rows()[0]!.children).map(c => c.textContent)).toEqual(['Dec 9, 2026', '20%', '20%', '$600.00', '$8,000.00', '']);
+    // date, achieved, ramp (25% of a target of 80), savings, still on-demand, commitment, recurring, upfront, expires, note
+    expect(Array.from(rows()[0]!.children).map(c => c.textContent)).toEqual(
+      ['Dec 9, 2026', '20%', '20%', '$600.00', '$8,000.00', '$1,400.00', '$0.00', '$16,800.00', 'Dec 9, 2027', '']);
     render(canvas, host, ok(), 100);
     expect(rows()[0]!.children[2]!.textContent).toBe('25%');
   });
@@ -145,6 +146,62 @@ describe('ok response', () => {
     const head = document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} thead`)!.textContent!;
     expect(head).not.toContain(SERIES_SAVINGS);
     expect(head).toContain(SERIES_ON_DEMAND);
+  });
+
+  test('the table follows legend toggles live and the extra columns stay', () => {
+    render(canvas, host, ok());
+    const head = (): string[] => Array.from(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} thead th`)).map(t => t.textContent!);
+    expect(head()).toEqual(['Date', ...ALL, 'Commitment/month (upfront amortized)', 'Recurring/month', 'Upfront', 'Expires', 'Note']);
+    chips()[2]!.click();
+    expect(head()).not.toContain(SERIES_SAVINGS);
+    expect(head()).toContain('Recurring/month');
+    chips()[2]!.click();
+    expect(head()).toContain(SERIES_SAVINGS);
+  });
+
+  test('toggling after a re-render uses the current response', () => {
+    render(canvas, host, ok());
+    render(canvas, host, ok({ steps: okResponse.steps.slice(0, 2) }));
+    chips()[0]!.click();
+    expect(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} tbody tr`)).toHaveLength(2);
+    expect(document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} thead`)!.textContent).not.toContain(SERIES_ACHIEVED);
+  });
+
+  describe('committed $/h column', () => {
+    const rate = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('.plan-preview-table-chip')!;
+    const head = (): string => document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} thead`)!.textContent!;
+    const col = (): string[] => {
+      const i = Array.from(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} thead th`)).findIndex(t => t.textContent === COL_RATE);
+      return Array.from(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} tbody tr`)).map(r => r.children[i]!.textContent!);
+    };
+
+    test('is off by default, with its own chip and the full label', () => {
+      render(canvas, host, ok());
+      expect(head()).not.toContain('$/h');
+      expect(rate().textContent).toBe(COL_RATE);
+      expect(rate().getAttribute('aria-pressed')).toBe('false');
+      expect(host.querySelectorAll('button')).toHaveLength(4);
+      expect(live().data.datasets).toHaveLength(4);
+    });
+
+    test('the chip adds the column as commitment / 730 and persists', () => {
+      render(canvas, host, ok());
+      rate().click();
+      expect(rate().getAttribute('aria-pressed')).toBe('true');
+      expect(col()).toEqual(['$1.92', '$3.84', '$5.75', '$7.67']);
+      expect(store.get(PLAN_PREVIEW_TABLE_KEY)).toBe(JSON.stringify([COL_RATE]));
+      render(canvas, host, ok());
+      expect(head()).toContain(COL_RATE);
+      rate().click();
+      expect(head()).not.toContain('$/h');
+    });
+
+    test('a stored choice is restored on mount', () => {
+      store.set(PLAN_PREVIEW_TABLE_KEY, JSON.stringify([COL_RATE]));
+      render(canvas, host, ok());
+      expect(head()).toContain(COL_RATE);
+      expect(rate().getAttribute('aria-pressed')).toBe('true');
+    });
   });
 
   test('tick labels carry the year only across years; the tail is 10% of a long span; the end point has no marker', () => {
