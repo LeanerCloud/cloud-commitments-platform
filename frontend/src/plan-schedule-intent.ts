@@ -1,4 +1,5 @@
 import { suggestedPurchaseStartDate } from './lib/calendar-date';
+import { stepDayOffsets, utcDayFrom } from './lib/plan-step-dates';
 
 export interface PlanScheduleIntentInput {
   name: string;
@@ -17,7 +18,11 @@ export function integer(value: string, label: string, min: number, max: number):
   return parsed;
 }
 
-export function buildLocalScheduleIntent(input: PlanScheduleIntentInput): { coverage: number; notificationDays: number; dates: string[]; shares: number[] } {
+/**
+ * `datesFrom: 'scheduler'` counts the dates with the scheduler's own rule (steps 1 and 2 only `notice` days apart),
+ * the rule the armed summary and the preview use. The default is the even grid the draggable-dates mode edits.
+ */
+export function buildLocalScheduleIntent(input: PlanScheduleIntentInput, datesFrom: 'grid' | 'scheduler' = 'grid'): { coverage: number; notificationDays: number; dates: string[]; shares: number[] } {
   const coverage = integer(input.coverage, 'Target coverage', 0, 100);
   const notice = integer(input.notificationDays, 'Notification days', 1, 30);
   // Mirrors presets/shares in internal/config/types.go and custom
@@ -29,6 +34,8 @@ export function buildLocalScheduleIntent(input: PlanScheduleIntentInput): { cove
   const interval = preset?.[1] ?? integer(input.intervalDays, 'Interval days', 1, 365);
   const count = Math.floor(100 / percent);
   const start = Date.parse(`${suggestedPurchaseStartDate(notice)}T00:00:00Z`);
-  const dates = Array.from({ length: count }, (_, index) => new Date(start + index * interval * 86_400_000).toISOString().slice(0, 10));
+  const dates = datesFrom === 'scheduler'
+    ? stepDayOffsets({ immediate: input.preset === 'immediate', intervalDays: interval, steps: count }, notice, count).map(offset => utcDayFrom(new Date(), offset))
+    : Array.from({ length: count }, (_, index) => new Date(start + index * interval * 86_400_000).toISOString().slice(0, 10));
   return { coverage, notificationDays: notice, dates, shares: dates.map((_, index) => Math.min(100, (index + 1) * percent)) };
 }

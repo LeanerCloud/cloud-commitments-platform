@@ -1,4 +1,4 @@
-import { firstStepDates, stepsAreCompressed, type RampTiming } from '../lib/plan-step-dates';
+import { firstStepDates, stepDayOffsets, stepsAreCompressed, type RampTiming } from '../lib/plan-step-dates';
 
 const NOW = new Date('2026-12-03T10:30:00Z');
 const DAY = 86_400_000;
@@ -71,5 +71,16 @@ describe('stepsAreCompressed', () => {
     ['one-step custom', custom(7, 1), 3, false],
   ])('%s: %s', (_name, ramp, notice, compressed) => {
     expect(stepsAreCompressed(ramp, firstStepDates(ramp, notice, NOW))).toBe(compressed);
+  });
+});
+
+describe('stepDayOffsets', () => {
+  it.each([
+    ['weekly, notify 3: steps 3+ return to the interval grid', WEEKLY, 3, [7, 10, 14, 21]],
+    ['monthly, notify 3', { ...MONTHLY, steps: 4 }, 3, [30, 33, 60, 90]],
+    ['weekly, notify 10: every step waits the notice', WEEKLY, 10, [10, 20, 30, 40]],
+    ['immediate has one step whatever the count', { ...IMMEDIATE, steps: 4 }, 3, [3]],
+  ])('%s', (_name, ramp, notice, expected) => {
+    expect(stepDayOffsets(ramp, notice, ramp.steps)).toEqual(expected);
   });
 });

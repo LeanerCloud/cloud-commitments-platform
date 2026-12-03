@@ -117,7 +117,7 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   const build = (announce = true): void => {
     if (gestureFrame) return;
     try {
-      const intent = buildLocalScheduleIntent(readPlanScheduleInput(form));
+      const intent = buildLocalScheduleIntent(readPlanScheduleInput(form), editable ? 'grid' : 'scheduler');
       state = createEditorDraft({ kind: 'create', totalSteps: intent.dates.length, shares: intent.shares, dates: intent.dates });
       coverage = intent.coverage; dirty = null; rebuild.hidden = true;
       if (editable) error('');

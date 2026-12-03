@@ -39,3 +39,9 @@ test('uses UTC calendar dates across a year boundary', () => {
   expect(suggestedPurchaseStartDate(3)).toBe('2027-01-05');
   expect(buildLocalScheduleIntent(draft).dates[0]).toBe('2027-01-05');
 });
+
+test('scheduler dates keep steps 1 and 2 only the notice apart, then return to the interval grid', () => {
+  jest.setSystemTime(new Date('2026-10-15T23:59:00Z'));
+  expect(buildLocalScheduleIntent({ ...draft, preset: 'weekly-25pct' }, 'scheduler').dates).toEqual(['2026-10-22', '2026-10-25', '2026-10-29', '2026-11-05']);
+  expect(buildLocalScheduleIntent({ ...draft, preset: 'immediate' }, 'scheduler').dates).toEqual(['2026-10-18']);
+});

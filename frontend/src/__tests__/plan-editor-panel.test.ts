@@ -115,12 +115,12 @@ describe('display-only default (Create dates are not saved yet)', () => {
     expect(host.querySelectorAll('[data-preview-step]')).toHaveLength(0);
     expect(summary().textContent).toContain('Target coverage must be a whole number');
     expect(caption().hidden).toBe(true); expect(region().hidden).toBe(true);
-    expect(status().textContent).toBe('Target 80% in 3 steps, 2026-10-20 to 2026-11-03 (UTC)');
+    expect(status().textContent).toBe('Target 80% in 3 steps, 2026-10-22 to 2026-10-29 (UTC)');
     setting('plan-coverage', '150', ['input']); expect(host.querySelectorAll('[data-preview-step]')).toHaveLength(0);
     setting('plan-coverage', '70', ['input']);
     expect(host.querySelectorAll('[data-preview-step]')).toHaveLength(3);
     expect(host.querySelector('[data-preview-step="2"]')?.getAttribute('aria-label')).toContain('target 69.3%');
-    expect(summary().textContent).toBe('Target 70% in 3 steps, 2026-10-20 to 2026-11-03 (UTC)');
+    expect(summary().textContent).toBe('Target 70% in 3 steps, 2026-10-22 to 2026-10-29 (UTC)');
     expect(caption().hidden).toBe(false); expect(region().hidden).toBe(false);
   });
   test('a ramp radio change rebuilds after an invalid start', () => {
@@ -146,7 +146,7 @@ describe('display-only default (Create dates are not saved yet)', () => {
     expect(status().getAttribute('role')).toBe('status'); expect(status().getAttribute('aria-live')).toBe('polite');
     expect(host.querySelectorAll('[role=status], [aria-live]')).toHaveLength(1);
     expect(summary().getAttribute('aria-live')).toBeNull(); expect(status().classList.contains('sr-only')).toBe(true);
-    const initial = 'Target 80% in 3 steps, 2026-10-20 to 2026-11-03 (UTC)';
+    const initial = 'Target 80% in 3 steps, 2026-10-22 to 2026-10-29 (UTC)';
     expect(summary().textContent).toBe(initial); expect(status().textContent).toBe(initial);
     expect(host.querySelector('[data-editor="error"]')?.getAttribute('role')).toBeNull();
     expect(region().getAttribute('role')).toBe('region'); expect(region().getAttribute('aria-describedby')).toBe(summary().id);
