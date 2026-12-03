@@ -92,6 +92,20 @@ are the full record until the next release.
   than Immediate, steps 1 and 2 are only about the notify days apart. This is
   a known issue and will be tracked in a separate issue.
 
+- The plan form now shows, while a plan would buy automatically, "Will buy
+  automatically up to $X per step" with the date of the first purchase, and warns
+  when steps 1 and 2 of a ramp other than Immediate land closer together than the
+  ramp interval (they are only about the notify days apart, the known issue noted
+  above); on an edit it states the limit only, because the saved schedule keeps
+  its own dates. The Automation card also says whether the global Auto-Purchase
+  switch is on, and when 4-eyes approval is on that each step waits for a second
+  approver. If the server refuses to arm Auto-Purchase (403), for example for a
+  purchaser whose permission is limited to some accounts, the message now appears
+  inside the Automation card; on a new plan, "Save as manual plan" saves it with
+  Auto-Purchase off, keeping the limit. A plan with Auto-Purchase on and no
+  limit shows "Auto-Purchase on, no limit: will not buy" on its card, and
+  enabling a disabled one explains on the card that a limit is needed.
+
 - The legend of the "Potential savings range per service" chart on Home can
   now be used with the keyboard, and this browser remembers which layers you
   hid.
