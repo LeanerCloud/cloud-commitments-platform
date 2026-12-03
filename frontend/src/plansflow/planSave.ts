@@ -5,7 +5,8 @@ import type { ApiError } from '../api/types';
 import { groupSelection } from '../lib/plan-groups';
 import { plansState } from './plansState';
 import { loadPlans } from './planCards';
-import { parsePlanStepCap, planAutomationBlocks, SAVINGS_PLANS_RAMP_MESSAGE } from './planRanges';
+import { parsePlanStepCap, planAutomationBlocks, SAVINGS_PLANS_RAMP_MESSAGE, syncPlanAutomation } from './planRanges';
+import { clearSaveRefusal, showCapRefused, showSaveRefusal } from './planSaveRefusal';
 import { editPlan } from './planEdit';
 import { closePlanModal } from './planModal';
 
@@ -22,13 +23,32 @@ function duplicatePlanId(error: unknown): string | null {
   return typeof id === 'string' && id !== '' ? id : null;
 }
 
+const AUTO_PURCHASE_REQUIRES_CAP = 'auto_purchase_requires_cap';
+
 /**
  * Save plan (create or update)
  */
 export async function savePlan(e: Event): Promise<void> {
   e.preventDefault();
+  await submitPlan(false);
+}
+
+/** Re-submit a create the server refused to arm, with Auto-Purchase off and everything else as the form now holds it. */
+export async function savePlanAsManual(): Promise<void> {
+  // On edit a retry with Auto-Purchase off could silently disarm a live plan, so only a create may do it.
+  if ((document.getElementById('plan-id') as HTMLInputElement).value !== '') return;
+  await submitPlan(true);
+}
+
+async function submitPlan(asManual: boolean): Promise<void> {
   // A double click or Enter+click must not send a second create (issue #1734).
   if (savingPlan) return;
+  if (!asManual) clearSaveRefusal();
+  if (asManual) {
+    const box = document.getElementById('plan-auto-purchase') as HTMLInputElement | null;
+    if (box) box.checked = false;
+    syncPlanAutomation();
+  }
 
   const planId = (document.getElementById('plan-id') as HTMLInputElement).value;
   const rampScheduleRadio = document.querySelector<HTMLInputElement>('input[name="ramp-schedule"]:checked');
@@ -69,7 +89,7 @@ export async function savePlan(e: Event): Promise<void> {
     return;
   }
 
-  const autoPurchase = (document.getElementById('plan-auto-purchase') as HTMLInputElement).checked;
+  const autoPurchase = !asManual && (document.getElementById('plan-auto-purchase') as HTMLInputElement).checked;
   let maxStepCommitment: number | null;
   const capInput = document.getElementById('plan-max-step-commitment') as HTMLInputElement | null;
   try {
@@ -170,10 +190,20 @@ export async function savePlan(e: Event): Promise<void> {
 
     closePlanModal();
     await loadPlans();
-    showToast({ message: planId ? 'Plan updated successfully' : 'Plan created successfully', kind: 'success', timeout: 5_000 });
+    showToast({ message: planId ? 'Plan updated successfully' : asManual ? 'Plan created as a manual plan: Auto-Purchase is off' : 'Plan created successfully', kind: 'success', timeout: 5_000 });
   } catch (error) {
     console.error('Failed to save plan:', error);
-    const err = error as Error;
+    const err = error as ApiError;
+    // The arm refusal has no error code, so it is recognised by what was asked: a 403 on an armed request, or on the retry.
+    const armed = plan.enabled && plan.auto_purchase && plan.max_step_commitment !== null;
+    if (err.status === 403 && (armed || asManual)) {
+      showSaveRefusal(err.message, !asManual && planId === '');
+      return;
+    }
+    if (err.status === 400 && err.details?.['code'] === AUTO_PURCHASE_REQUIRES_CAP) {
+      showCapRefused();
+      return;
+    }
     const existingId = duplicatePlanId(error);
     showToast({
       message: `Failed to save plan: ${err.message}`,
@@ -204,5 +234,7 @@ export function refreshPlanSaveButtonState(): void {
   const hasAccounts = plansState.planSelectedAccounts.length > 0;
   const [automationBlock] = planAutomationBlocks();
   submitBtn.disabled = !hasAccounts || savingPlan || automationBlock !== undefined;
+  const manualBtn = document.getElementById('plan-save-manual') as HTMLButtonElement | null;
+  if (manualBtn) manualBtn.disabled = savingPlan;
   submitBtn.title = savingPlan ? 'Saving…' : !hasAccounts ? 'Select at least one Target Account to save the plan' : automationBlock ?? '';
 }

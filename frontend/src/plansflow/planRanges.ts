@@ -4,6 +4,7 @@ import { plansState } from './plansState';
 import { refreshPlanSaveButtonState } from './planSave';
 import { PRESET_RAMPS } from './planModel';
 import { refreshPlanAutomationState, renderAutomationInfo } from './planAutomationInfo';
+import { clearSaveRefusal } from './planSaveRefusal';
 
 /**
  * Generate a plan name based on the selected ramp schedule
@@ -145,6 +146,12 @@ export function wireRangeInput(inputId: string, min: number, max: number): void 
  * Called every time the plan modal opens so validation is active for both
  * the create and edit flows.
  */
+// An edit to any control the refusal was about makes it stale.
+function onAutomationEdit(): void {
+  clearSaveRefusal();
+  syncPlanAutomation();
+}
+
 export function wirePlanRangeInputs(): void {
   wireRangeInput('plan-coverage', 0, 100);
   wireRangeInput('ramp-step-percent', 1, 100);
@@ -158,8 +165,8 @@ export function wirePlanRangeInputs(): void {
   for (const control of controls) {
     if (!control || control.dataset['automationWired']) continue;
     control.dataset['automationWired'] = '1';
-    control.addEventListener('input', syncPlanAutomation);
-    control.addEventListener('change', syncPlanAutomation);
+    control.addEventListener('input', onAutomationEdit);
+    control.addEventListener('change', onAutomationEdit);
   }
   syncPlanAutomation();
   void refreshPlanAutomationState();

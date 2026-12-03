@@ -10,6 +10,7 @@ import { clearPlanDraft } from '../lib/plan-form-draft';
 import { plansState } from './plansState';
 import { setupPlanAccountsSection, prefillAccountChips } from './planAccounts';
 import { updatePlanNameFromSchedule, wirePlanRangeInputs } from './planRanges';
+import { clearSaveRefusal } from './planSaveRefusal';
 import { setupRampScheduleHandlers, syncCustomRampConfigToSelection } from './rampSchedule';
 
 // showSelectionGroups lists the groups of a mixed selection in place of the
@@ -44,6 +45,7 @@ export function setPlanFieldsLocked(service: boolean, coverage: boolean): void {
 let disposePlanEditor: (() => void) | undefined;
 export function openPlanForm(modal: HTMLElement, restartsFromToday = false): void {
   plansState.planModalEpoch++;
+  clearSaveRefusal();
   renderPlanFiltersNotice(modal.querySelector<HTMLElement>('#plan-filters-notice'), undefined);
   disposePlanEditor?.(); disposePlanEditor = undefined;
   const host = modal.querySelector<HTMLElement>('#plan-editor-panel'), form = modal.querySelector<HTMLFormElement>('#plan-form');
@@ -67,6 +69,7 @@ export function openPlanForm(modal: HTMLElement, restartsFromToday = false): voi
 export function closePlanModal(): void {
   plansState.planAutomationRead += 1;
   plansState.planModalEpoch++;
+  clearSaveRefusal();
   // Save, Cancel and every other close end the edit: nothing left to restore.
   if (plansState.planDraftTimer) clearTimeout(plansState.planDraftTimer);
   plansState.planDraftTimer = null;

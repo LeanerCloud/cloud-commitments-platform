@@ -342,6 +342,12 @@ label.ramp-option {
 #plan-modal .plan-armed-summary p { margin: 0; }
 #plan-modal .plan-armed-summary p + p { margin-top: var(--cudly-sp-1); }
 #plan-modal .plan-armed-warning { color: var(--cudly-warn-fg); }
+#plan-save-refusal { margin: var(--cudly-sp-3) 0 0; padding: var(--cudly-sp-3); border: 1px solid var(--cudly-error); border-radius: var(--cudly-r-md); background: var(--cudly-error-bg); }
+#plan-save-refusal.hidden { display: none; }
+#plan-save-refusal:focus-visible { outline: none; box-shadow: var(--cudly-focus-ring); }
+#plan-save-refusal > p { margin: 0; font-size: var(--cudly-fs-sm); }
+#plan-save-refusal > p + p, #plan-save-refusal > button { margin-top: var(--cudly-sp-2); }
+#plan-save-refusal > .hidden { display: none; }
 .plan-nw { white-space: nowrap; }
 .plan-automation-enabled input:focus-visible + .slider { box-shadow: var(--cudly-focus-ring); }
 .plan-automation-enabled { display: flex; align-items: center; justify-content: flex-start; gap: var(--cudly-sp-3); margin-top: var(--cudly-sp-3); }

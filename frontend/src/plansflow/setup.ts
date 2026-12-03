@@ -1,6 +1,7 @@
 import * as state from '../state';
 import { loadPlans } from './planCards';
 import { schedulePlanDraftSave } from './planDraft';
+import { savePlanAsManual } from './planSave';
 
 // Unsubscribe handles kept at module scope so setupPlanHandlers stays
 // idempotent: calling it more than once (e.g. in tests or after HMR)
@@ -36,6 +37,11 @@ export function setupPlanHandlers(): void {
   document.addEventListener('visibilitychange', _onVisible);
 
   const planForm = document.getElementById('plan-form');
+  const manualSave = document.getElementById('plan-save-manual');
+  if (manualSave && !manualSave.dataset['wired']) {
+    manualSave.dataset['wired'] = '1';
+    manualSave.addEventListener('click', () => void savePlanAsManual());
+  }
   planForm?.addEventListener('input', schedulePlanDraftSave);
   planForm?.addEventListener('change', schedulePlanDraftSave);
 
