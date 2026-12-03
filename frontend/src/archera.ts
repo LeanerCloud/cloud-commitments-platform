@@ -343,7 +343,7 @@ function appendArcheraEducationBody(root: HTMLElement): void {
   const nonGating = document.createElement('p');
   nonGating.textContent =
     'CUDly works fully without Archera Insurance. Every feature ' +
-    '(recommendations, scheduling, plans, the dashboard) operates identically ' +
+    '(recommendations, scheduling, laddering, the dashboard) operates identically ' +
     'whether or not you enroll. If you do enroll, you have 7 days from each ' +
     'purchase to sign up at Archera. The flow is lightweight:';
   root.appendChild(nonGating);

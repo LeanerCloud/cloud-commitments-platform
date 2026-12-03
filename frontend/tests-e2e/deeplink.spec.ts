@@ -32,7 +32,7 @@ const ROUTES: RouteCase[] = [
   { url: '/', tab: 'home', title: 'CUDly — Home', canonical: '/home' },
   { url: '/home', tab: 'home', title: 'CUDly — Home', canonical: '/home' },
   { url: '/opportunities', tab: 'opportunities', title: 'CUDly — Opportunities', canonical: '/opportunities' },
-  { url: '/plans', tab: 'plans', title: 'CUDly — Plans', canonical: '/plans' },
+  { url: '/plans', tab: 'plans', title: 'CUDly — Laddering', canonical: '/plans' },
   { url: '/purchases', tab: 'purchases', title: 'CUDly — Purchases', canonical: '/purchases' },
 
   // Inventory and Admin carry a sub-tab segment. The initial replaceState must

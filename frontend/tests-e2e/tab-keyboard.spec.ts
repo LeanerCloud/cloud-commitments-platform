@@ -30,7 +30,7 @@ test('the sidebar is page links with aria-current, not ARIA tabs', async ({ page
   await expect(page.getByRole('tablist', { name: 'Main navigation' })).toHaveCount(0);
   await expect(nav.locator('[aria-current="page"]')).toHaveAttribute('data-tab', 'home');
 
-  await nav.getByRole('link', { name: 'Plans', exact: true }).click();
+  await nav.getByRole('link', { name: 'Laddering', exact: true }).click();
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
   await expect(nav.locator('[aria-current="page"]')).toHaveAttribute('data-tab', 'plans');
 });

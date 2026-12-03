@@ -30,7 +30,7 @@ interface TabMeta {
 const TABS: Record<string, TabMeta> = {
   home: { title: 'CUDly — Home' },
   opportunities: { title: 'CUDly — Opportunities' },
-  plans: { title: 'CUDly — Plans' },
+  plans: { title: 'CUDly — Laddering' },
   purchases: { title: 'CUDly — Purchases' },
   inventory: { title: 'CUDly — Inventory & Coverage' },
   admin: { title: 'CUDly — Admin' },

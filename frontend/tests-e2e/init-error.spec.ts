@@ -43,5 +43,5 @@ test('a failed /api/auth/me shows an error state instead of a silent Home page',
 
   await expect(page.locator('.tab-content.active#plans-tab')).toBeVisible();
   await expect(page.locator('#init-error')).toHaveCount(0);
-  await expect(page).toHaveTitle('CUDly — Plans');
+  await expect(page).toHaveTitle('CUDly — Laddering');
 });
