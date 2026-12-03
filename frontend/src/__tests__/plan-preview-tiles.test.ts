@@ -14,11 +14,21 @@ describe('planPreviewTiles', () => {
   test('all-upfront fixture: break-even month, first expiry and last-step savings rate', () => {
     const tiles = planPreviewTiles(ok());
     expect(tiles.map(t => [t.label, t.value])).toEqual([
+      ['Steps', '4'],
+      ['First purchase', 'Dec 9, 2026'],
+      ['Last purchase', 'Dec 23, 2026'],
+      ['Effective savings rate', '30.0%'],
+      ['Upfront', '$67,200'],
       ['Projected break-even', 'Oct 2027'],
       ['First expiry', 'Dec 9, 2027'],
-      ['Effective savings rate', '30.0%'],
     ]);
-    expect(tiles[0]!.title).toMatch(/first purchase date/);
+    expect(tiles.find(t => t.kpi === 'break-even')!.title).toMatch(/first purchase date/);
+  });
+
+  test('the upfront tile is the running total after the last step, and absent without upfront', () => {
+    expect(value(ok(), 'upfront')).toBe('$67,200');
+    const steps = okResponse.steps.map(s => ({ ...s, upfront: 0 }));
+    expect(planPreviewTiles(ok({ steps })).some(t => t.kpi === 'upfront')).toBe(false);
   });
 
   test('no upfront and positive: the break-even is the first purchase date', () => {
@@ -58,7 +68,7 @@ describe('renderPlanPreviewTiles', () => {
     const host = document.createElement('div');
     host.textContent = 'stale';
     renderPlanPreviewTiles(host, ok());
-    expect(host.querySelectorAll('.kpi-tile')).toHaveLength(3);
+    expect(host.querySelectorAll('.kpi-tile')).toHaveLength(7);
     expect(host.textContent).not.toContain('stale');
     expect((host.querySelector('[data-kpi="break-even"]') as HTMLElement).title).toMatch(/cash basis/i);
     renderPlanPreviewTiles(host, noMoney('nothing_to_buy'));

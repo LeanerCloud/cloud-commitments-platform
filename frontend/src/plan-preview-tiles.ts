@@ -1,7 +1,7 @@
 import type { PlanPreviewResponse } from './api/types-plans-history';
 import { buildKpiTile } from './lib/kpi-tile';
-import { formatDate } from './utils';
-import { planPreviewMoneyAvailable } from './plan-preview-chart';
+import { formatCurrency, formatDate } from './utils';
+import { currencySymbol, planPreviewMoneyAvailable } from './plan-preview-chart';
 
 export const BREAK_EVEN_NONE = 'Not within the term';
 const BREAK_EVEN_RULE = 'Cash basis. With no upfront cost it is the first purchase date when the covered on-demand cost exceeds the recurring cost; otherwise it is the first month from which cumulative net cash stays at or above zero.';
@@ -16,10 +16,16 @@ export function planPreviewTiles(r: PlanPreviewResponse): PlanPreviewTile[] {
   if (!planPreviewMoneyAvailable(r)) return [];
   const last = r.steps[r.steps.length - 1]!;
   const rate = last.on_demand_monthly! > 0 ? last.monthly_savings! / last.on_demand_monthly! * 100 : null;
+  const first = r.steps[0]!;
+  const upfront = last.upfront ?? 0;
   return [
+    { kpi: 'steps', label: 'Steps', value: String(r.steps.length), title: 'Purchases in the ramp.' },
+    { kpi: 'first-purchase', label: 'First purchase', value: formatDate(first.date), title: 'UTC. Estimated from the notice period and the ramp interval.' },
+    { kpi: 'last-purchase', label: 'Last purchase', value: formatDate(last.date), title: 'UTC. Assumes each step completes on its date.' },
+    { kpi: 'effective-rate', label: 'Effective savings rate', value: rate === null ? '-' : `${rate.toFixed(1)}%`, title: 'Savings as a % of the covered on-demand cost, after the last step.' },
+    ...(upfront > 0 ? [{ kpi: 'upfront', label: 'Upfront', value: formatCurrency(upfront, currencySymbol(r.currency), 0), title: 'One-time upfront payments across all steps.' }] : []),
     { kpi: 'break-even', label: 'Projected break-even', value: r.break_even_date ? monthYear(r.break_even_date) : BREAK_EVEN_NONE, title: BREAK_EVEN_RULE },
     { kpi: 'first-expiry', label: 'First expiry', value: r.first_expiry ? formatDate(r.first_expiry) : '-', title: 'The earliest date a purchased commitment ends, assuming each runs its full term.' },
-    { kpi: 'effective-rate', label: 'Effective savings rate', value: rate === null ? '-' : `${rate.toFixed(1)}%`, title: 'Savings as a % of the covered on-demand cost, after the last step.' },
   ];
 }
 

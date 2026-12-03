@@ -27,7 +27,7 @@ const shortTick = (ms: number, sameYear: boolean): string => (sameYear
   ? new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : tick(ms));
 const pct = (v: number): string => `${Number.isInteger(v) ? v : v.toFixed(1)}%`;
 
-function currencySymbol(code: string): string {
+export function currencySymbol(code: string): string {
   try {
     const parts = new Intl.NumberFormat('en-US', { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' }).formatToParts(0);
     return parts.find(p => p.type === 'currency')?.value ?? code;
@@ -177,7 +177,8 @@ function renderPreviewTable(canvas: HTMLCanvasElement, r: PlanPreviewResponse, t
   const rateLabel = rateColumnLabel(symbol);
   if (view.rate) cols.push([rateLabel, s => (s.commitment_monthly === null ? $(null) : $(s.commitment_monthly / HOURS_PER_MONTH))]);
   cols.push(['Expires', s => (s.first_expiry ? formatDate(s.first_expiry) : $(null))]);
-  renderChartTable(canvas, PLAN_PREVIEW_TABLE_ID, {
+  // The table goes after the chart's sizing box, never inside a box Chart.js measures.
+  renderChartTable(canvas.parentElement ?? canvas, PLAN_PREVIEW_TABLE_ID, {
     caption: 'Plan preview by step',
     columns: ['Date', ...cols.map(c => c[0]), 'Note'],
     rows: r.steps.map(s => [formatDate(s.date), ...cols.map(c => c[1](s)), planPreviewStepNotes(s).join(' ')]),
