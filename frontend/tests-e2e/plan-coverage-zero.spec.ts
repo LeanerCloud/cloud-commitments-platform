@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, seedAuth } from './fixtures/recs';
+import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 // Issue #523: a 0% target is valid and is posted as 0. An emptied field (Number('') is 0) and an out-of-range
 // value are refused instead of being sent as 0.
@@ -18,6 +18,7 @@ test('Create plan refuses an empty or out-of-range coverage and posts 0 as 0', a
   });
   await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: [] } }));
   await page.route('**/api/commitment-options**', route => route.fulfill({ json: { status: 'ok', aws: {} } }));
+  await mockPlanPreviewEmpty(page);
   await page.goto('/plans');
 
   await page.locator('#new-plan-btn').click();

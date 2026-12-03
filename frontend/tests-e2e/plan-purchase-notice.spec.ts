@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, seedAuth } from './fixtures/recs';
+import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 const cases = [
   { zone: 'UTC', now: '2026-10-15T23:59:00Z', suggested: '2026-10-20', selected: '2026-10-16' },
@@ -43,6 +43,7 @@ for (const scenario of cases) {
         }
       });
       await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: [] } }));
+      await mockPlanPreviewEmpty(page);
       await page.goto('/plans');
       const scripts = await page.locator('script[src]').evaluateAll(elements => elements.map(element => (element as HTMLScriptElement).src));
       expect(scripts.some(source => /app\.[a-f0-9]+\.js/.test(source))).toBe(true);

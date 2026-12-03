@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, seedAuth } from './fixtures/recs';
+import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 // Issue #1534: Save blurs the field first, so a blur clamp saved a value the user never typed.
 // Out-of-range ramp and notification values must stay as typed and be refused on Save
@@ -19,6 +19,7 @@ test('Create plan keeps out-of-range ramp and notify values and refuses them on 
   });
   await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: [] } }));
   await page.route('**/api/commitment-options**', route => route.fulfill({ json: { status: 'ok', aws: {} } }));
+  await mockPlanPreviewEmpty(page);
   await page.goto('/plans');
 
   await page.locator('#new-plan-btn').click();

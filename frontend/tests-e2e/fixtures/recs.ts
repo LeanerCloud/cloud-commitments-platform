@@ -454,3 +454,13 @@ export function trackPermissionFallback(page: Page): string[] {
   page.on('console', m => { if (m.text().includes('Failed to fetch effective permissions')) warnings.push(m.text()); });
   return warnings;
 }
+
+/**
+ * Answer POST /api/plans/preview with "no recommendations". Register it after any `**\/api/plans**` catch-all:
+ * the preview is a read-only POST and must never be recorded as a plan create or consume a queued refusal.
+ */
+export async function mockPlanPreviewEmpty(page: Page): Promise<void> {
+  await page.route('**/api/plans/preview', route => route.fulfill({
+    json: { amount_status: 'no_recommendations', currency: 'USD', note: '', baseline_on_demand_monthly: null, steps: [], break_even_date: null, first_expiry: null },
+  }));
+}

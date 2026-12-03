@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ACCOUNTS, mockApi, PURCHASER_PERMISSIONS, seedAuth, trackPermissionFallback, withPermissions, type PermissionEntry } from './fixtures/recs';
+import { ACCOUNTS, mockApi, PURCHASER_PERMISSIONS, seedAuth, trackPermissionFallback, withPermissions, type PermissionEntry, mockPlanPreviewEmpty } from './fixtures/recs';
 
 const SAVE = 'Save plan';
 
@@ -27,6 +27,7 @@ async function openNewPlan(page: Page, permissions: PermissionEntry[] | 'failing
       else await route.fulfill({ json: { id: 'plan-new', ...created[created.length - 1] } });
     } else await route.fulfill({ json: { plans: [] } });
   });
+  await mockPlanPreviewEmpty(page);
   await page.goto('/plans');
   await page.getByRole('button', { name: 'New plan', exact: true }).click();
   await page.locator('#plan-provider').selectOption('aws');

@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { mockApi, seedAuth } from './fixtures/recs';
+import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 // Issue #1536: a preset ramp wrote an out-of-range value into the hidden custom-ramp inputs, so native validation
 // blocked Save on an unfocusable control with no POST and no message.
@@ -17,6 +17,7 @@ async function openCreateForm(page: Page, posts: unknown[]) {
   });
   await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: [] } }));
   await page.route('**/api/commitment-options**', route => route.fulfill({ json: { status: 'ok', aws: {} } }));
+  await mockPlanPreviewEmpty(page);
   await page.goto('/plans');
   await page.locator('#new-plan-btn').click();
   const modal = page.locator('#plan-modal');

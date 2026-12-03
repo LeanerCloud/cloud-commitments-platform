@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockApi, seedAuth } from './fixtures/recs';
+import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 const CREATED_KEY = 'cudly_e2e_key_123';
 
@@ -36,6 +36,7 @@ async function mockPlansPage(page: Page, purchases: unknown[]): Promise<void> {
 
 test('#1648 removing an account chip with the keyboard keeps focus on a neighbouring chip, then the search box', async ({ page }) => {
   await mockPlansPage(page, []);
+  await mockPlanPreviewEmpty(page);
   await page.goto('/plans');
   await page.locator('#new-plan-btn').click();
   const modal = page.locator('#plan-modal');

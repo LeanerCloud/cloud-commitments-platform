@@ -6,7 +6,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { ACCOUNTS, mockApi, seedAuth } from './fixtures/recs';
+import { ACCOUNTS, mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 const PLAN = {
   id: 'p1', name: 'RDS Full Coverage Purchase', enabled: true, auto_purchase: false, notification_days_before: 3, services: {},
@@ -27,6 +27,7 @@ async function openPlans(page: Page, width: number, query = '', accounts: unknow
   await page.route('**/api/accounts**', (route) => route.fulfill({ json: accounts }));
   await page.route('**/api/plans**', (route) => route.fulfill({ json: { plans: [PLAN] } }));
   await page.route('**/api/purchases/planned', (route) => route.fulfill({ json: { purchases: PLANNED } }));
+  await mockPlanPreviewEmpty(page);
   await page.goto(`/plans${query}`);
   await expect(page.locator('.planned-purchases-table tbody tr')).toHaveCount(PLANNED.length);
 }

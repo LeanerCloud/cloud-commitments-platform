@@ -9,7 +9,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { mockApi, seedAuth } from './fixtures/recs';
+import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 const DASHBOARD = {
   potential_monthly_savings: 3320,
@@ -36,6 +36,7 @@ async function open(page: Page, path: string): Promise<void> {
     route.request().method() === 'GET' ? route.fulfill({ json: { plans: [PLAN] } }) : route.fallback(),
   );
   await page.route('**/api/purchases/planned', (route) => route.fulfill({ json: { purchases: [] } }));
+  await mockPlanPreviewEmpty(page);
   await page.goto(path);
 }
 

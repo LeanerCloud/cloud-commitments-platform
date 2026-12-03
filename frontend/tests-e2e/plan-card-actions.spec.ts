@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, seedAuth } from './fixtures/recs';
+import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 for (const width of [320, 390]) test(`plan card actions stay inside the viewport at ${width}px`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width, height: 900 });
@@ -9,6 +9,7 @@ for (const width of [320, 390]) test(`plan card actions stay inside the viewport
     ramp_schedule: { type: 'weekly', current_step: 1, total_steps: 4, step_interval_days: 7, percent_per_step: 25 } };
   await page.route('**/api/plans**', route => route.fulfill({ json: { plans: [plan] } }));
   await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: [] } }));
+  await mockPlanPreviewEmpty(page);
   await page.goto('/plans');
   const buttons = page.locator('.plan-actions button');
   await expect(buttons).toHaveCount(4);

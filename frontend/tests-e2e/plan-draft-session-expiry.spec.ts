@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { ACCOUNTS, mockApi, seedAuth } from './fixtures/recs';
+import { ACCOUNTS, mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 // #1735: a session that expires while a plan is being edited must not cost
 // the user their typing. Sign-in reloads the page, so the form comes back
@@ -36,6 +36,7 @@ test('plan draft returns after the session expires mid-edit and the user signs i
     return route.fulfill({ json: { token: 'fresh-token', csrf_token: 'fresh-csrf' } });
   });
 
+  await mockPlanPreviewEmpty(page);
   await page.goto('/plans');
   await page.locator('[data-action="edit-plan"]').click();
   await page.locator('#plan-name').fill('Draft typed before expiry');

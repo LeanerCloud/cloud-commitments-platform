@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, seedAuth } from './fixtures/recs';
+import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 test('the accounts count chip never covers the Target accounts legend at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
@@ -7,6 +7,7 @@ test('the accounts count chip never covers the Target accounts legend at 320px',
   await mockApi(page);
   await page.route('**/api/plans**', route => route.fulfill({ json: { plans: [] } }));
   await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: [] } }));
+  await mockPlanPreviewEmpty(page);
   await page.goto('/plans');
   await page.locator('#new-plan-btn').click();
   await expect(page.locator('#plan-modal')).toBeVisible();

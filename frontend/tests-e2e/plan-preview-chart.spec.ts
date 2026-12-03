@@ -125,6 +125,30 @@ test('a user without view:recommendations gets no preview and can still save', a
   expect(created[0]).toMatchObject({ auto_purchase: false });
 });
 
+test('a slow answer after a notice change never leaves two different first-purchase dates on screen', async ({ page }) => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let calls = 0;
+  await openPlan(page, PURCHASER_PERMISSIONS, () => OK);
+  await page.route('**/api/plans/preview', async route => {
+    calls++;
+    if (calls > 1) await gate;
+    await route.fulfill({ json: OK });
+  });
+  await page.locator('label.ramp-option', { hasText: 'Weekly' }).click();
+  await page.locator('#plan-max-step-commitment').fill('5000');
+  await expect(panel(page).locator('[data-kpi="first-purchase"]')).toContainText('Dec 9, 2026');
+  await page.locator('#plan-notify-days').fill('10');
+  // While the new answer is pending the priced block is gone and the staircase (same rule as the footer) is the only date set.
+  await expect(panel(page).locator('[data-kpi="first-purchase"]')).toBeHidden();
+  await expect(panel(page).locator('canvas')).toBeHidden();
+  await expect(panel(page).locator('[data-editor="summary"]')).toBeVisible();
+  await expect(panel(page).locator('[data-editor="summary"]')).not.toContainText('2026-12-09');
+  await expect(page.locator('#plan-armed-summary-text')).not.toContainText('Dec 9, 2026');
+  release();
+  await expect(panel(page).locator('[data-kpi="first-purchase"]')).toBeVisible();
+});
+
 test('a plan from selected recommendations previews with its groups', async ({ page }) => {
   await seedAuth(page);
   await mockApi(page);
