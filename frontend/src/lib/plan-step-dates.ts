@@ -10,7 +10,7 @@ export interface FirstStepDates {
   gapDays: number | null;
 }
 
-function utcDay(now: Date, offsetDays: number): string {
+export function utcDay(now: Date, offsetDays: number): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offsetDays)).toISOString().slice(0, 10);
 }
 
@@ -35,8 +35,6 @@ export function firstStepDates(ramp: RampTiming, noticeDays: number, now: Date =
   if (second === undefined) return { first: utcDay(now, first), second: null, gapDays: null };
   return { first: utcDay(now, first), second: utcDay(now, second), gapDays: second - first };
 }
-
-export const utcDayFrom = utcDay;
 
 /** True when step 2 lands closer to step 1 than the ramp interval (the scheduling issue, O8). */
 export function stepsAreCompressed(ramp: RampTiming, dates: FirstStepDates): boolean {

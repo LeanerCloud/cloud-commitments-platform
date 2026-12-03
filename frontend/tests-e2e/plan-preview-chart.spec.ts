@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ACCOUNTS, mockApi, PURCHASER_PERMISSIONS, seedAuth, withPermissions, type PermissionEntry } from './fixtures/recs';
+import { ACCOUNTS, mockApi, PURCHASER_PERMISSIONS, RECS, seedAuth, withPermissions, type PermissionEntry, type SmokeRec } from './fixtures/recs';
 
 // The live plan preview in the Create plan dialog, with POST /api/plans/preview mocked.
 const SHOTS = process.env['F8B_SHOTS'];
@@ -125,6 +125,28 @@ test('a user without view:recommendations gets no preview and can still save', a
   expect(created[0]).toMatchObject({ auto_purchase: false });
 });
 
+test('a plan from selected recommendations previews with its groups', async ({ page }) => {
+  await seedAuth(page);
+  await mockApi(page);
+  await withPermissions(page, PURCHASER_PERMISSIONS, true);
+  const previews: Array<Record<string, unknown>> = [];
+  await page.route('**/api/plans/preview', route => { previews.push(route.request().postDataJSON() as Record<string, unknown>); return route.fulfill({ json: OK }); });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Opportunities', exact: true }).click();
+  await expect(page.locator('.recommendations-filter-live')).toContainText(`Showing ${RECS.length} of ${RECS.length} recommendations`);
+  const selected = RECS.find(rec => rec.id === 'r01') as SmokeRec;
+  await page.locator(`tr.recommendation-row[data-rec-id="${selected.id}"]`).getByRole('checkbox', { name: /^Select / }).check();
+  await page.getByRole('button', { name: 'Plan from 1 selected' }).click();
+  const modal = page.getByRole('dialog', { name: 'Create purchase plan' });
+  await expect(modal).toBeVisible();
+  await expect(panel(page).locator('canvas')).toBeVisible();
+  await expect(panel(page).locator('[data-editor="tiles"] [data-kpi="steps"]')).toContainText('4');
+  const body = previews[previews.length - 1]!;
+  expect(body['groups']).toEqual([expect.objectContaining({ provider: selected.provider, service: selected.service, recommendation_ids: [selected.id] })]);
+  expect(body['target_accounts']).toEqual([selected.cloud_account_id]);
+  expect(body).not.toHaveProperty('provider');
+});
+
 for (const [width, height] of [[1440, 900], [390, 844]] as const) for (const scheme of ['light', 'dark'] as const) {
   test(`renders at ${width} px without sideways page scroll (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -134,5 +156,6 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) for (const sch
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await panel(page).getByRole('button', { name: 'Planned ramp' }).focus();
     await shot(page, `priced-${width}-${scheme}`);
+    if (SHOTS) await panel(page).locator('.plan-preview-chart-box').screenshot({ path: `${SHOTS}/chart-${width}-${scheme}.png` });
   });
 }

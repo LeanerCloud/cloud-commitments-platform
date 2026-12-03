@@ -1,5 +1,5 @@
 import { suggestedPurchaseStartDate } from './lib/calendar-date';
-import { stepDayOffsets, utcDayFrom } from './lib/plan-step-dates';
+import { stepDayOffsets, utcDay } from './lib/plan-step-dates';
 
 export interface PlanScheduleIntentInput {
   name: string;
@@ -35,7 +35,7 @@ export function buildLocalScheduleIntent(input: PlanScheduleIntentInput, datesFr
   const count = Math.floor(100 / percent);
   const start = Date.parse(`${suggestedPurchaseStartDate(notice)}T00:00:00Z`);
   const dates = datesFrom === 'scheduler'
-    ? stepDayOffsets({ immediate: input.preset === 'immediate', intervalDays: interval, steps: count }, notice, count).map(offset => utcDayFrom(new Date(), offset))
+    ? stepDayOffsets({ immediate: input.preset === 'immediate', intervalDays: interval, steps: count }, notice, count).map(offset => utcDay(new Date(), offset))
     : Array.from({ length: count }, (_, index) => new Date(start + index * interval * 86_400_000).toISOString().slice(0, 10));
   return { coverage, notificationDays: notice, dates, shares: dates.map((_, index) => Math.min(100, (index + 1) * percent)) };
 }
