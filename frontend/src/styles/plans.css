@@ -351,6 +351,7 @@ label.ramp-option {
 #plan-automation-card .field-error { margin: var(--cudly-sp-3) 0 0; font-size: var(--cudly-fs-sm); }
 #plan-automation-card .plan-info-line { margin: var(--cudly-sp-3) 0 0; font-size: var(--cudly-fs-sm); }
 #plan-automation-card .plan-info-line.hidden { display: none; }
+#plan-automation-card .plan-info-warn { color: var(--cudly-warn-fg); }
 #plan-modal .plan-armed-summary { flex: 1 1 22rem; min-width: 0; margin-right: auto; font-size: var(--cudly-fs-sm); }
 #plan-modal .plan-armed-summary.hidden, #plan-modal .plan-armed-summary p.hidden { display: none; }
 #plan-modal .plan-armed-summary p { margin: 0; }

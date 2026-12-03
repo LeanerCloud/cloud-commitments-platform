@@ -74,6 +74,7 @@ describe('informational gate lines', () => {
     await openArmed();
     expect(shown('plan-auto-purchase-state')).toBe('Global Auto-Purchase is on.');
     expect(shown('plan-four-eyes-state')).toBe('');
+    expect(el('plan-auto-purchase-state').classList.contains('plan-info-warn')).toBe(false);
   });
 
   it('says the plan saves but nothing buys while the global switch is off, and leaves Save enabled', async () => {
@@ -81,6 +82,7 @@ describe('informational gate lines', () => {
     await openArmed();
     expect(shown('plan-auto-purchase-state')).toBe('Global Auto-Purchase is off. The plan will save, but no step runs automatically until an admin turns it on in Settings.');
     expect((document.querySelector('button[type="submit"][form="plan-form"]') as HTMLButtonElement).disabled).toBe(false);
+    expect(el('plan-auto-purchase-state').classList.contains('plan-info-warn')).toBe(true);
   });
 
   it('says the state is unavailable to a user without view:config, without calling the API', async () => {

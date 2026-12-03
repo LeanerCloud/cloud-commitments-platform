@@ -73,6 +73,7 @@ function summaryTexts(cap: number): { summary: string; warning: string } {
 export function renderAutomationInfo(): void {
   const ticked = (el('plan-auto-purchase') as HTMLInputElement | null)?.checked ?? false;
   setLine('plan-auto-purchase-state', globalText());
+  el('plan-auto-purchase-state')?.classList.toggle('plan-info-warn', globalState.kind === 'known' && !globalState.on);
   setLine('plan-four-eyes-state', ticked ? fourEyesText() : '');
   const enabled = (el('plan-enabled') as HTMLInputElement | null)?.checked ?? false;
   const cap = ticked && enabled && planAutomationBlocks().length === 0 ? capUsd() : null;
