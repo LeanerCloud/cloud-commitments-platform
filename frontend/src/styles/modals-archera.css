@@ -176,3 +176,35 @@
 .purchase-archera-result {
     overflow-x: auto;
 }
+
+/* Optional Archera quote under the approval details table (opened from History). */
+.approval-archera {
+    margin-top: var(--cudly-sp-4);
+    padding-top: var(--cudly-sp-3);
+    border-top: 1px solid var(--cudly-border-soft);
+    white-space: normal;
+}
+
+.approval-archera h4 {
+    margin: 0 0 var(--cudly-sp-2);
+    color: var(--cudly-text-strong);
+}
+
+.approval-archera-item {
+    margin-top: var(--cudly-sp-3);
+}
+
+.approval-archera-label {
+    margin: 0 0 var(--cudly-sp-2);
+    color: var(--cudly-text-body);
+    font-size: var(--cudly-fs-sm);
+}
+
+.approval-archera-status {
+    margin-top: var(--cudly-sp-2);
+    color: var(--cudly-text-subtle);
+}
+
+.approval-archera-result {
+    overflow-x: auto;
+}

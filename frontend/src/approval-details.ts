@@ -30,6 +30,7 @@ import { escapeHtml, formatCurrency, formatTerm, amortizedMonthly } from './util
 import { getAmortizeUpfront } from './state';
 import { serviceLabel } from './lib/service-labels';
 import { commitmentLine, formatCommitmentTotals } from './commitmentSummary';
+import { rememberApprovalRecs } from './approval-archera-quote';
 
 /**
  * accountsById maps the internal CloudAccount UUID (the value carried
@@ -363,7 +364,12 @@ export async function buildApprovalDetailsBody(executionId: string, approvalToke
   const accountsById = new Map<string, CloudAccount>();
   for (const acct of accounts) accountsById.set(acct.id, acct);
   const hostAWSAccountID = deploymentInfo?.deployment_aws_account_id;
-  return renderApprovalDetailsBody(details, accountsById, hostAWSAccountID);
+  const body = renderApprovalDetailsBody(details, accountsById, hostAWSAccountID);
+  // The emailed approval link carries a token that does not authorize the insurance route.
+  if (!approvalToken) rememberApprovalRecs(body, executionId, details.recommendations, rec => rec.cloud_account_id
+    ? formatAccountLabel(accountsById.get(rec.cloud_account_id), rec.cloud_account_id, rec.provider ?? '', hostAWSAccountID)
+    : '');
+  return body;
 }
 
 /** Statuses the backend accepts for approval (handler_purchases_approve.go). */

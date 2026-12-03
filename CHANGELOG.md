@@ -70,6 +70,13 @@ are the full record until the next release.
   and hides them if the quote does not match that row. The quote is optional, never changes the
   purchase, and is not a bindable quote or a guarantee.
 - Archera quote requests are limited to 30 per minute per user.
+- Approving a purchase from Purchase History: when the Archera integration is
+  configured, each EC2 Instance Savings Plan in the approval dialog has a
+  "Check Archera quote" button. It shows Archera's figures for the amount you
+  are approving, as of the last refresh, and hides them if the quote does not
+  match. The quote is optional, never changes or delays the approval, and is
+  not a bindable quote or a guarantee. It is not shown for approvals opened
+  from an email link.
 
 ### Changed
 

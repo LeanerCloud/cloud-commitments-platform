@@ -4,6 +4,7 @@ import { historyConfirmBody } from '../history-confirm-body';
 import type { RevokePurchaseResult, RevokeQuote } from '../api';
 import { confirmDialog } from '../confirmDialog';
 import { approvalDetailsUnavailableMessage, buildApprovalDetailsBody, isPermanentDetailsError } from '../approval-details';
+import { mountApprovalQuotes } from '../approval-archera-quote';
 import { showToast } from '../toast';
 import { historyState } from './historyState';
 import { REVOCATION_PENDING_CONFIRMATION_COPY, AWS_MARKETPLACE_FEE_PERCENT, AWS_MARKETPLACE_NET_FACTOR, AWS_MARKETPLACE_BUYER_DISCOUNT_PERCENT, AWS_MARKETPLACE_BUYER_DISCOUNT } from './constants';
@@ -46,12 +47,18 @@ export function wireRowActionHandlers(container: HTMLElement): void {
         });
         return;
       }
-      const ok = await confirmDialog({
-        title: 'Approve this pending purchase?',
-        body: detailsBody,
-        confirmLabel: 'Approve purchase',
-        destructive: false,
-      });
+      const disposeQuotes = mountApprovalQuotes(detailsBody);
+      let ok: boolean;
+      try {
+        ok = await confirmDialog({
+          title: 'Approve this pending purchase?',
+          body: detailsBody,
+          confirmLabel: 'Approve purchase',
+          destructive: false,
+        });
+      } finally {
+        disposeQuotes();
+      }
       if (!ok) return;
       try {
         await api.approvePurchase(id);
