@@ -112,6 +112,7 @@ describe('Plans Module', () => {
             name: 'Test Plan',
             enabled: true,
             auto_purchase: true,
+            max_step_commitment: 500,
             services: {
               'ec2': {
                 provider: 'aws',

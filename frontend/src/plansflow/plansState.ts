@@ -5,6 +5,7 @@ import type { PlannedPurchase, Recommendation } from '../api';
 export const plansState: {
   pendingPlanRecommendations: Recommendation[];
   editingBoundPlan: boolean;
+  editingServices: string[];
   planAccountsLoad: Promise<void>;
   planModalEpoch: number;
   planDraftTimer: ReturnType<typeof setTimeout> | null;
@@ -27,6 +28,8 @@ export const plansState: {
   // editingBoundPlan is true while the modal edits a plan bound to selected
   // recommendations (#1746). Its service fields are read-only and never sent.
   editingBoundPlan: false,
+  // The service slugs of the plan being edited, for a plan whose service select cannot show them (several services).
+  editingServices: [],
   // Settles when the account chips of the most recently opened plan modal are loaded.
   planAccountsLoad: Promise.resolve(),
   // Bumped by every open, close and user edit of the plan form, so a restore can tell the user moved on.

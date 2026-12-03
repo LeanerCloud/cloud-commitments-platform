@@ -82,6 +82,7 @@ export function closePlanModal(): void {
   // closes — by Save, Cancel, or any other path — that moment is over.
   plansState.pendingPlanRecommendations = [];
   plansState.editingBoundPlan = false;
+  plansState.editingServices = [];
   setPlanFieldsLocked(false, false);
   showSelectionGroups([]);
   plansState.planModalSession += 1; // a late account lookup must not fill the next modal
@@ -170,6 +171,7 @@ export function openCreatePlanModal(snapshot?: readonly api.Recommendation[]): v
   }
   showSelectionGroups(groups.length > 1 ? groups.map((g) => describeGroup(g, g.recommendation_ids.length)) : []);
   plansState.editingBoundPlan = false;
+  plansState.editingServices = [];
   setPlanFieldsLocked(hasSelection, false);
 
   // Set up ramp schedule change handlers for dynamic plan name
@@ -218,6 +220,7 @@ export function openNewPlanModal(): void {
   // recs. See #273 CR.
   plansState.pendingPlanRecommendations = [];
   plansState.editingBoundPlan = false;
+  plansState.editingServices = [];
   setPlanFieldsLocked(false, false);
   showSelectionGroups([]);
   plansState.planModalSession += 1;

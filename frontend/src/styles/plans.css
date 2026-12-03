@@ -52,6 +52,20 @@
     padding: 1.5rem;
 }
 
+.plan-card-note {
+    margin: 0 0 1rem;
+    font-size: var(--cudly-fs-sm);
+    color: var(--cudly-warn-fg);
+}
+
+.plan-card-note.field-error {
+    color: var(--cudly-error-fg);
+}
+
+.plan-card-note.hidden {
+    display: none;
+}
+
 .plan-details {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

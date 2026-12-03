@@ -182,6 +182,15 @@ describe('cap gate', () => {
     expect(gate('plan-cap-gate')).toBe('');
   });
 
+  it('keeps blocking a disabled plan whose box is ticked and limit empty', () => {
+    openNewPlanModal();
+    withAccount();
+    el<HTMLInputElement>('plan-enabled').checked = false;
+    el('plan-enabled').dispatchEvent(new Event('change', { bubbles: true }));
+    expect(save().disabled).toBe(true);
+    expect(gate('plan-cap-gate')).toBe(CAP_MESSAGE);
+  });
+
   it('never blocks a user who cannot execute purchases', () => {
     asUser(PLAN_CREATOR);
     openNewPlanModal();
@@ -245,6 +254,17 @@ describe('Savings Plans gate', () => {
     expect(gate('plan-sp-gate')).toBe(blocked ? SP_MESSAGE : '');
   });
 
+  it.each(['0', '1e2', '', '2.5'])('does not call a custom step of %j a Savings Plans ramp: the range error speaks instead', (percent) => {
+    chooseRamp('custom');
+    el<HTMLInputElement>('ramp-step-percent').value = percent;
+    el('ramp-step-percent').dispatchEvent(new Event('input', { bubbles: true }));
+    expect(gate('plan-sp-gate')).toBe('');
+    expect(save().disabled).toBe(false);
+    const range = el('ramp-step-percent-range-error');
+    expect(range.classList.contains('hidden')).toBe(percent === '');
+    if (percent !== '') expect(range.textContent).toBe('Must be a whole number between 1 and 100');
+  });
+
   it('blocks a selection that includes a Savings Plans recommendation', () => {
     closePlanModal();
     openCreatePlanModal([{ id: 'r1', provider: 'aws', service: 'savings-plans-compute', term: 3, payment: 'no-upfront' }] as unknown as readonly api.Recommendation[]);
@@ -289,5 +309,37 @@ describe('Savings Plans gate', () => {
     await savePlan({ preventDefault: jest.fn() } as unknown as Event);
     expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error', message: SP_MESSAGE }));
     expect(api.createPlan).not.toHaveBeenCalled();
+  });
+});
+
+describe('editing a plan with several services', () => {
+  const BOUND = (services: string[]) => ({
+    id: 'plan-b', name: 'Bound', enabled: true, auto_purchase: true, max_step_commitment: 500, notification_days_before: 3,
+    services: Object.fromEntries(services.map((service) => [`aws:${service}`, { provider: 'aws', service, enabled: true, term: 1, payment: 'no-upfront', coverage: 80, bound_count: 2 }])),
+    ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0, current_step: 0, total_steps: 1, allocation_mode: 'bound_groups' },
+  });
+
+  it('blocks a multi-step ramp from the plan own services, although the service select is blank', async () => {
+    (api.getPlan as jest.Mock).mockResolvedValue(BOUND(['ec2', 'savings-plans-compute']));
+    await editPlan('plan-b');
+    expect(el<HTMLSelectElement>('plan-service').value).toBe('');
+    chooseRamp('weekly-25pct');
+    expect(gate('plan-sp-gate')).toBe(SP_MESSAGE);
+    chooseRamp('immediate');
+    expect(gate('plan-sp-gate')).toBe('');
+  });
+
+  it('does not block a multi-service plan without Savings Plans', async () => {
+    (api.getPlan as jest.Mock).mockResolvedValue(BOUND(['ec2', 'rds']));
+    await editPlan('plan-b');
+    chooseRamp('weekly-25pct');
+    expect(gate('plan-sp-gate')).toBe('');
+  });
+
+  it('forgets the services once the modal closes', async () => {
+    (api.getPlan as jest.Mock).mockResolvedValue(BOUND(['ec2', 'savings-plans-compute']));
+    await editPlan('plan-b');
+    closePlanModal();
+    expect(plansState.editingServices).toEqual([]);
   });
 });

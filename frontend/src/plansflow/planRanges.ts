@@ -203,7 +203,11 @@ function rampHasSeveralSteps(): boolean {
 
 function planHasSavingsPlansService(): boolean {
   const selected = plansState.pendingPlanRecommendations.map((r) => r.service);
-  if (selected.length === 0) selected.push((document.getElementById('plan-service') as HTMLSelectElement | null)?.value ?? '');
+  if (selected.length === 0) {
+    // A plan with several services leaves the select blank, so its own services decide.
+    const chosen = (document.getElementById('plan-service') as HTMLSelectElement | null)?.value ?? '';
+    selected.push(...(chosen === '' ? plansState.editingServices : [chosen]));
+  }
   return selected.some(isSavingsPlanService);
 }
 

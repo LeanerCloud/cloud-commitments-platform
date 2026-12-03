@@ -38,6 +38,7 @@ export async function editPlan(planId: string): Promise<boolean> {
     if (titleEl) titleEl.textContent = 'Edit Purchase Plan';
     plansState.pendingPlanRecommendations = [];
     plansState.editingBoundPlan = backendPlan.ramp_schedule?.allocation_mode === 'bound_groups';
+    plansState.editingServices = Object.values(backendPlan.services ?? {}).map((svc) => svc.service);
     setPlanFieldsLocked(plansState.editingBoundPlan, plansState.editingBoundPlan);
     showSelectionGroups(plansState.editingBoundPlan ? Object.values(backendPlan.services ?? {}).map((svc) => describeGroup(svc, svc.bound_count ?? 0)) : []);
     plansState.planModalSession += 1;

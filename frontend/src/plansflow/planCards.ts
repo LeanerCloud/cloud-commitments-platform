@@ -5,6 +5,7 @@ import { showToast } from '../toast';
 import { iconSvg } from '../icons';
 import { confirmDialog } from '../confirmDialog';
 import type { PlansResponse, LocalPlan } from '../types';
+import type { ApiError } from '../api/types';
 import { viewPlanHistory } from '../history';
 import { showSkeletonTiles, teardownSkeleton } from '../lib/skeleton';
 import { renderErrorCallout } from '../lib/error-callout';
@@ -14,6 +15,10 @@ import { healthBadgeHtml } from './planHealth';
 import { loadPlannedPurchases } from './plannedLoad';
 import { editPlan } from './planEdit';
 import { openAddPurchasesModal } from './addPurchases';
+
+export const NO_LIMIT_NOTE = 'Auto-Purchase on, no limit: will not buy';
+export const ENABLE_NEEDS_LIMIT_MESSAGE = 'Set an automatic buying limit or turn off Auto-Purchase before enabling this plan.';
+const AUTO_PURCHASE_REQUIRES_CAP = 'auto_purchase_requires_cap';
 
 // Request generations for loadPlans / loadPlannedPurchases (#1957). A filter
 // change starts a new load while an older one may still be in flight; only the
@@ -130,7 +135,9 @@ function formatRampProgress(ramp: { current_step?: number; total_steps?: number 
 
 function renderPlanCard(plan: BackendPlan, canManagePlan: boolean, canDeletePlan: boolean, canAddPurchases: boolean): string {
   const info = extractPlanInfo(plan);
-  const status = getStatusBadge(plan.enabled, plan.auto_purchase);
+  // A pre-limit plan with Auto-Purchase on and no limit never buys, so it must not read as "Active".
+  const noLimit = plan.auto_purchase && plan.max_step_commitment == null;
+  const status = noLimit && plan.enabled ? { class: 'warning', label: 'No limit' } : getStatusBadge(plan.enabled, plan.auto_purchase);
   const rampSchedule = plan.ramp_schedule;
   const overdue = isPlanOverdue(plan);
   // Hide the stale next_execution_date for disabled plans — keeping it
@@ -163,6 +170,8 @@ function renderPlanCard(plan: BackendPlan, canManagePlan: boolean, canDeletePlan
         </div>
       </div>
       <div class="plan-body">
+        ${noLimit ? `<p class="plan-card-note">${NO_LIMIT_NOTE}</p>` : ''}
+        ${canManagePlan && !isUnassigned ? '<p class="plan-card-note plan-toggle-error field-error hidden" role="alert" data-plan-error></p>' : ''}
         <div class="plan-details">
           <div class="plan-detail">
             <span class="plan-detail-label">Provider</span>
@@ -274,7 +283,7 @@ function renderPlans(plans: LocalPlan[]): void {
 
   // Add event listeners
   container.querySelectorAll<HTMLInputElement>('[data-action="toggle-plan"]').forEach(toggle => {
-    toggle.addEventListener('change', () => void togglePlan(toggle.dataset['id'] || '', toggle.checked));
+    toggle.addEventListener('change', () => void togglePlan(toggle.dataset['id'] || '', toggle));
   });
   container.querySelectorAll<HTMLButtonElement>('[data-action="add-purchases"]').forEach(btn => {
     btn.addEventListener('click', () => void openAddPurchasesModal(btn.dataset['id'] || '', btn.dataset['name'] || '', Number(btn.dataset['notificationDays'])));
@@ -290,12 +299,26 @@ function renderPlans(plans: LocalPlan[]): void {
   });
 }
 
-async function togglePlan(planId: string, enabled: boolean): Promise<void> {
+async function togglePlan(planId: string, toggle: HTMLInputElement): Promise<void> {
+  const enabled = toggle.checked;
+  const note = toggle.closest('.plan-card')?.querySelector<HTMLElement>('[data-plan-error]') ?? null;
+  note?.classList.add('hidden');
+  toggle.removeAttribute('aria-describedby');
   try {
     await api.patchPlan(planId, { enabled } as Partial<api.CreatePlanRequest>);
     await loadPlans();
   } catch (error) {
     console.error('Failed to toggle plan:', error);
+    const apiError = error as ApiError;
+    if (note && apiError.status === 400 && apiError.details?.['code'] === AUTO_PURCHASE_REQUIRES_CAP) {
+      // Reloading would redraw the card and drop the message, so the switch is put back by hand.
+      toggle.checked = !enabled;
+      note.textContent = ENABLE_NEEDS_LIMIT_MESSAGE;
+      note.id = `plan-toggle-error-${planId}`;
+      note.classList.remove('hidden');
+      toggle.setAttribute('aria-describedby', note.id);
+      return;
+    }
     showToast({ message: 'Failed to update plan', kind: 'error' });
     await loadPlans();
   }
