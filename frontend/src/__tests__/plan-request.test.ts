@@ -5,6 +5,7 @@ import { plansState } from '../plansflow/plansState';
 import { updatePlanAccountIdsField } from '../plansflow/planAccounts';
 import { buildPlanRequest } from '../plansflow/planRequest';
 import { editPlan } from '../plansflow/planEdit';
+import { PLAN_ACCOUNTS_CHANGED } from '../plan-preview-data';
 import * as api from '../api';
 import * as state from '../state';
 
@@ -115,4 +116,12 @@ describe('editingInProgress', () => {
     closePlanModal();
     expect(plansState.editingInProgress).toBe(false);
   });
+});
+
+it('announces an account change so the preview reprices', () => {
+  const heard = jest.fn();
+  document.addEventListener(PLAN_ACCOUNTS_CHANGED, heard);
+  updatePlanAccountIdsField();
+  document.removeEventListener(PLAN_ACCOUNTS_CHANGED, heard);
+  expect(heard).toHaveBeenCalledTimes(1);
 });
