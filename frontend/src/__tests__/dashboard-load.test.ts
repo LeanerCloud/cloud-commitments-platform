@@ -244,6 +244,13 @@ describe('Dashboard Module', () => {
       expect(upcomingList?.innerHTML).toContain('Step 1 of 4');
       expect(upcomingList?.innerHTML).toContain(' EC2 - Step 1 of 4');
       expect(upcomingList?.innerHTML).not.toContain('ec2');
+
+      (upcomingList?.querySelector('[data-action="view-purchase"]') as HTMLButtonElement | null)?.click();
+      const detailsModal = document.getElementById('purchase-details-modal');
+      expect(detailsModal?.querySelector('h3')?.textContent).toBe('Ladder Info');
+      expect(detailsModal?.textContent).toContain('Ladder name');
+      expect(detailsModal?.textContent).toContain('Ladder ID');
+      detailsModal?.remove();
     });
 
     test('shows an inline error with Retry, not the empty state, when the upcoming fetch fails (#713)', async () => {

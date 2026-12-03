@@ -562,9 +562,10 @@ func TestRenderScheduledPurchaseEmail_TokenNotInReviewEditLinks(t *testing.T) {
 	assert.Contains(t, body, "/purchases#history?execution=exec-abc-123",
 		"Review & Edit link must deeplink to the matching execution row")
 
-	// Pause Plan must deeplink to the Plans tab with the matching plan ID.
-	assert.Contains(t, body, "/plans?plan=plan-xyz-789",
-		"Pause Plan link must deeplink to the matching plan")
+	// Pause Ladder must deeplink to the Plans tab with the matching plan ID.
+	assert.Contains(t, body, `Based on your ladder "Test Plan"`)
+	assert.Contains(t, body, "[Pause Ladder] https://dashboard.example.com/plans?plan=plan-xyz-789",
+		"Pause Ladder link must deeplink to the matching plan")
 
 	// The token must not appear in the review/edit or pause lines.
 	for _, line := range splitTestLines(body) {

@@ -185,6 +185,20 @@ describe('Ladders Module', () => {
       expect(planNameInput.value).toContain('Custom 15%');
     });
 
+    test('falls back to Custom Ramp-up Ladder and Ladder default names', () => {
+      (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set([0]));
+      openCreatePlanModal();
+      const nameInput = document.getElementById('plan-name') as HTMLInputElement;
+      const customRadio = document.querySelector('input[value="custom"]') as HTMLInputElement;
+      (document.getElementById('ramp-step-percent') as HTMLInputElement).value = '0';
+      customRadio.checked = true;
+      customRadio.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(nameInput.value).toBe('EC2 Custom Ramp-up Ladder');
+      customRadio.value = 'other';
+      customRadio.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(nameInput.value).toBe('EC2 Ladder');
+    });
+
     test('does not update ladder name when editing existing ladder', () => {
       (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set([0]));
       openCreatePlanModal();

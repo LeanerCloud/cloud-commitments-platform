@@ -205,6 +205,7 @@ describe('Ladders Module', () => {
 
       expect(api.deletePlan).toHaveBeenCalledWith('plan-1');
       expect(api.getPlans).toHaveBeenCalled();
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Ladder deleted', kind: 'success' }));
     });
 
     test('delete ladder does nothing if user cancels', async () => {

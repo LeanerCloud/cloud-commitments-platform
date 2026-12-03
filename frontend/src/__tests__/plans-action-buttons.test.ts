@@ -242,6 +242,7 @@ describe('Ladders Module', () => {
       expect(api.getPlan).toHaveBeenCalledWith('plan-1');
       const modal = document.getElementById('plan-modal');
       expect(modal?.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('plan-modal-title')?.textContent).toBe('Edit ladder');
       expect((document.getElementById('plan-name') as HTMLInputElement).value).toBe('Test Ladder');
       expect((document.getElementById('plan-max-step-commitment') as HTMLInputElement).value).toBe('100.1');
     });
