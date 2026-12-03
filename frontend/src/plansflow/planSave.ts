@@ -89,7 +89,7 @@ async function submitPlan(asManual: boolean): Promise<void> {
     return;
   }
 
-  const autoPurchase = !asManual && (document.getElementById('plan-auto-purchase') as HTMLInputElement).checked;
+  const autoPurchase = (document.getElementById('plan-auto-purchase') as HTMLInputElement).checked;
   let maxStepCommitment: number | null;
   const capInput = document.getElementById('plan-max-step-commitment') as HTMLInputElement | null;
   try {
