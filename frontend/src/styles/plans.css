@@ -357,9 +357,6 @@ label.ramp-option {
 #plan-modal .plan-armed-summary p { margin: 0; }
 #plan-modal .plan-armed-summary p + p { margin-top: var(--cudly-sp-1); }
 #plan-modal .plan-armed-warning { color: var(--cudly-warn-fg); }
-/* Remove with the panel's own client dates when the scheduler preview lands (F8b). */
-#plan-modal.plan-footer-has-dates #plan-editor-panel > :not(h3) { display: none; }
-#plan-modal.plan-footer-has-dates #plan-editor-panel > h3::after { content: " (dates are in the footer)"; font-weight: normal; }
 #plan-save-refusal { margin: var(--cudly-sp-3) 0 0; padding: var(--cudly-sp-3); border: 1px solid var(--cudly-error); border-radius: var(--cudly-r-md); background: var(--cudly-error-bg); }
 #plan-save-refusal.hidden { display: none; }
 #plan-save-refusal:focus-visible { outline: none; box-shadow: var(--cudly-focus-ring); }
@@ -376,6 +373,13 @@ label.ramp-option {
 #plan-editor-panel .editor-draft-notice { padding: 12px; background: var(--cudly-info-bg); border-radius: 8px; }
 #plan-editor-panel .editor-help { margin-bottom: 16px; }
 #plan-editor-panel .editor-status { font-weight: var(--cudly-fw-semibold); min-height: 1.5em; }
+#plan-editor-panel .plan-preview-live[hidden], #plan-editor-panel [data-editor="reason"][hidden] { display: none; }
+#plan-editor-panel .plan-preview-tiles { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: var(--cudly-sp-2); margin-bottom: var(--cudly-sp-2); }
+#plan-editor-panel .plan-preview-tiles .kpi-tile { padding: var(--cudly-sp-2) var(--cudly-sp-3); min-height: 0; }
+#plan-editor-panel .plan-preview-tiles .kpi-tile-value { margin: 0; font-size: var(--cudly-fs-lg); }
+#plan-editor-panel .plan-preview-legend-title { margin: var(--cudly-sp-3) 0 var(--cudly-sp-1); font-size: var(--cudly-fs-xs); color: var(--cudly-text-muted); }
+#plan-editor-panel .plan-preview-chart-box { position: relative; height: 18rem; margin-top: var(--cudly-sp-2); }
+#plan-editor-panel .plan-preview-chart-box canvas { max-width: 100%; }
 #plan-editor-panel .schedule-preview-scroll { min-height: 372px; }
 /* The read-only plot is shorter (no Start/End handle row). */
 #plan-editor-panel .schedule-preview-scroll:has(> svg[role="img"]) { min-height: 312px; }

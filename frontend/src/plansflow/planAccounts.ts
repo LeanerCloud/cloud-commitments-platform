@@ -2,6 +2,7 @@ import * as api from '../api';
 import { showToast } from '../toast';
 import { createIcon } from '../icons';
 import { groupSelection } from '../lib/plan-groups';
+import { PLAN_ACCOUNTS_CHANGED } from '../plan-preview-data';
 import { plansState } from './plansState';
 import { schedulePlanDraftSave } from './planDraft';
 import { refreshPlanSaveButtonState } from './planSave';
@@ -67,6 +68,8 @@ function focusAfterChipRemoval(removedAt: number): void {
 export function updatePlanAccountIdsField(): void {
   const field = document.getElementById('plan-account-ids') as HTMLInputElement | null;
   if (field) field.value = plansState.planSelectedAccounts.map(a => a.id).join(',');
+  // The live preview reprices on an account change; a custom event keeps draft and gate listeners out of it.
+  document.dispatchEvent(new Event(PLAN_ACCOUNTS_CHANGED));
   // Recalc Save-button disabled state every time the account list changes
   // so the user gets immediate feedback when they remove the last chip.
   refreshPlanSaveButtonState();

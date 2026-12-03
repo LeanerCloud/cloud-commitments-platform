@@ -15,6 +15,8 @@ import type { PlanPreviewRequest, PlanPreviewResponse } from './api/types-plans-
 export const PREVIEW_DEBOUNCE_MS = 300;
 // Used when a 429 carries no usable Retry-After.
 export const PREVIEW_DEFAULT_RETRY_SECONDS = 60;
+// Dispatched on the plan form when the selected accounts change, so a preview reprices without a field event.
+export const PLAN_ACCOUNTS_CHANGED = 'plan-accounts-changed';
 
 export type PlanPreviewIdleReason = 'no_permission' | 'no_accounts' | 'in_progress' | 'incomplete';
 

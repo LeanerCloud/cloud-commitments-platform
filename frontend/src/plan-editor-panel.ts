@@ -2,6 +2,9 @@ import { wirePlanDateInteraction } from './plan-date-interaction';
 import { buildLocalScheduleIntent, PlanScheduleIntentInput } from './plan-schedule-intent';
 import { createEditorDraft, draftDateChanges, EditorDraft, redistributeEditorBlock, resetEditorDraft, selectDraftStep, setDraftDate } from './lib/plan-editor-draft';
 import { renderSchedulePlot, schedulePlotFrame, updateSchedulePlot, SchedulePlotFrame } from './plan-schedule-plot';
+import type { PlanPreviewRequest } from './api/types-plans-history';
+import { createPlanPreviewController, PLAN_ACCOUNTS_CHANGED, type PlanPreviewController, type PlanPreviewState } from './plan-preview-data';
+import { createPlanPreviewView, type PlanPreviewView } from './plan-preview-view';
 
 export function readPlanScheduleInput(form: HTMLFormElement): PlanScheduleIntentInput {
   const value = (id: string): string => form.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)?.value ?? '';
@@ -15,7 +18,21 @@ export interface PlanEditorPanelOptions {
   editableDates?: boolean;
   // Edit previews hypothetical dates from today, so say that executed purchases are not part of them.
   restartsFromToday?: boolean;
+  // Live priced preview. Absent: the panel shows the coverage-only staircase and never calls the API.
+  preview?: PlanPreviewOptions;
 }
+
+export interface PlanPreviewOptions {
+  buildBody: () => PlanPreviewRequest | null;
+  canPreview: () => boolean;
+  isInProgress: () => boolean;
+  /** Every state change; null when the panel is torn down. */
+  onState?: (state: PlanPreviewState | null) => void;
+}
+
+// Fields the preview endpoint ignores: editing them never needs a new estimate.
+const previewIgnoredIds = ['plan-name', 'plan-description', 'plan-auto-purchase', 'plan-max-step-commitment', 'plan-enabled'];
+const previewNotice = 'UTC, estimate, not scheduled.';
 
 const readOnlyNotice = 'Hypothetical dates counted from today with the schedule settings. They are not saved or scheduled.';
 const restartNotice = 'This preview restarts from today for a plan already in progress; executed purchases are not shown. Dates are hypothetical and not saved or scheduled.';
@@ -28,12 +45,19 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   const statusId = `${host.id || 'plan-editor'}-status`;
   host.innerHTML = `<h3>Proposed purchase dates</h3><p class="editor-draft-notice">${editable ? 'Local draft. These dates are not scheduled. Save plan does not save date changes.' : options.restartsFromToday ? restartNotice : readOnlyNotice}</p>
     ${editable ? '' : `<p class="editor-status" data-editor="summary" id="${statusId}"></p><p class="sr-only" data-editor="status" role="status" aria-live="polite"></p>`}
+    ${editable ? '' : `<div class="plan-preview-live" data-editor="preview" hidden>
+      <div data-editor="tiles"></div>
+      <p class="plan-preview-legend-title" id="${statusId}-legend">Metrics to show</p>
+      <div data-editor="legend"></div>
+      <div class="plan-preview-chart-box"><canvas data-editor="chart" role="img" aria-label="Plan preview"></canvas></div>
+      <p class="help-text" data-editor="estimate"></p>
+    </div>`}
+    <p class="help-text" data-editor="reason">Amount unavailable. Saved purchases and history are not shown.</p>
     <div class="schedule-preview-scroll" role="region" tabindex="0" aria-label="Proposed purchase calendar"${editable ? '' : ` aria-describedby="${statusId}"`}></div>
     <p class="editor-target help-text"></p>${editable ? `<p class="help-text">Drag a point to change its date, or Start/End to space the dates.</p>
     <details class="editor-help"><summary>Keyboard and touch help</summary>
       <p class="help-text">Drag dates or Start/End handles. Arrow keys select; Alt+Left/Right moves a date. Enter on a handle opens its date input. Escape cancels a drag. Use Step/date inputs when points overlap.</p>
     </details>` : ''}
-    <p class="help-text">Amount unavailable. Saved purchases and history are not shown.</p>
     <div data-editor="controls"${editable ? '' : ' hidden'}>
     <label>Step<select data-editor="step"></select></label><label>Date (UTC)<input data-editor="date" type="date"></label>
     <div class="form-row"><label>Proposed start (UTC)<input data-editor="start" type="date"></label>
@@ -46,6 +70,10 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   const step = field<HTMLSelectElement>('step'), date = field<HTMLInputElement>('date');
   const start = field<HTMLInputElement>('start'), end = field<HTMLInputElement>('end');
   const rebuild = field<HTMLButtonElement>('rebuild'), reset = field<HTMLButtonElement>('reset');
+  const notice = host.querySelector<HTMLElement>('.editor-draft-notice')!, baseNotice = notice.textContent!;
+  // True while the priced chart replaces the coverage-only staircase: only one set of dates is ever on screen.
+  let chartShown = false;
+  let previewView: PlanPreviewView | null = null, previewController: PlanPreviewController | null = null;
   let coverage: number, gestureFrame: SchedulePlotFrame | null = null, gestureDraft: EditorDraft | null = null;
   let disposeInteraction: (() => void) | undefined;
   const inertBefore = new Map<HTMLElement, boolean>();
@@ -125,14 +153,14 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
       if (status && summary) {
         const count = intent.dates.length;
         const text = `Target ${coverage}% in ${count} ${count === 1 ? 'step' : 'steps'}, ${count === 1 ? intent.dates[0] : `${intent.dates[0]} to ${intent.dates[count - 1]}`} (UTC)`;
-        summary.textContent = text; plotHost.hidden = caption.hidden = false;
-        if (announce) status.textContent = text;
+        summary.textContent = text; plotHost.hidden = caption.hidden = chartShown;
+        if (announce && !chartShown) status.textContent = text;
       }
     } catch (failure) {
       if (editable) { error((failure as Error).message); paint(); return; }
       disposeInteraction?.(); state = null; plotHost.replaceChildren(); plotHost.hidden = caption.hidden = true;
       summary!.textContent = (failure as Error).message;
-      if (announce) status!.textContent = (failure as Error).message;
+      if (announce && !chartShown) status!.textContent = (failure as Error).message;
     }
   };
   const commit = (): void => {
@@ -158,6 +186,7 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
     else if (event.target === date || event.target === start || event.target === end) commit();
   };
   const settings = (event: Event): void => {
+    retrigger(event);
     if (gestureFrame) return;
     const target = event.target as HTMLInputElement;
     if (target.name !== 'ramp-schedule' && !scheduleSettingIds.includes(target.id)) return;
@@ -175,6 +204,30 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   };
   reset.onclick = () => { if (editable && state && !gestureFrame) { state = resetEditorDraft(state); dirty = null; error(rebuild.hidden ? '' : rebuildMessage); paint(); } };
   rebuild.onclick = () => build();
+  const showPreview = (state: PlanPreviewState): void => {
+    const was = chartShown;
+    const coverageInput = Number(form.querySelector<HTMLInputElement>('#plan-coverage')?.value);
+    chartShown = previewView!.render(state, Number.isFinite(coverageInput) && coverageInput > 0 ? coverageInput : 100);
+    field('preview').hidden = !chartShown;
+    notice.textContent = chartShown ? previewNotice : baseNotice;
+    summary!.hidden = chartShown;
+    if (chartShown) status!.textContent = '';
+    if (chartShown) plotHost.hidden = caption.hidden = true;
+    else if (was) build(false);
+    options.preview!.onState?.(state);
+  };
+  if (!editable && options.preview) {
+    const preview = options.preview;
+    previewView = createPlanPreviewView({
+      tiles: field('tiles'), legend: field('legend'), canvas: field<HTMLCanvasElement>('chart'), reason: field('reason'), note: field('estimate'),
+    });
+    previewController = createPlanPreviewController({ buildBody: preview.buildBody, canPreview: preview.canPreview, isInProgress: preview.isInProgress, onState: showPreview });
+  }
+  const retrigger = (event: Event): void => {
+    const id = (event.target as HTMLElement | null)?.id ?? '';
+    if (!previewIgnoredIds.includes(id)) previewController?.trigger();
+  };
+  document.addEventListener(PLAN_ACCOUNTS_CHANGED, retrigger);
   host.addEventListener('input', input); host.addEventListener('change', change); host.addEventListener('keydown', keydown);
   form.addEventListener('input', settings); form.addEventListener('change', settings);
   const submit = (event: Event): void => {
@@ -182,7 +235,11 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   };
   form.addEventListener('submit', submit, true);
   build();
+  previewController?.trigger();
   return () => {
+    document.removeEventListener(PLAN_ACCOUNTS_CHANGED, retrigger);
+    previewController?.destroy(); previewView?.destroy(); chartShown = false;
+    options.preview?.onState?.(null);
     host.removeEventListener('input', input); host.removeEventListener('change', change); host.removeEventListener('keydown', keydown);
     form.removeEventListener('input', settings); form.removeEventListener('change', settings);
     disposeInteraction?.(); form.removeEventListener('submit', submit, true);

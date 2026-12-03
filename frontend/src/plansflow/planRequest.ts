@@ -1,4 +1,5 @@
 import type { SavePlanData } from '../types';
+import type { PlanPreviewRequest } from '../api/types-plans-history';
 import { groupSelection } from '../lib/plan-groups';
 import { plansState } from './plansState';
 import { parsePlanStepCap, wholeNumberInput } from './planRanges';
@@ -85,4 +86,12 @@ export function buildPlanRequest(options: { preview?: boolean } = {}): PlanReque
 
   plan.target_accounts = value('plan-account-ids').split(',').filter(Boolean);
   return { ok: true, plan };
+}
+
+/** The preview request for the current form, or null while the form cannot produce one. The name is not sent. */
+export function buildPlanPreviewRequest(): PlanPreviewRequest | null {
+  const built = buildPlanRequest({ preview: true });
+  if (!built.ok) return null;
+  const { name: _name, ...body } = built.plan;
+  return body;
 }
