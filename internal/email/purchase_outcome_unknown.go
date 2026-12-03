@@ -13,7 +13,7 @@ const purchaseOutcomeUnknownSubject = "CUDly - Purchase Outcome Unknown - Verify
 const purchaseOutcomeUnknownTemplate = `CUDly - Purchase Outcome Unknown
 ================================
 
-The purchase run for execution {{.ExecutionID}}{{if .PlanID}} (plan {{.PlanID}}){{end}} {{if .UnrecordedCommitment}}ended because the provider returned a commitment that CUDly could not record.{{else}}was interrupted
+The purchase run for execution {{.ExecutionID}}{{if .PlanID}} (ladder {{.PlanID}}){{end}} {{if .UnrecordedCommitment}}ended because the provider returned a commitment that CUDly could not record.{{else}}was interrupted
 before it recorded a result, and a recovery sweep marked it failed.{{end}} CUDly
 cannot tell whether the commitments below were bought: the cloud provider
 may already have created them.

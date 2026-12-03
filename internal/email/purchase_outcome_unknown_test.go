@@ -31,7 +31,7 @@ func TestRenderPurchaseFailedEmail_OutcomeUnknown(t *testing.T) {
 	assert.NotContains(t, strings.ToLower(body), "retry")
 	assert.NotContains(t, body, "Failed Purchases")
 	assert.Contains(t, body, "Purchase Outcome Unknown")
-	assert.Contains(t, body, "execution exec-1 (plan plan-1)")
+	assert.Contains(t, body, "execution exec-1 (ladder plan-1)")
 	assert.Contains(t, body, "cloud provider's console")
 	assert.Contains(t, body, "- 2x db.m5.large (postgres) in us-west-2\n  Service: rds")
 	assert.Contains(t, body, "https://dashboard.example.com/history")
@@ -103,7 +103,7 @@ func TestRenderPurchaseFailedEmail_UnrecordedCommitment(t *testing.T) {
 	body, err := RenderPurchaseFailedEmail(unrecordedCommitmentData())
 	require.NoError(t, err)
 
-	assert.Contains(t, body, "execution exec-1 (plan plan-1) ended because the provider returned a commitment that CUDly could not record.")
+	assert.Contains(t, body, "execution exec-1 (ladder plan-1) ended because the provider returned a commitment that CUDly could not record.")
 	assert.Contains(t, body, "Redshift reserved node rn-123 was bought but CUDly could not record it; verify it in the cloud provider's console before buying again.")
 	assert.Equal(t, 1, strings.Count(body, "Redshift reserved node"), "only the rec that carries an ID gets the line")
 	assert.NotContains(t, body, "recovery sweep")
