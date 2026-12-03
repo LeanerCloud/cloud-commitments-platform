@@ -65,16 +65,44 @@ describe('priced preview', () => {
     expect(q('status').textContent).toBe('Select an account to see amounts.');
   });
 
-  it('dims the chart at once on an edit and tells the caller, until the answer lands', async () => {
+  it('swaps the priced block for the staircase at once on an edit, so only one first-purchase date is on screen', async () => {
     await mount();
     onState.mockClear();
-    (previewPlan as jest.Mock).mockResolvedValue({ ...okResponse, note: 'second' });
-    edit('plan-coverage', '70');
-    expect(q('preview').hasAttribute('aria-busy')).toBe(true);
+    let answer: (r: PlanPreviewResponse) => void = () => undefined;
+    (previewPlan as jest.Mock).mockReturnValue(new Promise<PlanPreviewResponse>(resolve => { answer = resolve; }));
+    edit('plan-notify-days', '10');
     expect(onState).toHaveBeenCalledWith({ kind: 'loading' });
+    expect(q('preview').hidden).toBe(true);
+    expect(host.querySelector<HTMLElement>('.schedule-preview-scroll')!.hidden).toBe(false);
+    expect(q('summary').textContent).toBe('Target 80% in 4 steps, 2026-12-13 to 2027-01-12 (UTC)');
+    expect(q('tiles').closest('[hidden]')).not.toBeNull();
+    jest.advanceTimersByTime(PREVIEW_DEBOUNCE_MS);
+    expect(q('preview').hidden).toBe(true);
+    answer({ ...okResponse, steps: okResponse.steps.map((s, i) => ({ ...s, date: `2026-12-${13 + i * 5}` })) });
+    await Promise.resolve(); await Promise.resolve();
     expect(q('preview').hidden).toBe(false);
+    expect(host.querySelector<HTMLElement>('.schedule-preview-scroll')!.hidden).toBe(true);
+  });
+
+  it.each([
+    ['a failure', () => Promise.reject({ status: 503 }), 'Amount unavailable right now.'],
+    ['a rate limit', () => Promise.reject({ status: 429, retryAfterSeconds: 30 }), 'Too many preview requests; amounts will return in a minute.'],
+  ])('%s after an edit ends on the reason and the staircase, never the old chart', async (_name, reply, text) => {
+    await mount();
+    (previewPlan as jest.Mock).mockImplementation(reply);
+    edit('plan-notify-days', '10');
     await settle();
-    expect(q('preview').hasAttribute('aria-busy')).toBe(false);
+    expect(q('preview').hidden).toBe(true);
+    expect(q('reason').textContent).toBe(text);
+    expect(host.querySelector<HTMLElement>('.schedule-preview-scroll')!.hidden).toBe(false);
+  });
+
+  it('keeps the priced block through edits to fields the preview ignores', async () => {
+    form.insertAdjacentHTML('beforeend', '<input id="plan-max-step-commitment">');
+    await mount();
+    edit('plan-max-step-commitment', '5000');
+    expect(q('preview').hidden).toBe(false);
+    expect(q('status').textContent).toBe('Preview: 4 steps, first purchase Dec 9, 2026 (UTC).');
   });
 
   it.each([

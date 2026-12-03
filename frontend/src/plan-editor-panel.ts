@@ -154,14 +154,14 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
       if (status && summary) {
         const count = intent.dates.length;
         const text = `Target ${coverage}% in ${count} ${count === 1 ? 'step' : 'steps'}, ${count === 1 ? intent.dates[0] : `${intent.dates[0]} to ${intent.dates[count - 1]}`} (UTC)`;
-        summary.textContent = text; plotHost.hidden = caption.hidden = chartShown;
-        if (announce && !chartShown) status.textContent = text;
+        summary.textContent = text; plotHost.hidden = caption.hidden = false;
+        if (announce) status.textContent = text;
       }
     } catch (failure) {
       if (editable) { error((failure as Error).message); paint(); return; }
       disposeInteraction?.(); state = null; plotHost.replaceChildren(); plotHost.hidden = caption.hidden = true;
       summary!.textContent = (failure as Error).message;
-      if (announce && !chartShown) status!.textContent = (failure as Error).message;
+      if (announce) status!.textContent = (failure as Error).message;
     }
   };
   const commit = (): void => {
@@ -205,19 +205,29 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   };
   reset.onclick = () => { if (editable && state && !gestureFrame) { state = resetEditorDraft(state); dirty = null; error(rebuild.hidden ? '' : rebuildMessage); paint(); } };
   rebuild.onclick = () => build();
+  // The priced block describes the form as it was; until the answer lands the staircase, which counts dates with
+  // the same rule as the footer, is the only date set on screen.
+  const leavePriced = (): void => {
+    if (!chartShown) return;
+    chartShown = false;
+    field('preview').hidden = true;
+    notice.textContent = baseNotice;
+    summary!.hidden = false;
+    build(false);
+  };
   const showPreview = (state: PlanPreviewState): void => {
+    if (state.kind === 'loading') { leavePriced(); options.preview!.onState?.(state); return; }
     const was = chartShown;
     const coverageInput = Number(form.querySelector<HTMLInputElement>('#plan-coverage')?.value);
     chartShown = previewView!.render(state, Number.isFinite(coverageInput) && coverageInput > 0 ? coverageInput : 100);
     field('preview').hidden = !chartShown;
     notice.textContent = chartShown ? previewNotice : baseNotice;
     summary!.hidden = chartShown;
-    field('preview').toggleAttribute('aria-busy', state.kind === 'loading' && chartShown);
     if (chartShown && state.kind === 'ok') {
       const steps = state.response.steps;
       const text = `Preview: ${steps.length} ${steps.length === 1 ? 'step' : 'steps'}, first purchase ${formatDate(steps[0]!.date)} (UTC).`;
       if (status!.textContent !== text) status!.textContent = text;
-    } else if (!chartShown && state.kind !== 'loading') {
+    } else if (!chartShown) {
       // The one live region also carries the reason, so a screen reader hears why no amounts show.
       const reason = field('reason');
       if (!reason.hidden && status!.textContent !== reason.textContent) status!.textContent = reason.textContent;
@@ -236,8 +246,7 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   const retrigger = (event: Event): void => {
     const id = (event.target as HTMLElement | null)?.id ?? '';
     if (!previewController || previewIgnoredIds.includes(id)) return;
-    // The shown figures describe the previous form until the answer lands: dim them and let the footer use its own rule.
-    field('preview').toggleAttribute('aria-busy', chartShown);
+    leavePriced();
     options.preview?.onState?.({ kind: 'loading' });
     previewController.trigger();
   };

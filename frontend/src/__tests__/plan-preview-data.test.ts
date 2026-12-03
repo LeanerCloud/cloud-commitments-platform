@@ -320,6 +320,14 @@ describe('a plan from selected recommendations (groups body)', () => {
     expect(last()).toEqual({ kind: 'idle', reason: 'no_accounts' });
   });
 
+  it('stays incomplete while a group has no service', async () => {
+    current = grouped({ groups: [{ provider: 'aws', service: '', coverage: 80, recommendation_ids: ['r1'] }] });
+    start();
+    await fire();
+    expect(mockPreview).not.toHaveBeenCalled();
+    expect(last()).toEqual({ kind: 'idle', reason: 'incomplete' });
+  });
+
   it.each([0, undefined])('stays incomplete while a group has coverage %s', async coverage => {
     current = grouped({ groups: [{ provider: 'aws', service: 'ec2', coverage, recommendation_ids: ['r1'] }] });
     start();
