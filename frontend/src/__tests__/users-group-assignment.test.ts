@@ -330,7 +330,16 @@ describe('group union permission hint (issue #1001)', () => {
 
   it('effective permissions use readable labels with the raw string as title', () => {
     userState.setAvailableGroups([
-      { id: 'g-admin', name: 'Admins', description: '', permissions: [{ action: 'admin', resource: '*' }, { action: 'create', resource: 'plans' }] },
+      {
+        id: 'g-admin',
+        name: 'Admins',
+        description: '',
+        permissions: [
+          { action: 'admin', resource: '*' },
+          { action: 'create', resource: 'plans' },
+          { action: 'view', resource: 'plans' },
+        ],
+      },
     ] as any);
     const user = { ...(mockUsers as any[])[0], groups: ['g-admin'] };
     userState.setAllUsers([user] as any);
@@ -338,9 +347,10 @@ describe('group union permission hint (issue #1001)', () => {
     document.querySelector<HTMLButtonElement>('.user-expand-btn[data-user-id="1"]')!.click();
 
     const badges = Array.from(document.querySelectorAll('.perm-badge-list .permission-badge'));
-    expect(badges.map(b => b.textContent)).toEqual(['Full access', 'Create plans']);
+    expect(badges.map(b => b.textContent)).toEqual(['Full access', 'Create ladders', 'View ladders']);
     expect(badges[0]!.getAttribute('title')).toContain('admin:*: full access to all resources');
     expect(badges[1]!.getAttribute('title')).toBe('create:plans');
+    expect(badges[2]!.getAttribute('title')).toBe('view:plans');
   });
 
   it('hint appears in expand-panel-groups section, before the checkbox list', () => {

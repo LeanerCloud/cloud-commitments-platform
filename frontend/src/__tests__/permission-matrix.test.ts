@@ -7,10 +7,13 @@
 import type { APIGroup } from '../api';
 import { ALL_ACTIONS } from '../permissions';
 import {
+  permissionLabel,
   permissionMatrixActions,
   permissionMatrixCell,
+  permissionTitle,
   renderPermissionMatrix,
 } from '../users/permissionMatrix';
+import { buildResourceOptions } from '../groups/permissionOptions';
 
 const group = (name: string, perms: Array<[string, string]>): APIGroup => ({
   id: name, name, description: '',
@@ -79,5 +82,13 @@ describe('permission matrix', () => {
   test('an explicit grant beats the admin wildcard', () => {
     const both = group('Admin purchasers', [['admin', '*'], ['execute', 'purchases']]);
     expect(permissionMatrixCell(both, 'execute')).toEqual({ kind: 'direct', resources: ['purchases'] });
+  });
+
+  test('plans resource displays as ladders while keeping raw permission keys', () => {
+    expect(permissionLabel('create', 'plans')).toBe('Create ladders');
+    expect(permissionLabel('view', 'plans')).toBe('View ladders');
+    expect(permissionTitle('create', 'plans')).toBe('create:plans');
+    expect(permissionTitle('view', 'plans')).toBe('view:plans');
+    expect(buildResourceOptions('plans')).toContain('<option value="plans" selected>Ladders</option>');
   });
 });

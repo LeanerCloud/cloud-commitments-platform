@@ -19,6 +19,7 @@ const ACTION_LABEL_OVERRIDES: Partial<Record<Action, string>> = {
 const RESOURCE_LABEL_OVERRIDES: Partial<Record<Resource, string>> = {
   '*': 'All (*)',
   'api-keys': 'API Keys',
+  plans: 'Ladders',
   'ri-exchange': 'RI Exchange',
 };
 

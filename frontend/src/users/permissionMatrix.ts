@@ -24,7 +24,11 @@ export type PermissionMatrixCell =
 
 const humanize = (s: string): string => s.replace(/[-_]+/g, ' ');
 
-/** Plain-language label for an action:resource grant, e.g. "Create plans". */
+const RESOURCE_DISPLAY: Record<string, string> = {
+  plans: 'ladders',
+};
+
+/** Plain-language label for an action:resource grant, e.g. "Create ladders". */
 export function permissionLabel(action: string, resource: string): string {
   if (action === 'admin' && resource === '*') return 'Full access';
   // Anything we cannot label cleanly stays as the raw grant instead of a garbled phrase.
@@ -32,7 +36,7 @@ export function permissionLabel(action: string, resource: string): string {
     return `${action}:${resource}`;
   }
   const verb = humanize(action);
-  const what = resource === '*' ? 'all resources' : humanize(resource);
+  const what = resource === '*' ? 'all resources' : (RESOURCE_DISPLAY[resource] ?? humanize(resource));
   return `${verb.charAt(0).toUpperCase()}${verb.slice(1)} ${what}`;
 }
 
