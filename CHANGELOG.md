@@ -94,6 +94,9 @@ are the full record until the next release.
 
 ### Changed
 
+- The Plans page is now called Laddering in the UI; URLs, the API and
+  permission names are unchanged.
+
 - New ladders now start with Auto-Purchase ticked for users who can
   execute purchases; users without that permission still start with it
   unticked, and editing a ladder or restoring a draft keeps the saved value.
