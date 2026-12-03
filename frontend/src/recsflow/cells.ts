@@ -151,7 +151,7 @@ export function buildVariantRowMarkup(
   // modal pre-seeded with this rec. Only rendered when the session has
   // create:plans permission (mirrors the bulk Create Plan button gate).
   const planBtnHtml = canAccess('create', 'plans')
-    ? `<button type="button" class="btn-small icon-btn rec-plan-btn" data-rec-id="${recId}" data-action="plan" aria-label="Create plan for this recommendation" title="Create a purchase plan from this recommendation">${iconSvg('clipboard-check')}</button>`
+    ? `<button type="button" class="btn-small icon-btn rec-plan-btn" data-rec-id="${recId}" data-action="plan" aria-label="Create ladder for this recommendation" title="Create a ladder from this recommendation">${iconSvg('clipboard-check')}</button>`
     : '';
   const selectLabel = escapeHtml(
     [

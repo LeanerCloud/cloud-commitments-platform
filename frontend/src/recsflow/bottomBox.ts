@@ -84,8 +84,8 @@ export function mountBottomActionBox(): HTMLElement | null {
   planBtn.type = 'button';
   planBtn.className = 'btn btn-secondary';
   planBtn.id = 'create-plan-btn';
-  planBtn.textContent = 'Create Plan';
-  planBtn.title = 'Schedule a recurring plan that will purchase these recommendations on a defined cadence';
+  planBtn.textContent = 'Create Ladder';
+  planBtn.title = 'Schedule a recurring ladder that will purchase these recommendations on a defined cadence';
   planBtn.hidden = true;
   box.appendChild(planBtn);
 
@@ -284,10 +284,10 @@ export function updateBottomActionBox(visibleCount: number, loadedCount: number)
   if (planBtn) {
     planBtn.disabled = !planEnabled;
     planBtn.textContent = hasSelection
-      ? `Plan from ${selectedVisibleCount} selected`
-      : 'Create Plan';
+      ? `Ladder from ${selectedVisibleCount} selected`
+      : 'Create Ladder';
     if (planEnabled) {
-      planBtn.title = 'Schedule a recurring plan that will purchase these recommendations on a defined cadence';
+      planBtn.title = 'Schedule a recurring ladder that will purchase these recommendations on a defined cadence';
       planBtn.removeAttribute('aria-describedby');
     } else {
       planBtn.removeAttribute('title');

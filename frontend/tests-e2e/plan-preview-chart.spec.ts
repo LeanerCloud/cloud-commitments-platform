@@ -160,7 +160,7 @@ test('a plan from selected recommendations previews with its groups', async ({ p
   await expect(page.locator('.recommendations-filter-live')).toContainText(`Showing ${RECS.length} of ${RECS.length} recommendations`);
   const selected = RECS.find(rec => rec.id === 'r01') as SmokeRec;
   await page.locator(`tr.recommendation-row[data-rec-id="${selected.id}"]`).getByRole('checkbox', { name: /^Select / }).check();
-  await page.getByRole('button', { name: 'Plan from 1 selected' }).click();
+  await page.getByRole('button', { name: 'Ladder from 1 selected' }).click();
   const modal = page.getByRole('dialog', { name: 'Create purchase plan' });
   await expect(modal).toBeVisible();
   await expect(panel(page).locator('canvas')).toBeVisible();

@@ -19,7 +19,7 @@ for (const width of [390, 320]) test(`phone action-bar labels wrap rather than t
   const purchase = page.locator('#bulk-purchase-btn');
   const plan = page.locator('#create-plan-btn');
   await expect(purchase).toHaveText('Purchase 19 selected');
-  await expect(plan).toHaveText('Plan from 19 selected');
+  await expect(plan).toHaveText('Ladder from 19 selected');
 
   for (const btn of [purchase, plan]) {
     const m = await btn.evaluate((el) => {

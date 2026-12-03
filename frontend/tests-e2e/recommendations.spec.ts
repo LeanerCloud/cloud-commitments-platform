@@ -110,7 +110,7 @@ test('submits a plan bound to the selected recommendation ids', async ({ page })
   const selected = RECS.find((rec) => rec.id === 'r01') as SmokeRec;
 
   await selectRecommendation(page, selected.id);
-  await page.getByRole('button', { name: 'Plan from 1 selected' }).click();
+  await page.getByRole('button', { name: 'Ladder from 1 selected' }).click();
   const modal = page.getByRole('dialog', { name: 'Create purchase plan' });
   await expect(modal).toBeVisible();
   await expect(modal.getByLabel('Provider:')).toHaveValue(selected.provider);
@@ -153,7 +153,7 @@ test('a mixed selection becomes one plan with one group per combination (#1746)'
 
   await selectRecommendation(page, first.id);
   await selectRecommendation(page, second.id);
-  await page.getByRole('button', { name: 'Plan from 2 selected' }).click();
+  await page.getByRole('button', { name: 'Ladder from 2 selected' }).click();
   const modal = page.getByRole('dialog', { name: 'Create purchase plan' });
   await expect(modal).toBeVisible();
   await expect(modal.getByRole('list', { name: 'Selected recommendation groups' }).getByRole('listitem')).toHaveCount(2);

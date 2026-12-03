@@ -114,7 +114,7 @@ describe('Bundle B: column header filter triggers', () => {
     });
 
     // Issue #1705: the Savings Plans child rows use the same nesting rules.
-    test('Savings Plans children: a single plan keeps its type, variants of a multi-variant plan stay blank', async () => {
+    test('Savings Plans children: a single ladder keeps its type, variants of a multi-variant ladder stay blank', async () => {
       const sp = { provider: 'aws', cloud_account_id: 'a1705', region: 'us-east-1', count: 1, upfront_cost: 0 };
       await load([
         { ...sp, id: 'sp1705-compute', service: 'savings-plans-compute', resource_type: 'Compute SP', term: 1, payment: 'no-upfront', savings: 40 },
@@ -334,7 +334,7 @@ describe('Bundle B: sticky bottom action box', () => {
     expect(purchaseBtn.hasAttribute('title')).toBe(false);
     expect(purchaseBtn.getAttribute('aria-describedby')).toBe('recommendations-action-disabled-hint');
     expect(planBtn.disabled).toBe(true);
-    expect(planBtn.textContent).toBe('Create Plan');
+    expect(planBtn.textContent).toBe('Create Ladder');
     expect(planBtn.hasAttribute('title')).toBe(false);
     expect(planBtn.getAttribute('aria-describedby')).toBe('recommendations-action-disabled-hint');
     expect(hint.hidden).toBe(false);
@@ -353,7 +353,7 @@ describe('Bundle B: sticky bottom action box', () => {
     expect(purchaseBtn.hasAttribute('aria-describedby')).toBe(false);
     expect(purchaseBtn.title).toContain('Buy these reservations now');
     expect(planBtn.disabled).toBe(false);
-    expect(planBtn.textContent).toBe('Plan from 1 selected');
+    expect(planBtn.textContent).toBe('Ladder from 1 selected');
     expect(planBtn.hasAttribute('aria-describedby')).toBe(false);
     expect(hint.hidden).toBe(true);
   });
@@ -368,14 +368,14 @@ describe('Bundle B: sticky bottom action box', () => {
     expect(planBtn.disabled).toBe(true);
   });
 
-  test('a mixed selection enables the plan button (#1746)', async () => {
+  test('a mixed selection enables the ladder button (#1746)', async () => {
     // The fixture recs differ in term (1 vs 3): they become two plan groups.
     (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set(['r1', 'r2']));
     await loadRecommendations();
     const planBtn = document.getElementById('create-plan-btn') as HTMLButtonElement;
     const hint = document.getElementById('recommendations-action-disabled-hint') as HTMLSpanElement;
     expect(planBtn.disabled).toBe(false);
-    expect(planBtn.textContent).toBe('Plan from 2 selected');
+    expect(planBtn.textContent).toBe('Ladder from 2 selected');
     expect(hint.hidden).toBe(true);
   });
 
@@ -385,7 +385,7 @@ describe('Bundle B: sticky bottom action box', () => {
     (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set(many.map((r) => r.id)));
   };
 
-  test('plan button disabled with a hint when the selection exceeds the plan size limit (#1746)', async () => {
+  test('ladder button disabled with a hint when the selection exceeds the ladder size limit (#1746)', async () => {
     selectOversize();
     await loadRecommendations();
     const purchaseBtn = document.getElementById('bulk-purchase-btn') as HTMLButtonElement;
@@ -398,7 +398,7 @@ describe('Bundle B: sticky bottom action box', () => {
     expect(purchaseBtn.textContent).toBe('Purchase 1001 selected');
   });
 
-  test('no size-limit hint when the user cannot create plans (#1746)', async () => {
+  test('no size-limit hint when the user cannot create ladders (#1746)', async () => {
     const admin = (state.getCurrentUser as jest.Mock)();
     (state.getCurrentUser as jest.Mock).mockReturnValue({ id: 'u-ro', email: 'ro@example.com', groups: [] });
     try {
