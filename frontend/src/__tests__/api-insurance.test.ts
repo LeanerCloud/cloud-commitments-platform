@@ -1,4 +1,4 @@
-import { getInsuranceComparison, getInsuranceRecommendation, getInsuranceStatus } from '../api/insurance';
+import { getInsuranceComparison, getInsuranceExecutionRecommendation, getInsuranceRecommendation, getInsuranceStatus } from '../api/insurance';
 import { apiRequest } from '../api/client';
 
 jest.mock('../api/client', () => ({ apiRequest: jest.fn() }));
@@ -22,5 +22,13 @@ describe('insurance api', () => {
     expect(apiRequest).toHaveBeenCalledWith('/insurance/recommendations/a%2Fb%20c', { signal: ac.signal });
     await getInsuranceRecommendation('x');
     expect(apiRequest).toHaveBeenLastCalledWith('/insurance/recommendations/x', {});
+  });
+
+  it('execution quote is a GET on the two encoded ids with no query or body, forwarding signal and timeout', async () => {
+    const ac = new AbortController();
+    await getInsuranceExecutionRecommendation('e/1', 'r 2', ac.signal, 25_000);
+    expect(apiRequest).toHaveBeenCalledWith('/insurance/executions/e%2F1/recommendations/r%202', { signal: ac.signal, timeoutMs: 25_000 });
+    await getInsuranceExecutionRecommendation('e', 'r');
+    expect(apiRequest).toHaveBeenLastCalledWith('/insurance/executions/e/recommendations/r', {});
   });
 });
