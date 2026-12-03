@@ -1,11 +1,10 @@
 import * as api from '../api';
 import { showToast } from '../toast';
-import type { SavePlanData } from '../types';
 import type { ApiError } from '../api/types';
-import { groupSelection } from '../lib/plan-groups';
 import { plansState } from './plansState';
 import { loadPlans } from './planCards';
-import { parsePlanStepCap, planAutomationBlocks, SAVINGS_PLANS_RAMP_MESSAGE, syncPlanAutomation, wholeNumberInput } from './planRanges';
+import { planAutomationBlocks, SAVINGS_PLANS_RAMP_MESSAGE, syncPlanAutomation } from './planRanges';
+import { buildPlanRequest } from './planRequest';
 import { schedulePlanDraftSave } from './planDraft';
 import { clearSaveRefusal, showCapRefused, showSaveRefusal } from './planSaveRefusal';
 import { editPlan } from './planEdit';
@@ -53,108 +52,21 @@ async function submitPlan(asManual: boolean): Promise<void> {
   }
 
   const planId = (document.getElementById('plan-id') as HTMLInputElement).value;
-  const rampScheduleRadio = document.querySelector<HTMLInputElement>('input[name="ramp-schedule"]:checked');
-  const rampSchedule = rampScheduleRadio?.value || 'immediate';
-
-  // A bound plan's service fields are read-only and the backend refuses them on
-  // edit (#1746), so they are neither validated nor sent.
-  const bound = planId !== '' && plansState.editingBoundPlan;
-  // The selection defines a from-selection plan's service, term and payment,
-  // so only a plan with flat service fields validates the (editable) selects.
-  const flatFields = !bound && plansState.pendingPlanRecommendations.length === 0;
-  const service = (document.getElementById('plan-service') as HTMLSelectElement).value;
-  if (flatFields && !service) {
-    showToast({ message: 'Service is required: choose a supported service before saving the plan', kind: 'error' });
-    return;
-  }
-
-  // Parse and validate integer fields up front. Use Number() not parseInt so
-  // fractions like "2.5" fail Number.isInteger() rather than silently truncating
-  // to 2. Mirrors the strict parse pattern from handleAddPurchases and settings.ts
-  // validatePurchasingSettings (feedback_strict_int_parse, finding 11-M1).
-  const rawTerm = Number((document.getElementById('plan-term') as HTMLSelectElement).value);
-  const coverageText = (document.getElementById('plan-coverage') as HTMLInputElement).value.trim();
-  // Number('') is 0, so an emptied field must not reach the range check as 0.
-  const rawCoverage = coverageText === '' ? NaN : Number(coverageText);
-
-  if (flatFields && (!Number.isFinite(rawTerm) || !Number.isInteger(rawTerm) || rawTerm < 1)) {
-    showToast({ message: 'Term must be a valid whole number of years', kind: 'error' });
-    return;
-  }
-  if (!bound && (!Number.isFinite(rawCoverage) || !Number.isInteger(rawCoverage) || rawCoverage < 0 || rawCoverage > 100)) {
-    showToast({ message: 'Target Coverage must be a whole number between 0 and 100', kind: 'error' });
-    return;
-  }
-  const rawNotifyDays = wholeNumberInput('plan-notify-days', 1, 30);
-  if (rawNotifyDays === null) {
-    showToast({ message: 'Notification Days must be a whole number between 1 and 30', kind: 'error' });
-    return;
-  }
-
-  const autoPurchase = (document.getElementById('plan-auto-purchase') as HTMLInputElement).checked;
-  let maxStepCommitment: number | null;
-  const capInput = document.getElementById('plan-max-step-commitment') as HTMLInputElement | null;
-  try {
-    maxStepCommitment = parsePlanStepCap(capInput?.value.trim() ?? '', autoPurchase);
-  } catch (error) {
-    capInput?.focus();
-    showToast({ message: (error as Error).message, kind: 'error' });
-    return;
-  }
+  // A blocked Automation card refuses Save before any field message, as the inline gate already says.
   if (planAutomationBlocks().includes(SAVINGS_PLANS_RAMP_MESSAGE)) {
     showToast({ message: SAVINGS_PLANS_RAMP_MESSAGE, kind: 'error' });
     return;
   }
-
-  const plan: SavePlanData = {
-    name: (document.getElementById('plan-name') as HTMLInputElement).value,
-    ramp_schedule: rampSchedule,
-    auto_purchase: autoPurchase,
-    max_step_commitment: maxStepCommitment,
-    notification_days_before: rawNotifyDays,
-    enabled: (document.getElementById('plan-enabled') as HTMLInputElement).checked
-  };
-
-  if (rampSchedule === 'custom') {
-    const rawStepPercent = wholeNumberInput('ramp-step-percent', 1, 100);
-    const rawIntervalDays = wholeNumberInput('ramp-interval-days', 1, 365);
-    if (rawStepPercent === null) {
-      showToast({ message: 'Ramp Step Percent must be a whole number between 1 and 100', kind: 'error' });
-      return;
-    }
-    if (rawIntervalDays === null) {
-      showToast({ message: 'Ramp Interval Days must be a whole number between 1 and 365', kind: 'error' });
-      return;
-    }
-    plan.custom_step_percent = rawStepPercent;
-    plan.custom_interval_days = rawIntervalDays;
+  // One builder for Save and the live preview, so both read the form with the same parsers.
+  const built = buildPlanRequest();
+  if (!built.ok) {
+    if (built.focusId) document.getElementById(built.focusId)?.focus();
+    showToast({ message: built.message, kind: 'error' });
+    return;
   }
-
-  // Use the snapshot stamped at Plan-button click time (#273 CR follow-up).
-  // Reading state.getVisibleRecommendations() / getSelectedRecommendation
-  // IDs() here would re-derive the target at Save time — racing Refresh,
-  // filter changes, and deselections that happen while the modal is open.
-  // openCreatePlanModal(snapshot) freezes the Plan target the moment the
-  // user clicked "Plan from N selected"; we read it back here.
-  // openNewPlanModal() clears the snapshot for the New-Plan-from-scratch
-  // path (no pre-resolved target — plan submits without `recommendations`).
-  if (!bound && !flatFields) {
-    plan.groups = groupSelection(plansState.pendingPlanRecommendations, rawCoverage);
-  } else if (flatFields) {
-    plan.provider = (document.getElementById('plan-provider') as HTMLSelectElement).value;
-    plan.service = service;
-    plan.term = rawTerm;
-    plan.payment = (document.getElementById('plan-payment') as HTMLSelectElement).value;
-    plan.target_coverage = rawCoverage;
-  }
-
-  // Universal-plans fix: read the selected account chips and reject submit
-  // when the list is empty. The Save button is also disabled in the same
-  // condition via refreshPlanSaveButtonState() so this branch is mostly a
-  // belt-and-suspenders against scripted form submission; the toast keeps
-  // the failure mode loud either way.
-  const accountIdsField = document.getElementById('plan-account-ids') as HTMLInputElement | null;
-  const accountIds = accountIdsField?.value ? accountIdsField.value.split(',').filter(Boolean) : [];
+  const plan = built.plan;
+  const accountIds = plan.target_accounts ?? [];
+  // Save is also disabled without accounts (refreshPlanSaveButtonState); the toast keeps a scripted submit loud.
   if (accountIds.length === 0) {
     showToast({
       message: 'Target accounts is required: pick at least one account before saving the plan.',
@@ -162,7 +74,6 @@ async function submitPlan(asManual: boolean): Promise<void> {
     });
     return;
   }
-  plan.target_accounts = accountIds;
 
   savingPlan = true;
   refreshPlanSaveButtonState();
