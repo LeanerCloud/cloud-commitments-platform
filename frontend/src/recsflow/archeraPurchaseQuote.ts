@@ -10,7 +10,6 @@ import { getInsuranceRecommendation } from '../api/insurance';
 import type { ArcheraRecommendationComparison, ArcheraRecommendationOffer } from '../api/types';
 import { el } from '../archera-comparison';
 import { buildQuoteView, insuranceEnabled, NO_QUOTE } from '../archera-recommendation';
-import type { LocalRecommendation } from '../types';
 import { recsState } from './recsState';
 
 export const QUOTE_TIMEOUT_MS = 25_000;
@@ -22,15 +21,17 @@ export const MSG_CAVEAT = "Archera's own hypothetical figures from your Archera 
 const SERVICE = 'savings-plans-ec2instance';
 const SECONDS_PER_YEAR = 31_536_000;
 
-interface RowIdentity { id: string; hourly: string; family: string; planType: string; payment: string; term: 1 | 3 }
-type Outcome = { kind: 'quote'; q: ArcheraRecommendationComparison; current: ArcheraRecommendationOffer } | { kind: 'none' } | { kind: 'failed' };
+export interface RowIdentity { id: string; hourly: string; family: string; planType: string; payment: string; term: 1 | 3 }
+export type Outcome = { kind: 'quote'; q: ArcheraRecommendationComparison; current: ArcheraRecommendationOffer } | { kind: 'none' } | { kind: 'failed' };
+/** The fields of a stored recommendation the identity check reads; the modal and the approval rows both fit. */
+export interface QuoteableRec { id?: string; provider?: string; service?: string; payment?: string; term?: number; details?: unknown }
 interface Pending { id: string; ctrl: AbortController }
 
 const stored = new Map<string, Outcome>();
 const pending = new Map<number, Pending>();
 const boxes = new Map<number, HTMLElement>();
 
-function rowIdentity(rec: LocalRecommendation | undefined): RowIdentity | null {
+export function rowIdentity(rec: QuoteableRec | undefined): RowIdentity | null {
   if (!rec || rec.provider !== 'aws' || rec.service !== SERVICE || !rec.id) return null;
   const d = (rec.details ?? {}) as Record<string, unknown>;
   const hourly = d['hourly_commitment'];
@@ -61,7 +62,7 @@ function sameDecimal(a: string, b: string): boolean {
 }
 
 /** Duration encodes the term; Archera's contract_term is its insured exit term, so it is not compared. */
-function matches(row: RowIdentity, o: ArcheraRecommendationOffer): boolean {
+export function matches(row: RowIdentity, o: ArcheraRecommendationOffer): boolean {
   return o.hourly_selected_commitment !== null && sameDecimal(o.hourly_selected_commitment, row.hourly)
     && o.native_duration_seconds === String(row.term * SECONDS_PER_YEAR)
     && o.native_plan_type === row.planType
@@ -85,19 +86,28 @@ function paint(idx: number): void {
   if (pending.has(idx)) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
   const o = pending.has(idx) || !row ? undefined : stored.get(row.id);
   if (pending.has(idx)) { status.textContent = 'Loading Archera quote'; return; }
-  if (!o) { status.textContent = ''; return; }
-  if (o.kind === 'none') {
-    status.textContent = NO_QUOTE;
-    out.appendChild(el('p', MSG_CAVEAT, 'archera-note'));
-  } else if (o.kind === 'failed') {
-    status.textContent = MSG_UNAVAILABLE;
-    out.appendChild(el('p', MSG_CAVEAT, 'archera-note'));
-  } else if (!row || !matches(row, o.current)) {
-    status.textContent = MSG_MISMATCH;
-  } else {
-    status.textContent = `Archera quote loaded. Quoted hourly commitment ${o.current.hourly_selected_commitment ?? ''}, this purchase ${row.hourly}.`;
-    out.append(el('p', MSG_CAVEAT, 'archera-note'), buildQuoteView(o.q, o.current));
-  }
+  if (!o || !row) { status.textContent = ''; return; }
+  const view = describeOutcome(row, o, 'this purchase');
+  status.textContent = view.status;
+  out.append(...view.nodes);
+}
+
+/** Maps an answered quote to an outcome; anything but a quote or an explicit "unavailable" is a failure. */
+export function toOutcome(q: ArcheraRecommendationComparison | null | undefined): Outcome {
+  if (q?.status === 'unavailable') return { kind: 'none' };
+  if (q?.status === 'resource_associated' && q.current) return { kind: 'quote', q, current: q.current };
+  return { kind: 'failed' };
+}
+
+/** Status line and figures for an answered quote: figures only when the quoted identity equals the row's. */
+export function describeOutcome(row: RowIdentity, o: Outcome, basis: string): { status: string; nodes: HTMLElement[] } {
+  if (o.kind === 'none') return { status: NO_QUOTE, nodes: [el('p', MSG_CAVEAT, 'archera-note')] };
+  if (o.kind === 'failed') return { status: MSG_UNAVAILABLE, nodes: [el('p', MSG_CAVEAT, 'archera-note')] };
+  if (!matches(row, o.current)) return { status: MSG_MISMATCH, nodes: [] };
+  return {
+    status: `Archera quote loaded. Quoted hourly commitment ${o.current.hourly_selected_commitment ?? ''}, ${basis} ${row.hourly}.`,
+    nodes: [el('p', MSG_CAVEAT, 'archera-note'), buildQuoteView(o.q, o.current)],
+  };
 }
 
 function request(idx: number): void {
@@ -109,11 +119,7 @@ function request(idx: number): void {
   paint(idx);
   const isCurrent = (): boolean => pending.get(idx) === entry;
   void getInsuranceRecommendation(row.id, entry.ctrl.signal, QUOTE_TIMEOUT_MS)
-    .then((q): Outcome => {
-      if (q?.status === 'unavailable') return { kind: 'none' };
-      if (q?.status === 'resource_associated' && q.current) return { kind: 'quote', q, current: q.current };
-      return { kind: 'failed' };
-    }, (): Outcome => ({ kind: 'failed' }))
+    .then(toOutcome, (): Outcome => ({ kind: 'failed' }))
     .then(outcome => {
       if (!isCurrent()) return;
       stored.set(entry.id, outcome);

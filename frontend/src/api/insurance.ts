@@ -29,3 +29,20 @@ export async function getInsuranceRecommendation(
     { ...(signal ? { signal } : {}), ...(timeoutMs !== undefined ? { timeoutMs } : {}) },
   );
 }
+
+/**
+ * Fetches the Archera quote for one selected recommendation of a purchase
+ * execution, at the amount persisted on the execution (the sized amount that
+ * approval buys). One vendor request per call; the caller may abort it.
+ */
+export async function getInsuranceExecutionRecommendation(
+  executionId: string,
+  recId: string,
+  signal?: AbortSignal,
+  timeoutMs?: number,
+): Promise<ArcheraRecommendationComparison> {
+  return apiRequest<ArcheraRecommendationComparison>(
+    `/insurance/executions/${encodeURIComponent(executionId)}/recommendations/${encodeURIComponent(recId)}`,
+    { ...(signal ? { signal } : {}), ...(timeoutMs !== undefined ? { timeoutMs } : {}) },
+  );
+}
