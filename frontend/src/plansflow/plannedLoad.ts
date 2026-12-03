@@ -59,7 +59,7 @@ export function renderPlannedPurchasesInternal(): void {
 
   const purchases = plansState.lastLoadedPurchases;
   if (!purchases || purchases.length === 0) {
-    container.innerHTML = '<p class="empty">No planned purchases. Create a purchase plan to schedule automatic purchases.</p>';
+    container.innerHTML = '<p class="empty">No planned purchases. Create a ladder to schedule automatic purchases.</p>';
     return;
   }
 
@@ -80,7 +80,7 @@ export function renderPlannedPurchasesInternal(): void {
     <table class="planned-purchases-table table-compact table-sticky-end">
       <thead>
         <tr>
-          <th><span>Plan</span>${filterBtn('plan_name', 'Plan')}</th>
+          <th><span>Ladder</span>${filterBtn('plan_name', 'Ladder')}</th>
           <th><span>Scheduled Date</span>${filterBtn('scheduled_date', 'Scheduled Date')}</th>
           <th><span>Provider</span>${filterBtn('provider', 'Provider')}</th>
           <th><span>Service</span>${filterBtn('service', 'Service')}</th>

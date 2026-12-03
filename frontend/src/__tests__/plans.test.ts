@@ -17,7 +17,7 @@ import {
 import * as api from '../api';
 import * as state from '../state';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -25,7 +25,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -88,7 +88,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -105,7 +105,7 @@ describe('Plans Module', () => {
     _resetRampHandlersForTest();
   });
 
-  describe('plan cap and global state on modal open', () => {
+  describe('ladder cap and global state on modal open', () => {
     test.each([true, false, undefined])('shows the read-only global state %s', async (enabled) => {
       (api.getConfig as jest.Mock).mockResolvedValue({ global: { auto_purchase_enabled: enabled } });
       openNewPlanModal();
@@ -152,12 +152,12 @@ describe('Plans Module', () => {
   });
 
   describe('loadPlans', () => {
-    test('fetches and renders plans', async () => {
+    test('fetches and renders ladders', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: true,
             services: {
@@ -185,7 +185,7 @@ describe('Plans Module', () => {
       await loadPlans();
 
       const list = document.getElementById('plans-list');
-      expect(list?.innerHTML).toContain('Test Plan');
+      expect(list?.innerHTML).toContain('Test Ladder');
       // #1683: the Service field shows the display name.
       expect(list?.innerHTML).toContain('EC2');
     });
@@ -197,7 +197,7 @@ describe('Plans Module', () => {
     ])('ramp progress %j renders %s instead of a fabricated 0/1 (#136)', async (steps, expected) => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [{
-          id: 'plan-1', name: 'Ramp Plan', enabled: true, auto_purchase: true,
+          id: 'plan-1', name: 'Ramp Ladder', enabled: true, auto_purchase: true,
           services: { ec2: { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'all-upfront', coverage: 80 } },
           ramp_schedule: { type: 'weekly', percent_per_step: 25, step_interval_days: 7, ...steps },
         }],
@@ -211,10 +211,10 @@ describe('Plans Module', () => {
       expect(progress?.querySelector('.plan-detail-value')?.textContent).toBe(expected);
     });
 
-    test('a plan with no ramp_schedule renders progress as unknown, not 0/1 (#151)', async () => {
+    test('a ladder with no ramp_schedule renders progress as unknown, not 0/1 (#151)', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [{
-          id: 'plan-1', name: 'No Ramp Plan', enabled: true, auto_purchase: true,
+          id: 'plan-1', name: 'No Ramp Ladder', enabled: true, auto_purchase: true,
           services: { ec2: { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'all-upfront', coverage: 80 } },
         }],
       });
@@ -228,7 +228,7 @@ describe('Plans Module', () => {
       expect(document.getElementById('plans-list')?.textContent).toContain('Immediate');
     });
 
-    test('multi-SP plan summary lists every plan-type covered (issue #131)', async () => {
+    test('multi-SP ladder summary lists every plan-type covered (issue #131)', async () => {
       // Pre-fix: extractPlanInfo took serviceValues[0], so a plan
       // covering both Compute SP and SageMaker SP rendered only
       // "Compute Savings Plans" — the SageMaker side was hidden.
@@ -238,7 +238,7 @@ describe('Plans Module', () => {
         plans: [
           {
             id: 'plan-multi-sp',
-            name: 'Multi SP plan',
+            name: 'Multi SP ladder',
             enabled: true,
             auto_purchase: true,
             services: {
@@ -280,7 +280,7 @@ describe('Plans Module', () => {
       expect(list?.innerHTML).not.toContain('Multiple');
     });
 
-    test('single-service plan still renders one label (no regression)', async () => {
+    test('single-service ladder still renders one label (no regression)', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
@@ -304,7 +304,7 @@ describe('Plans Module', () => {
       expect(values).toEqual(['EC2']);
     });
 
-    test('shows empty message when no plans', async () => {
+    test('shows empty message when no ladders', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: []
       });
@@ -313,7 +313,7 @@ describe('Plans Module', () => {
       await loadPlans();
 
       const list = document.getElementById('plans-list');
-      expect(list?.innerHTML).toContain('No purchase plans configured');
+      expect(list?.innerHTML).toContain('No ladders configured');
     });
 
     test('provider filter derives provider from first service entry', async () => {
@@ -362,7 +362,7 @@ describe('Plans Module', () => {
       }
     });
 
-    describe('plans with several service groups (#1746)', () => {
+    describe('ladders with several service groups (#1746)', () => {
       const ramp = { type: 'immediate', percent_per_step: 100, step_interval_days: 0, current_step: 0, total_steps: 1 };
       const group = (provider: string, service: string, term: number, coverage: number, extra: object = {}) =>
         ({ provider, service, enabled: true, term, payment: 'all-upfront', coverage, ...extra });
@@ -394,7 +394,7 @@ describe('Plans Module', () => {
         try { await loadPlans(); } finally { (state.getCurrentProvider as jest.Mock).mockReturnValue(''); }
       };
 
-      test('a bound plan card shows every provider, service, term, coverage and the recommendation count', async () => {
+      test('a bound ladder card shows every provider, service, term, coverage and the recommendation count', async () => {
         await load('');
         expect(detail('Service', 'Bound mix')).toBe('EC2, Compute');
         expect(detail('Term', 'Bound mix')).toContain(',');
@@ -406,13 +406,13 @@ describe('Plans Module', () => {
         expect(detail('Coverage', 'Legacy two providers')).toBe('80%');
       });
 
-      test('the provider filter keeps a bound plan that has a group of that provider', async () => {
+      test('the provider filter keeps a bound ladder that has a group of that provider', async () => {
         await load('azure');
         expect(document.getElementById('plans-list')?.innerHTML).toContain('Bound mix');
         expect(document.getElementById('plans-list')?.innerHTML).not.toContain('Legacy two providers');
       });
 
-      test('a plan without the marker still filters on its first entry only', async () => {
+      test('a ladder without the marker still filters on its first entry only', async () => {
         await load('aws');
         expect(document.getElementById('plans-list')?.innerHTML).toContain('Legacy two providers');
         await load('gcp');
@@ -463,7 +463,7 @@ describe('Plans Module', () => {
       await loadPlans();
 
       const list = document.getElementById('plans-list');
-      expect(list?.innerHTML).toContain('Failed to load plans');
+      expect(list?.innerHTML).toContain('Failed to load ladders');
     });
 
   });

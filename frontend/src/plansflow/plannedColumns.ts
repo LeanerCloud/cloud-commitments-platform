@@ -131,7 +131,7 @@ function plansProviderOptions(purchases: readonly PlannedPurchase[]): string[] {
 
 function plansColumnLabel(column: state.PlansColumnId): string {
   switch (column) {
-    case 'plan_name':          return 'Plan';
+    case 'plan_name':          return 'Ladder';
     case 'scheduled_date':     return 'Scheduled Date';
     case 'provider':           return 'Provider';
     case 'service':            return 'Service';

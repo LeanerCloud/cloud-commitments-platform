@@ -13,9 +13,9 @@ jest.mock('../permissions', () => ({ canAccess: jest.fn().mockReturnValue(true) 
 jest.mock('../toast', () => ({ showToast: jest.fn() }));
 
 const NOTE = 'Auto-Purchase on, no limit: will not buy';
-const NEEDS_LIMIT = 'Set an automatic buying limit or turn off Auto-Purchase before enabling this plan.';
+const NEEDS_LIMIT = 'Set an automatic buying limit or turn off Auto-Purchase before enabling this ladder.';
 const plan = (over: Record<string, unknown>): Record<string, unknown> => ({
-  id: 'p1', name: 'Plan', enabled: true, auto_purchase: true, max_step_commitment: null, notification_days_before: 3,
+  id: 'p1', name: 'Ladder', enabled: true, auto_purchase: true, max_step_commitment: null, notification_days_before: 3,
   services: { 'aws:ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
   ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0, current_step: 0, total_steps: 1 },
   ...over,
@@ -39,21 +39,21 @@ beforeEach(() => {
 });
 
 describe('no-limit status', () => {
-  it('says an enabled auto plan with no limit will not buy, and does not call it Active', async () => {
+  it('says an enabled auto ladder with no limit will not buy, and does not call it Active', async () => {
     await render([plan({})]);
     expect(list().textContent).toContain(NOTE);
     expect(badge()).toBe('No limit');
   });
 
-  it('says it on a disabled legacy plan too, keeping its Disabled status', async () => {
+  it('says it on a disabled legacy ladder too, keeping its Disabled status', async () => {
     await render([plan({ enabled: false })]);
     expect(list().textContent).toContain(NOTE);
     expect(badge()).toBe('Disabled');
   });
 
   it.each([
-    ['an auto plan with a limit', { max_step_commitment: 500 }],
-    ['a manual plan without one', { auto_purchase: false }],
+    ['an auto ladder with a limit', { max_step_commitment: 500 }],
+    ['a manual ladder without one', { auto_purchase: false }],
     ['a limit of zero is still a limit', { max_step_commitment: 0 }],
   ])('stays silent for %s', async (_name, over) => {
     await render([plan(over)]);
@@ -62,7 +62,7 @@ describe('no-limit status', () => {
   });
 });
 
-describe('enabling a disabled legacy plan from the card', () => {
+describe('enabling a disabled legacy ladder from the card', () => {
   beforeEach(async () => { await render([plan({ enabled: false })]); });
 
   it('shows the limit message on the card, puts the switch back and does not toast or reload', async () => {
@@ -84,7 +84,7 @@ describe('enabling a disabled legacy plan from the card', () => {
   it('is matched on the code: any other failure keeps the toast and the reload', async () => {
     (api.patchPlan as jest.Mock).mockRejectedValue(rejection(400, 'something_else'));
     await toggleCard();
-    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error', message: 'Failed to update plan' }));
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error', message: 'Failed to update ladder' }));
     expect(api.getPlans).toHaveBeenCalledTimes(2);
   });
 

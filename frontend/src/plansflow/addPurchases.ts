@@ -41,7 +41,7 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
           <label>Number of Purchases:
             <input type="number" id="add-purchases-count" min="1" max="52" value="1" required>
           </label>
-          <p class="help-text">How many purchase steps to schedule (based on the plan's ramp schedule settings)</p>
+          <p class="help-text">How many purchase steps to schedule (based on the ladder's ramp schedule settings)</p>
 
           <label>Start Date:
             <input type="date" id="add-purchases-start-date" aria-describedby="add-purchases-date-help add-purchases-date-warning" required>
@@ -70,7 +70,7 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
     // day avoids opening just before the notification/veto overlap ends.
     const suggested = suggestedPurchaseStartDate(notificationDays, now);
     startDateInput.value = suggested;
-    document.getElementById('add-purchases-date-help')!.textContent = `This plan has a ${notificationDays}-day notification window. Dates use midnight UTC; subsequent purchases follow the plan's interval.`;
+    document.getElementById('add-purchases-date-help')!.textContent = `This ladder has a ${notificationDays}-day notification window. Dates use midnight UTC; subsequent purchases follow the ladder's interval.`;
     const updateDateWarning = (): void => {
       const selected = Date.parse(`${startDateInput.value}T00:00:00Z`);
       // Mirrors the server's start_date_inside_notice_margin rule (D5 of #631):
@@ -83,7 +83,7 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
     updateDateWarning();
   } else {
     const error = document.getElementById('add-purchases-error')!;
-    error.textContent = 'The plan notification window is missing or invalid. Reload the plan before scheduling purchases.';
+    error.textContent = 'The ladder notification window is missing or invalid. Reload the ladder before scheduling purchases.';
     error.classList.remove('hidden');
   }
 

@@ -56,12 +56,12 @@ export function healthBadgeHtml(plan: BackendPlan): string {
     // execution history, while a non-finite value means the number itself
     // arrived unusable. Naming only the first would send an operator
     // chasing a database problem that may not exist.
-    return `<span class="badge badge-muted" title="${escapeHtmlAttr('Plan health is unavailable: this plan\'s score could not be determined.')}">Health: unknown</span>`;
+    return `<span class="badge badge-muted" title="${escapeHtmlAttr('Ladder health is unavailable: this ladder\'s score could not be determined.')}">Health: unknown</span>`;
   }
   const factors = plan.health_factors || [];
   const factorLines = factors.length > 0
     ? factors.map(f => `-${f.penalty}: ${f.note}`)
     : ['No issues detected'];
-  const tooltip = [`Plan health: ${plan.health_score}/100`, ...factorLines].join('\n');
+  const tooltip = [`Ladder health: ${plan.health_score}/100`, ...factorLines].join('\n');
   return `<span class="badge ${healthBadgeClass(plan.health_score)}" title="${escapeHtmlAttr(tooltip)}">Health: ${plan.health_score}</span>`;
 }

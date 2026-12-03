@@ -154,6 +154,6 @@ test('a legacy plan with no limit says it will not buy, and enabling it shows th
   const card = page.locator('.plan-card', { hasText: 'Legacy auto plan' });
   await expect(card).toContainText('Auto-Purchase on, no limit: will not buy');
   await card.locator('.slider').click();
-  await expect(card.locator('[data-plan-error]')).toHaveText('Set an automatic buying limit or turn off Auto-Purchase before enabling this plan.');
+  await expect(card.locator('[data-plan-error]')).toHaveText('Set an automatic buying limit or turn off Auto-Purchase before enabling this ladder.');
   await expect(card.locator('[data-action="toggle-plan"]')).not.toBeChecked();
 });

@@ -21,7 +21,7 @@ import {
 import * as api from '../api';
 import { flushPromises } from './flush-promises';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -29,7 +29,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -92,7 +92,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -117,7 +117,7 @@ describe('Plans Module', () => {
           {
             id: 'purchase-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             scheduled_date: '2024-02-20',
             provider: 'aws',
             service: 'ec2',
@@ -173,7 +173,7 @@ describe('Plans Module', () => {
       await flushPromises();
 
       const opts = mockConfirmDialog.mock.calls[0]![0] as { title: string; body: HTMLElement };
-      expect(opts.title).toBe('Run step 1/4 of "Test Plan" now?');
+      expect(opts.title).toBe('Run step 1/4 of "Test Ladder" now?');
       expect(opts.body.textContent).toMatch(/Charged today\$1,?000/);
       expect(opts.body.textContent).toContain('5 \u00d7 EC2 t3.medium');
     });
@@ -228,7 +228,7 @@ describe('Plans Module', () => {
       // (backend deletePlannedPurchase), so the dialog must say both.
       expect(mockConfirmDialog).toHaveBeenCalledWith(expect.objectContaining({
         title: 'Cancel this scheduled purchase?',
-        body: expect.stringContaining('plan will be disabled'),
+        body: expect.stringContaining('ladder will be disabled'),
       }));
       expect(api.deletePlannedPurchase).toHaveBeenCalledWith('purchase-1');
       // Issue #774: after disable the Plans page must refresh so the toggle
@@ -303,10 +303,10 @@ describe('Plans Module', () => {
       expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to pause purchase: API Error' }));
     });
 
-    test('edit form shows the stored plan coverage (#523)', async () => {
+    test('edit form shows the stored ladder coverage (#523)', async () => {
       (api.getPlan as jest.Mock).mockResolvedValue({
         id: 'plan-1',
-        name: 'Test Plan',
+        name: 'Test Ladder',
         enabled: true,
         auto_purchase: false,
         notification_days_before: 3,
@@ -322,7 +322,7 @@ describe('Plans Module', () => {
       expect((document.getElementById('plan-coverage') as HTMLInputElement).value).toBe('55');
     });
 
-    test('editing a bound plan sends plan-level fields only (#1746)', async () => {
+    test('editing a bound ladder sends plan-level fields only (#1746)', async () => {
       (api.getPlan as jest.Mock).mockResolvedValue({
         id: 'plan-bound', name: 'Bound', enabled: true, auto_purchase: false, notification_days_before: 3,
         services: { 'aws/ec2#g1': { provider: 'aws', service: 'ec2', enabled: true, term: 3, payment: 'all-upfront', coverage: 70, group_id: 'g1', bound_count: 2 } },
@@ -347,7 +347,7 @@ describe('Plans Module', () => {
       }
     });
 
-    describe('plan field locks (#1746)', () => {
+    describe('ladder field locks (#1746)', () => {
       const locked = () => ['plan-provider', 'plan-service', 'plan-term', 'plan-payment']
         .map((id) => (document.getElementById(id) as HTMLSelectElement).disabled);
       const boundPlan = {
@@ -365,7 +365,7 @@ describe('Plans Module', () => {
       };
       const snapshot = [{ id: 'rec-1', provider: 'aws', service: 'ec2', term: 3, payment: 'all-upfront' }] as unknown as readonly api.Recommendation[];
 
-      test('a multi-service bound plan saves with blank locked selects and no unsupported-service toast', async () => {
+      test('a multi-service bound ladder saves with blank locked selects and no unsupported-service toast', async () => {
         (api.updatePlan as jest.Mock).mockResolvedValue({});
         (api.setPlanAccounts as jest.Mock).mockResolvedValue(undefined);
         (api.getPlans as jest.Mock).mockResolvedValue({ plans: [] });
@@ -381,7 +381,7 @@ describe('Plans Module', () => {
         expect(api.updatePlan).toHaveBeenCalledTimes(1);
       });
 
-      test('a bound plan keeps its accounts of every provider (#1746)', async () => {
+      test('a bound ladder keeps its accounts of every provider (#1746)', async () => {
         (api.listPlanAccounts as jest.Mock).mockResolvedValueOnce([
           { id: 'acct-aws', name: 'AWS', external_id: '1', provider: 'aws' },
           { id: 'acct-azure', name: 'Azure', external_id: '2', provider: 'azure' },
@@ -391,7 +391,7 @@ describe('Plans Module', () => {
         expect((document.getElementById('plan-account-ids') as HTMLInputElement).value.split(',').sort()).toEqual(['acct-aws', 'acct-azure']);
       });
 
-      test('editing a bound plan lists its groups in place of the service fields', async () => {
+      test('editing a bound ladder lists its groups in place of the service fields', async () => {
         await openBoundEdit();
         const items = Array.from(document.getElementById('plan-selection-groups')?.children ?? []).map((li) => li.textContent);
         expect(items).toHaveLength(2);
@@ -436,7 +436,7 @@ describe('Plans Module', () => {
         expect((api.createPlan as jest.Mock).mock.calls[0][0].groups).toEqual([expect.objectContaining({ service: 'ec2', term: 3 })]);
       });
 
-      test('editing an unbound plan drops a selection left open by the create flow', async () => {
+      test('editing an unbound ladder drops a selection left open by the create flow', async () => {
         openCreatePlanModal(snapshot);
         (api.getPlan as jest.Mock).mockResolvedValue({
           ...boundPlan, services: { ec2: { provider: 'aws', service: 'ec2', enabled: true, term: 3, payment: 'all-upfront', coverage: 70 } },

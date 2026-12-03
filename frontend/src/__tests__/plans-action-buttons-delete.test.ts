@@ -18,7 +18,7 @@ import * as api from '../api';
 import { viewPlanHistory } from '../history';
 import { flushPromises } from './flush-promises';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -26,7 +26,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -89,7 +89,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -106,13 +106,13 @@ describe('Plans Module', () => {
     _resetRampHandlersForTest();
   });
 
-  describe('plan action buttons', () => {
-    test('edit plan shows error on failure', async () => {
+  describe('ladder action buttons', () => {
+    test('edit ladder shows error on failure', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -147,7 +147,7 @@ describe('Plans Module', () => {
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {}
@@ -166,12 +166,12 @@ describe('Plans Module', () => {
       expect(viewPlanHistory).toHaveBeenCalledWith('plan-1');
     });
 
-    test('delete plan button deletes plan and reloads', async () => {
+    test('delete ladder button deletes ladder and reloads', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -207,12 +207,12 @@ describe('Plans Module', () => {
       expect(api.getPlans).toHaveBeenCalled();
     });
 
-    test('delete plan does nothing if user cancels', async () => {
+    test('delete ladder does nothing if user cancels', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -241,12 +241,12 @@ describe('Plans Module', () => {
       expect(api.deletePlan).not.toHaveBeenCalled();
     });
 
-    test('delete plan shows error on failure', async () => {
+    test('delete ladder shows error on failure', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -275,7 +275,7 @@ describe('Plans Module', () => {
 
       await flushPromises();
 
-      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to delete plan' }));
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to delete ladder' }));
     });
 
     test('add purchases button opens modal', async () => {
@@ -283,7 +283,7 @@ describe('Plans Module', () => {
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {}
@@ -317,7 +317,7 @@ describe('Plans Module', () => {
           {
             id: 'pp-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             provider: maliciousProvider,
             service: 'ec2',
             resource_type: 'Standard',

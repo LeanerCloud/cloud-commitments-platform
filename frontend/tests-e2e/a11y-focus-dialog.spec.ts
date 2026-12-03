@@ -92,7 +92,7 @@ test('#1666 declining the disable-plan confirm returns focus to the same row act
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Cancel this scheduled purchase?' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Cancel purchase and disable plan' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel purchase and disable ladder' })).toBeVisible();
     await test.info().attach(`confirm-dialog-aria-${decline}`, { body: await dialog.ariaSnapshot(), contentType: 'text/plain' });
 
     if (decline === 'escape') await page.keyboard.press('Escape');

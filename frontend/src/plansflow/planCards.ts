@@ -17,7 +17,7 @@ import { editPlan } from './planEdit';
 import { openAddPurchasesModal } from './addPurchases';
 
 export const NO_LIMIT_NOTE = 'Auto-Purchase on, no limit: will not buy';
-export const ENABLE_NEEDS_LIMIT_MESSAGE = 'Set an automatic buying limit or turn off Auto-Purchase before enabling this plan.';
+export const ENABLE_NEEDS_LIMIT_MESSAGE = 'Set an automatic buying limit or turn off Auto-Purchase before enabling this ladder.';
 const AUTO_PURCHASE_REQUIRES_CAP = 'auto_purchase_requires_cap';
 
 // Request generations for loadPlans / loadPlannedPurchases (#1957). A filter
@@ -80,7 +80,7 @@ export async function loadPlans(): Promise<void> {
       teardownSkeleton(list);
       const err = error as Error;
       renderErrorCallout(list, {
-        message: `Failed to load plans: ${err.message}`,
+        message: `Failed to load ladders: ${err.message}`,
         onRetry: () => void loadPlans(),
       });
     }
@@ -226,7 +226,7 @@ function renderPlans(plans: LocalPlan[]): void {
   if (!container) return;
 
   if (!plans || plans.length === 0) {
-    container.innerHTML = '<p class="empty">No purchase plans configured. Create one to automate your commitment purchases.</p>';
+    container.innerHTML = '<p class="empty">No ladders configured. Create one to automate your commitment purchases.</p>';
     return;
   }
 
@@ -260,7 +260,7 @@ function renderPlans(plans: LocalPlan[]): void {
     unassignedHtml = `
       <div class="plans-section-header unassigned-plans-header">
         <h4>Unassigned</h4>
-        <span class="plans-section-description">These legacy plans have no associated accounts and cannot be purchased against. Assign accounts or delete them.</span>
+        <span class="plans-section-description">These legacy ladders have no associated accounts and cannot be purchased against. Assign accounts or delete them.</span>
       </div>
       ${cards}
     `;
@@ -319,16 +319,16 @@ async function togglePlan(planId: string, toggle: HTMLInputElement): Promise<voi
       toggle.setAttribute('aria-describedby', note.id);
       return;
     }
-    showToast({ message: 'Failed to update plan', kind: 'error' });
+    showToast({ message: 'Failed to update ladder', kind: 'error' });
     await loadPlans();
   }
 }
 
 async function deletePlanAction(planId: string): Promise<void> {
   const ok = await confirmDialog({
-    title: 'Delete this plan?',
-    body: 'This removes the plan and cancels all its scheduled purchases. This action cannot be undone.',
-    confirmLabel: 'Delete plan',
+    title: 'Delete this ladder?',
+    body: 'This removes the ladder and cancels all its scheduled purchases. This action cannot be undone.',
+    confirmLabel: 'Delete ladder',
     destructive: true,
   });
   if (!ok) return;
@@ -336,9 +336,9 @@ async function deletePlanAction(planId: string): Promise<void> {
   try {
     await api.deletePlan(planId);
     await loadPlans();
-    showToast({ message: 'Plan deleted', kind: 'success', timeout: 5_000 });
+    showToast({ message: 'Ladder deleted', kind: 'success', timeout: 5_000 });
   } catch (error) {
     console.error('Failed to delete plan:', error);
-    showToast({ message: 'Failed to delete plan', kind: 'error' });
+    showToast({ message: 'Failed to delete ladder', kind: 'error' });
   }
 }

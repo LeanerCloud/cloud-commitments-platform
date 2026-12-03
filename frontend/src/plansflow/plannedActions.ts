@@ -27,7 +27,7 @@ function runNowBody(target: PlannedPurchase | undefined): string | HTMLElement {
     // Planned purchases carry no recurring-cost breakdown.
     monthly: null,
   }]);
-  return withIntro(`This immediately buys the commitment below for plan "${target.plan_name}", scheduled for ${formatDate(target.scheduled_date)}. It cannot be undone.`, summary);
+  return withIntro(`This immediately buys the commitment below for ladder "${target.plan_name}", scheduled for ${formatDate(target.scheduled_date)}. It cannot be undone.`, summary);
 }
 
 /** Resolves false when nothing ran and the list needs no reload. */
@@ -111,8 +111,8 @@ export async function handlePlannedPurchaseAction(action: string, purchaseId: st
         // Use styled async dialog (11-L2) instead of blocking browser confirm().
         const disableOk = await confirmDialog({
           title: 'Cancel this scheduled purchase?',
-          body: 'This scheduled purchase will be canceled, and its plan will be disabled so no further purchases are scheduled from it. You can re-enable the plan later from the Plans list.',
-          confirmLabel: 'Cancel purchase and disable plan',
+          body: 'This scheduled purchase will be canceled, and its ladder will be disabled so no further purchases are scheduled from it. You can re-enable the ladder later from the Laddering page.',
+          confirmLabel: 'Cancel purchase and disable ladder',
           cancelLabel: 'Keep it',
           destructive: true,
         });

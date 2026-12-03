@@ -103,7 +103,7 @@ describe('stale response guard (#1957)', () => {
       a.reject(new Error('boom'));
       await first;
       expect(plansHtml()).toContain('NEW-PLAN');
-      expect(plansHtml()).not.toContain('Failed to load plans');
+      expect(plansHtml()).not.toContain('Failed to load ladders');
     });
 
     it('still renders and clears the skeleton for the latest call', async () => {
@@ -116,7 +116,7 @@ describe('stale response guard (#1957)', () => {
     it('still shows the error callout when the latest call fails', async () => {
       (api.getPlans as jest.Mock).mockRejectedValue(new Error('boom'));
       await loadPlans();
-      expect(plansHtml()).toContain('Failed to load plans: boom');
+      expect(plansHtml()).toContain('Failed to load ladders: boom');
       expect(isBusy('plans-list')).toBe(false);
     });
   });

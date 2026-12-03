@@ -18,7 +18,7 @@ import {
 import * as api from '../api';
 import { flushPromises } from './flush-promises';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -26,7 +26,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -89,7 +89,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -106,13 +106,13 @@ describe('Plans Module', () => {
     _resetRampHandlersForTest();
   });
 
-  describe('plan action buttons', () => {
-    test('toggle plan button calls patchPlan and reloads', async () => {
+  describe('ladder action buttons', () => {
+    test('toggle ladder button calls patchPlan and reloads', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: true,
             services: {
@@ -151,12 +151,12 @@ describe('Plans Module', () => {
       expect(api.getPlans).toHaveBeenCalled();
     });
 
-    test('toggle plan shows error on failure', async () => {
+    test('toggle ladder shows error on failure', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -183,15 +183,15 @@ describe('Plans Module', () => {
 
       await flushPromises();
 
-      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to update plan' }));
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to update ladder' }));
     });
 
-    test('edit plan button loads plan details and opens modal', async () => {
+    test('edit ladder button loads ladder details and opens modal', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -210,7 +210,7 @@ describe('Plans Module', () => {
       (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
       (api.getPlan as jest.Mock).mockResolvedValue({
         id: 'plan-1',
-        name: 'Test Plan',
+        name: 'Test Ladder',
         enabled: true,
         auto_purchase: true,
         max_step_commitment: 100.10,
@@ -242,11 +242,11 @@ describe('Plans Module', () => {
       expect(api.getPlan).toHaveBeenCalledWith('plan-1');
       const modal = document.getElementById('plan-modal');
       expect(modal?.classList.contains('hidden')).toBe(false);
-      expect((document.getElementById('plan-name') as HTMLInputElement).value).toBe('Test Plan');
+      expect((document.getElementById('plan-name') as HTMLInputElement).value).toBe('Test Ladder');
       expect((document.getElementById('plan-max-step-commitment') as HTMLInputElement).value).toBe('100.1');
     });
 
-    test('editing a plan with no stored cap clears the cap left by the previously edited plan', async () => {
+    test('editing a ladder with no stored cap clears the cap left by the previously edited ladder', async () => {
       const plan = (id: string, cap: number | null) => ({
         id, name: id, enabled: true, auto_purchase: false, max_step_commitment: cap, notification_days_before: 3,
         services: { ec2: { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'all-upfront', coverage: 80 } },
@@ -267,12 +267,12 @@ describe('Plans Module', () => {
       expect(cap.value).toBe('');
     });
 
-    test('edit plan with weekly-25pct ramp schedule', async () => {
+    test('edit ladder with weekly-25pct ramp schedule', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {}
@@ -282,7 +282,7 @@ describe('Plans Module', () => {
       (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
       (api.getPlan as jest.Mock).mockResolvedValue({
         id: 'plan-1',
-        name: 'Weekly Plan',
+        name: 'Weekly Ladder',
         enabled: true,
         auto_purchase: true,
         notification_days_before: 3,
@@ -313,12 +313,12 @@ describe('Plans Module', () => {
       expect(weeklyRadio.checked).toBe(true);
     });
 
-    test('edit plan with monthly-10pct ramp schedule', async () => {
+    test('edit ladder with monthly-10pct ramp schedule', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {}
@@ -328,7 +328,7 @@ describe('Plans Module', () => {
       (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
       (api.getPlan as jest.Mock).mockResolvedValue({
         id: 'plan-1',
-        name: 'Monthly Plan',
+        name: 'Monthly Ladder',
         enabled: true,
         auto_purchase: true,
         notification_days_before: 3,
@@ -359,12 +359,12 @@ describe('Plans Module', () => {
       expect(monthlyRadio.checked).toBe(true);
     });
 
-    test('edit plan with custom ramp schedule populates custom fields', async () => {
+    test('edit ladder with custom ramp schedule populates custom fields', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [
           {
             id: 'plan-1',
-            name: 'Test Plan',
+            name: 'Test Ladder',
             enabled: true,
             auto_purchase: false,
             services: {
@@ -383,7 +383,7 @@ describe('Plans Module', () => {
       (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
       (api.getPlan as jest.Mock).mockResolvedValue({
         id: 'plan-1',
-        name: 'Test Plan',
+        name: 'Test Ladder',
         enabled: true,
         auto_purchase: true,
         notification_days_before: 3,
