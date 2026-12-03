@@ -23,7 +23,7 @@ describe('Ladders Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Ladder</h3>
+        <h3 id="plan-modal-title">Create ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">

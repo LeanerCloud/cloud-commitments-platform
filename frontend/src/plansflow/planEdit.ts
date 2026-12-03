@@ -35,7 +35,7 @@ export async function editPlan(planId: string): Promise<boolean> {
     const payment = rawPayment !== null ? normalizePaymentValue(rawPayment, info.provider ?? '') : '';
 
     const titleEl = document.getElementById('plan-modal-title');
-    if (titleEl) titleEl.textContent = 'Edit Ladder';
+    if (titleEl) titleEl.textContent = 'Edit ladder';
     plansState.pendingPlanRecommendations = [];
     plansState.editingBoundPlan = backendPlan.ramp_schedule?.allocation_mode === 'bound_groups';
     plansState.editingInProgress = plansState.editingBoundPlan || (backendPlan.ramp_schedule?.current_step ?? 0) > 0;

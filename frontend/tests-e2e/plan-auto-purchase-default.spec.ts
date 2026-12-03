@@ -110,11 +110,11 @@ test('says the ladder saves but nothing buys while the global switch is off, and
 });
 
 test('a refused arm shows inline and "Save as manual ladder" creates it with Auto-Purchase off', async ({ page }) => {
-  const created = await openNewPlan(page, PURCHASER_PERMISSIONS, { refusals: [{ status: 403, error: 'permission denied: account scope does not cover this ladder' }] });
+  const created = await openNewPlan(page, PURCHASER_PERMISSIONS, { refusals: [{ status: 403, error: 'permission denied: account scope does not cover this plan' }] });
   await page.locator('#plan-max-step-commitment').fill('5000');
   await page.getByRole('button', { name: SAVE, exact: true }).click();
   const refusal = page.locator('#plan-save-refusal');
-  await expect(refusal).toContainText('The ladder was not saved: permission denied: account scope does not cover this ladder');
+  await expect(refusal).toContainText('The ladder was not saved: permission denied: account scope does not cover this plan');
   await expect(refusal).toBeFocused();
   await expect(page.locator('#plan-modal')).toBeVisible();
   await page.getByRole('button', { name: 'Save as manual ladder', exact: true }).click();

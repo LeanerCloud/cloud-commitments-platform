@@ -334,7 +334,7 @@ describe('Bundle B: sticky bottom action box', () => {
     expect(purchaseBtn.hasAttribute('title')).toBe(false);
     expect(purchaseBtn.getAttribute('aria-describedby')).toBe('recommendations-action-disabled-hint');
     expect(planBtn.disabled).toBe(true);
-    expect(planBtn.textContent).toBe('Create Ladder');
+    expect(planBtn.textContent).toBe('Create ladder');
     expect(planBtn.hasAttribute('title')).toBe(false);
     expect(planBtn.getAttribute('aria-describedby')).toBe('recommendations-action-disabled-hint');
     expect(hint.hidden).toBe(false);

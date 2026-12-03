@@ -32,7 +32,7 @@ describe('Ladders Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Ladder</h3>
+        <h3 id="plan-modal-title">Create ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -457,7 +457,7 @@ describe('Ladders Module', () => {
       expect(modal?.classList.contains('hidden')).toBe(false);
     });
 
-    test('sets "Create Ladder" title when a snapshot is passed', () => {
+    test('sets "Create ladder" title when a snapshot is passed', () => {
       // #273 CR follow-up: title now keys off the snapshot the caller
       // passes (the resolved-target captured at button-click time)
       // rather than the live selection state, which would otherwise be
