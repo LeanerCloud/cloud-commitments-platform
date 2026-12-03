@@ -24,7 +24,7 @@ const PURCHASER = { id: 'u-1', email: 'p@example.com', effectivePermissions: [{ 
 const PLAN_CREATOR = { id: 'u-2', email: 'c@example.com', effectivePermissions: [{ action: 'create', resource: 'plans' }] };
 const PURCHASER_GROUP_MEMBER = { id: 'u-3', email: 'g@example.com', groups: ['00000000-0000-5000-8000-000000000007'] };
 const KEY = 'cudly:plan-form-draft';
-const CAP_MESSAGE = 'Enter an automatic buying limit, or untick Auto-Purchase to create a manual plan.';
+const CAP_MESSAGE = 'Enter an automatic buying limit, or untick Auto-Purchase to create a manual ladder.';
 const SP_MESSAGE = 'Savings Plans need the Immediate ramp while Auto-Purchase is on. Choose Immediate, or untick Auto-Purchase.';
 
 const el = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -68,7 +68,7 @@ beforeEach(() => {
 afterEach(() => { closePlanModal(); });
 
 describe('default', () => {
-  it('ticks Auto-Purchase on a new plan for a user with execute:purchases and requires the cap', () => {
+  it('ticks Auto-Purchase on a new ladder for a user with execute:purchases and requires the cap', () => {
     openNewPlanModal();
     expect(auto().checked).toBe(true);
     expect(el<HTMLInputElement>('plan-max-step-commitment').required).toBe(true);
@@ -98,7 +98,7 @@ describe('default', () => {
     expect(auto().checked).toBe(false);
   });
 
-  it('ticks it again after the form was reset by an earlier plan', () => {
+  it('ticks it again after the form was reset by an earlier ladder', () => {
     openNewPlanModal();
     auto().checked = false;
     closePlanModal();
@@ -106,7 +106,7 @@ describe('default', () => {
     expect(auto().checked).toBe(true);
   });
 
-  it('ticks it when a plan is created from a selection', () => {
+  it('ticks it when a ladder is created from a selection', () => {
     openCreatePlanModal([{ id: 'r1', provider: 'aws', service: 'ec2', term: 3, payment: 'no-upfront' }] as unknown as readonly api.Recommendation[]);
     expect(auto().checked).toBe(true);
   });
@@ -117,14 +117,14 @@ describe('default', () => {
     ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0 },
   });
 
-  it('keeps a saved manual plan manual when it is edited', async () => {
+  it('keeps a saved manual ladder manual when it is edited', async () => {
     (api.getPlan as jest.Mock).mockResolvedValue(SAVED(false));
     await editPlan('plan-1');
     expect(auto().checked).toBe(false);
     expect(gate('plan-cap-gate')).toBe('');
   });
 
-  it('keeps a saved automatic plan automatic when it is edited', async () => {
+  it('keeps a saved automatic ladder automatic when it is edited', async () => {
     (api.getPlan as jest.Mock).mockResolvedValue(SAVED(true));
     await editPlan('plan-1');
     expect(auto().checked).toBe(true);
@@ -182,7 +182,7 @@ describe('cap gate', () => {
     expect(gate('plan-cap-gate')).toBe('');
   });
 
-  it('keeps blocking a disabled plan whose box is ticked and limit empty', () => {
+  it('keeps blocking a disabled ladder whose box is ticked and limit empty', () => {
     openNewPlanModal();
     withAccount();
     el<HTMLInputElement>('plan-enabled').checked = false;
@@ -227,7 +227,7 @@ describe('Savings Plans gate', () => {
     expect(gate('plan-sp-gate')).toBe('');
   });
 
-  it('clears when Auto-Purchase is unticked, or the plan is disabled', () => {
+  it('clears when Auto-Purchase is unticked, or the ladder is disabled', () => {
     chooseRamp('weekly-25pct');
     el<HTMLInputElement>('plan-enabled').checked = false;
     el('plan-enabled').dispatchEvent(new Event('change', { bubbles: true }));
@@ -333,14 +333,14 @@ describe('Savings Plans gate', () => {
   });
 });
 
-describe('editing a plan with several services', () => {
+describe('editing a ladder with several services', () => {
   const BOUND = (services: string[]) => ({
     id: 'plan-b', name: 'Bound', enabled: true, auto_purchase: true, max_step_commitment: 500, notification_days_before: 3,
     services: Object.fromEntries(services.map((service) => [`aws:${service}`, { provider: 'aws', service, enabled: true, term: 1, payment: 'no-upfront', coverage: 80, bound_count: 2 }])),
     ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0, current_step: 0, total_steps: 1, allocation_mode: 'bound_groups' },
   });
 
-  it('blocks a multi-step ramp from the plan own services, although the service select is blank', async () => {
+  it('blocks a multi-step ramp from the ladder own services, although the service select is blank', async () => {
     (api.getPlan as jest.Mock).mockResolvedValue(BOUND(['ec2', 'savings-plans-compute']));
     await editPlan('plan-b');
     expect(el<HTMLSelectElement>('plan-service').value).toBe('');
@@ -350,7 +350,7 @@ describe('editing a plan with several services', () => {
     expect(gate('plan-sp-gate')).toBe('');
   });
 
-  it('does not block a multi-service plan without Savings Plans', async () => {
+  it('does not block a multi-service ladder without Savings Plans', async () => {
     (api.getPlan as jest.Mock).mockResolvedValue(BOUND(['ec2', 'rds']));
     await editPlan('plan-b');
     chooseRamp('weekly-25pct');

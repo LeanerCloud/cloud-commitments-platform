@@ -23,8 +23,8 @@ jest.mock('../state', () => ({
 jest.mock('../toast', () => ({ showToast: jest.fn() }));
 
 const PURCHASER = { id: 'u-1', email: 'p@example.com', effectivePermissions: [{ action: 'execute', resource: 'purchases' }] };
-const GRANT_DENIED = 'permission denied: account scope does not cover this plan';
-const SECOND_DENIED = 'permission denied: create plans';
+const GRANT_DENIED = 'permission denied: account scope does not cover this ladder';
+const SECOND_DENIED = 'permission denied: create ladders';
 const el = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const visible = (id: string): boolean => !el(id).classList.contains('hidden');
 const refusal = (): string => (visible('plan-save-refusal') ? el('plan-save-refusal-text').textContent ?? '' : '');
@@ -73,7 +73,7 @@ describe('403 on an armed create', () => {
   it('shows the server message inside the Automation card instead of a toast, and moves focus to it', async () => {
     await openCreate();
     await submit();
-    expect(refusal()).toBe(`The plan was not saved: ${GRANT_DENIED}`);
+    expect(refusal()).toBe(`The ladder was not saved: ${GRANT_DENIED}`);
     expect(errorToasts()).toEqual([]);
     expect(el('plan-save-refusal').closest('#plan-automation-card')).not.toBeNull();
     expect(el('plan-save-refusal').getAttribute('role')).toBe('alert');
@@ -81,11 +81,11 @@ describe('403 on an armed create', () => {
     expect(el('plan-modal').classList.contains('hidden')).toBe(false);
   });
 
-  it('offers Save as manual plan with a hint that says what it keeps', async () => {
+  it('offers Save as manual ladder with a hint that says what it keeps', async () => {
     await openCreate();
     await submit();
     expect(visible('plan-save-manual')).toBe(true);
-    expect(el('plan-save-manual').textContent).toBe('Save as manual plan');
+    expect(el('plan-save-manual').textContent).toBe('Save as manual ladder');
     expect(el('plan-save-refusal-hint').textContent).toContain('keeps the Enabled setting and the limit');
   });
 
@@ -93,7 +93,7 @@ describe('403 on an armed create', () => {
     (api.createPlan as jest.Mock).mockReset().mockRejectedValueOnce(reject(403, 'anything at all'));
     await openCreate();
     await submit();
-    expect(refusal()).toBe('The plan was not saved: anything at all');
+    expect(refusal()).toBe('The ladder was not saved: anything at all');
     expect(visible('plan-save-manual')).toBe(true);
   });
 
@@ -111,14 +111,14 @@ describe('403 on an armed create', () => {
     expect(second.notification_days_before).toBe(5);
   });
 
-  it('unticks the box, closes the modal and says the plan is manual when the retry succeeds', async () => {
+  it('unticks the box, closes the modal and says the ladder is manual when the retry succeeds', async () => {
     (api.createPlan as jest.Mock).mockResolvedValueOnce({});
     await openCreate();
     await submit();
     el<HTMLButtonElement>('plan-save-manual').click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(el('plan-modal').classList.contains('hidden')).toBe(true);
-    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success', message: 'Plan created as a manual plan: Auto-Purchase is off' }));
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success', message: 'Ladder created as a manual ladder: Auto-Purchase is off' }));
   });
 
   it('keeps the message visible with the button disabled while the retry is in flight, and sends one retry for two clicks', async () => {
@@ -145,7 +145,7 @@ describe('403 on an armed create', () => {
     await submit();
     el<HTMLButtonElement>('plan-save-manual').click();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(refusal()).toBe(`The plan was not saved: ${SECOND_DENIED}`);
+    expect(refusal()).toBe(`The ladder was not saved: ${SECOND_DENIED}`);
     expect(visible('plan-save-manual')).toBe(false);
     expect(visible('plan-save-refusal-hint')).toBe(false);
     expect(errorToasts()).toEqual([]);
@@ -155,7 +155,7 @@ describe('403 on an armed create', () => {
   });
 
   it('drops the old refusal and its button when the retry fails for another reason', async () => {
-    (api.createPlan as jest.Mock).mockRejectedValueOnce(reject(409, 'a plan with this name already exists'));
+    (api.createPlan as jest.Mock).mockRejectedValueOnce(reject(409, 'a ladder with this name already exists'));
     await openCreate();
     await submit();
     el<HTMLButtonElement>('plan-save-manual').click();
@@ -205,7 +205,7 @@ describe('403 that is not an arm refusal', () => {
     expect(errorToasts()).toHaveLength(1);
   });
 
-  it('keeps the toast when the plan is disabled, so it cannot arm', async () => {
+  it('keeps the toast when the ladder is disabled, so it cannot arm', async () => {
     (api.createPlan as jest.Mock).mockRejectedValueOnce(reject(403, GRANT_DENIED));
     await openCreate();
     toggle('plan-enabled', false);
@@ -238,11 +238,11 @@ describe('403 on an edit', () => {
     set('plan-max-step-commitment', '900');
   }
 
-  it('shows the message only: no manual save, and no request that would disarm a live plan', async () => {
+  it('shows the message only: no manual save, and no request that would disarm a live ladder', async () => {
     (api.updatePlan as jest.Mock).mockRejectedValue(reject(403, GRANT_DENIED));
     await openEdit();
     await submit();
-    expect(refusal()).toBe(`The plan was not saved: ${GRANT_DENIED}`);
+    expect(refusal()).toBe(`The ladder was not saved: ${GRANT_DENIED}`);
     expect(visible('plan-save-manual')).toBe(false);
     expect(visible('plan-save-refusal-hint')).toBe(false);
     expect(errorToasts()).toEqual([]);
@@ -260,9 +260,9 @@ describe('auto_purchase_requires_cap on Save', () => {
     await submit();
     const cap = el<HTMLInputElement>('plan-max-step-commitment');
     expect(cap.getAttribute('aria-invalid')).toBe('true');
-    expect(document.getElementById(cap.getAttribute('aria-describedby')!.split(' ').pop()!)?.textContent).toBe('The server refused this plan: a limit is required while Auto-Purchase is on.');
+    expect(document.getElementById(cap.getAttribute('aria-describedby')!.split(' ').pop()!)?.textContent).toBe('The server refused this ladder: a limit is required while Auto-Purchase is on.');
     expect(visible('plan-cap-gate')).toBe(true);
-    expect(el('plan-cap-gate').textContent).toBe('Enter an automatic buying limit, or untick Auto-Purchase to create a manual plan.');
+    expect(el('plan-cap-gate').textContent).toBe('Enter an automatic buying limit, or untick Auto-Purchase to create a manual ladder.');
     expect(document.activeElement).toBe(cap);
     expect(errorToasts()).toEqual([]);
   });

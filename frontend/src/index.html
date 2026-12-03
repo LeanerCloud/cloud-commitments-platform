@@ -182,7 +182,7 @@
                         <p class="page-header-description">Laddering buys commitments on a schedule, ramping coverage up step by step.</p>
                     </div>
                     <div class="page-header-actions">
-                        <button id="new-plan-btn" class="primary">New plan</button>
+                        <button id="new-plan-btn" class="primary">New ladder</button>
                     </div>
                 </div>
                 <section id="plans-list"></section>
@@ -1011,7 +1011,7 @@
         <div id="plan-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
             <div class="modal-content modal-wide">
                 <div class="modal-header">
-                    <h2 id="plan-modal-title">Create purchase plan</h2>
+                    <h2 id="plan-modal-title">Create ladder</h2>
                     <button type="button" class="modal-close" data-modal-dismiss="close-plan-modal-btn" aria-label="Close" title="Close"><svg class="icon icon-x" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                 </div>
                 <div class="plan-editor-layout">
@@ -1019,13 +1019,13 @@
                         <input type="hidden" id="plan-id">
                         <div class="plan-editor-settings">
                     <fieldset class="plan-form-card">
-                        <legend>Plan</legend>
-                        <label>Plan name: <input type="text" id="plan-name" required placeholder="Monthly EC2 RI Purchase"></label>
+                        <legend>Ladder</legend>
+                        <label>Ladder name: <input type="text" id="plan-name" required placeholder="Monthly EC2 RI Purchase"></label>
                     </fieldset>
 
                     <fieldset class="plan-form-card">
                         <legend>Purchase</legend>
-                        <p id="plan-selection-groups-intro" class="help-text" hidden>This plan buys the selected recommendations, in these groups:</p>
+                        <p id="plan-selection-groups-intro" class="help-text" hidden>This ladder buys the selected recommendations, in these groups:</p>
                         <ul id="plan-selection-groups" class="help-text" aria-label="Selected recommendation groups" hidden></ul>
                         <div class="plan-card-grid">
                             <div id="plan-service-fields">
@@ -1075,13 +1075,13 @@
                             </div>
                             <label>Target coverage (%): <input type="number" id="plan-coverage" value="80" min="0" max="100" inputmode="decimal" autocomplete="off"></label>
                         </div>
-                        <div id="plan-filters-notice" class="form-section hidden" role="note" aria-label="Plan filters"></div>
+                        <div id="plan-filters-notice" class="form-section hidden" role="note" aria-label="Ladder filters"></div>
                     </fieldset>
 
                     <fieldset class="plan-form-card">
                         <legend>Target accounts <span aria-hidden="true" class="required-asterisk">*</span></legend>
                         <span id="plan-accounts-count" class="plan-count-chip" role="status" aria-live="polite">0 accounts selected</span>
-                        <p class="help-text">Required. Select at least one account this plan will purchase for. The Save button stays disabled until you add one.</p>
+                        <p class="help-text">Required. Select at least one account this ladder will purchase for. The Save button stays disabled until you add one.</p>
                         <div class="plan-accounts-search">
                             <input type="text" id="plan-account-search" placeholder="Search accounts to add...">
                             <div id="plan-account-suggestions" class="account-suggestions hidden"></div>
@@ -1132,7 +1132,7 @@
                         <div class="plan-auto-checkbox">
                             <input type="checkbox" id="plan-auto-purchase" aria-describedby="plan-auto-purchase-desc">
                             <div>
-                                <label for="plan-auto-purchase"><span class="plan-nw">Auto-Purchase</span> for this plan</label>
+                                <label for="plan-auto-purchase"><span class="plan-nw">Auto-Purchase</span> for this ladder</label>
                                 <p id="plan-auto-purchase-desc" class="help-text">Buys each step on its date without <span class="plan-nw">per-step</span> approval.</p>
                             </div>
                         </div>
@@ -1153,7 +1153,7 @@
                         <div id="plan-save-refusal" class="plan-save-refusal hidden" role="alert" tabindex="-1">
                             <p id="plan-save-refusal-text" class="field-error"></p>
                             <p id="plan-save-refusal-hint" class="help-text hidden"></p>
-                            <button type="button" id="plan-save-manual" class="hidden">Save as manual plan</button>
+                            <button type="button" id="plan-save-manual" class="hidden">Save as manual ladder</button>
                         </div>
                         <p id="plan-auto-purchase-state" class="plan-info-line hidden" role="status"></p>
                         <p id="plan-four-eyes-state" class="plan-info-line hidden" role="status"></p>
@@ -1194,7 +1194,7 @@
                         <p id="plan-armed-warning" class="plan-armed-warning hidden"></p>
                     </div>
                     <button type="button" id="close-plan-modal-btn">Cancel</button>
-                    <button type="submit" form="plan-form" class="primary">Save plan</button>
+                    <button type="submit" form="plan-form" class="primary">Save ladder</button>
                 </div>
             </div>
         </div>

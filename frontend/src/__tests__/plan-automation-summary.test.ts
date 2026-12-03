@@ -82,10 +82,10 @@ describe('informational gate lines', () => {
     expect(el('plan-auto-purchase-state').classList.contains('plan-info-warn')).toBe(false);
   });
 
-  it('says the plan saves but nothing buys while the global switch is off, and leaves Save enabled', async () => {
+  it('says the ladder saves but nothing buys while the global switch is off, and leaves Save enabled', async () => {
     configIs({ auto_purchase_enabled: false });
     await openArmed();
-    expect(shown('plan-auto-purchase-state')).toBe('Global Auto-Purchase is off. The plan will save, but no step runs automatically until an admin turns it on in Settings.');
+    expect(shown('plan-auto-purchase-state')).toBe('Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on in Settings.');
     expect((document.querySelector('button[type="submit"][form="plan-form"]') as HTMLButtonElement).disabled).toBe(false);
     expect(el('plan-auto-purchase-state').classList.contains('plan-info-warn')).toBe(true);
   });
@@ -94,7 +94,7 @@ describe('informational gate lines', () => {
     (state.getCurrentUser as jest.Mock).mockReturnValue(NO_CONFIG);
     await openArmed();
     expect(api.getConfig).not.toHaveBeenCalled();
-    expect(shown('plan-auto-purchase-state')).toBe('Global Auto-Purchase state is unavailable to you; the plan saves either way.');
+    expect(shown('plan-auto-purchase-state')).toBe('Global Auto-Purchase state is unavailable to you; the ladder saves either way.');
   });
 
   it('explains the second approver and the purchase delay when 4-eyes is on', async () => {
@@ -113,7 +113,7 @@ describe('informational gate lines', () => {
 });
 
 describe('armed summary', () => {
-  it('is hidden until the plan would be armed: box, Enabled and a valid cap', async () => {
+  it('is hidden until the ladder would be armed: box, Enabled and a valid cap', async () => {
     openNewPlanModal();
     await flush();
     expect(summary()).toBe('');
@@ -229,7 +229,7 @@ describe('armed summary', () => {
     configIs({ auto_purchase_enabled: false });
     await openArmed();
     chooseRamp('weekly-25pct');
-    expect(summary()).toBe('Nothing buys automatically while the global switch is off. Once it is on, this plan buys up to $5,000 per step.');
+    expect(summary()).toBe('Nothing buys automatically while the global switch is off. Once it is on, this ladder buys up to $5,000 per step.');
     expect(warning()).toBe('');
   });
 
@@ -331,14 +331,14 @@ describe('armed summary', () => {
       expect(cap()).toBe('');
     });
 
-    it('shows neither line for a manual plan', async () => {
+    it('shows neither line for a manual ladder', async () => {
       await openArmed('5000');
       setPlanPreviewState(priced());
       toggle('plan-auto-purchase', false);
       expect([cap(), currency()]).toEqual(['', '']);
     });
 
-    it('keeps no date on an edit of an armed plan, whose summary states the limit only', async () => {
+    it('keeps no date on an edit of an armed ladder, whose summary states the limit only', async () => {
       (api.getPlan as jest.Mock).mockResolvedValue({
         id: 'plan-1', name: 'Saved', enabled: true, auto_purchase: true, max_step_commitment: 750, notification_days_before: 3,
         services: { 'aws:ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },

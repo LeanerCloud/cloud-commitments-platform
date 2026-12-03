@@ -26,8 +26,8 @@ const LIST_FIELDS: ReadonlyArray<[keyof FilterFields, string]> = [
 ];
 
 export const PLAN_FILTERS_NOTICE =
-  'This plan has filters (engines/regions/types/minimum count) that plan steps cannot honor. ' +
-  'Cancel the scheduled root and recreate the plan to use plan steps.';
+  'This ladder has filters (engines/regions/types/minimum count) that ladder steps cannot honor. ' +
+  'Cancel the scheduled root and recreate the ladder to use ladder steps.';
 
 /** One line per service that sets a filter, sorted by service key. A bound
  *  entry ("#" in its key) with min_count 1 is the rollback sentinel, not a

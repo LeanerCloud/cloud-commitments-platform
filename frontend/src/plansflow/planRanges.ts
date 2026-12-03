@@ -30,9 +30,9 @@ function generatePlanName(rampSchedule: string, customStepPercent?: number, cust
                               `every ${customIntervalDays} days`;
         return `${serviceName} Custom ${customStepPercent}% ${intervalLabel} (${totalSteps} step${totalSteps === 1 ? '' : 's'})`;
       }
-      return `${serviceName} Custom Ramp-up Plan`;
+      return `${serviceName} Custom Ramp-up Ladder`;
     default:
-      return `${serviceName} Purchase Plan`;
+      return `${serviceName} Ladder`;
   }
 }
 
@@ -172,7 +172,7 @@ export function wirePlanRangeInputs(): void {
   void refreshPlanAutomationState();
 }
 
-export const CAP_REQUIRED_MESSAGE = 'Enter an automatic buying limit, or untick Auto-Purchase to create a manual plan.';
+export const CAP_REQUIRED_MESSAGE = 'Enter an automatic buying limit, or untick Auto-Purchase to create a manual ladder.';
 export const SAVINGS_PLANS_RAMP_MESSAGE = 'Savings Plans need the Immediate ramp while Auto-Purchase is on. Choose Immediate, or untick Auto-Purchase.';
 
 export interface RampShape { immediate: boolean; steps: number; intervalDays: number | null }

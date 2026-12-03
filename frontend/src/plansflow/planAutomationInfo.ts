@@ -31,11 +31,11 @@ function setLine(id: string, text: string): void {
 function globalText(): string {
   switch (globalState.kind) {
     case 'loading': return '';
-    case 'no-access': return 'Global Auto-Purchase state is unavailable to you; the plan saves either way.';
-    case 'error': return 'Global Auto-Purchase state could not be loaded; the plan saves either way.';
+    case 'no-access': return 'Global Auto-Purchase state is unavailable to you; the ladder saves either way.';
+    case 'error': return 'Global Auto-Purchase state could not be loaded; the ladder saves either way.';
     case 'known': return globalState.on
       ? 'Global Auto-Purchase is on.'
-      : 'Global Auto-Purchase is off. The plan will save, but no step runs automatically until an admin turns it on in Settings.';
+      : 'Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on in Settings.';
   }
 }
 
@@ -72,7 +72,7 @@ function summaryTexts(cap: number): SummaryTexts {
   const limit = formatCurrency(cap, '$', Number.isInteger(cap) ? 0 : 2);
   const off = globalState.kind === 'known' && !globalState.on;
   const unknown = globalState.kind === 'no-access' || globalState.kind === 'error';
-  if (off) return { summary: `Nothing buys automatically while the global switch is off. Once it is on, this plan buys up to ${limit} per step.`, warning: '' };
+  if (off) return { summary: `Nothing buys automatically while the global switch is off. Once it is on, this ladder buys up to ${limit} per step.`, warning: '' };
   const lead = `Will buy automatically up to ${limit} per step${unknown ? ' if the global switch is on' : ''}.`;
   const notice = wholeNumberInput('plan-notify-days', 1, 30);
   const shape = currentRampShape();

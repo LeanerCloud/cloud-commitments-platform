@@ -35,7 +35,7 @@ export async function editPlan(planId: string): Promise<boolean> {
     const payment = rawPayment !== null ? normalizePaymentValue(rawPayment, info.provider ?? '') : '';
 
     const titleEl = document.getElementById('plan-modal-title');
-    if (titleEl) titleEl.textContent = 'Edit Purchase Plan';
+    if (titleEl) titleEl.textContent = 'Edit Ladder';
     plansState.pendingPlanRecommendations = [];
     plansState.editingBoundPlan = backendPlan.ramp_schedule?.allocation_mode === 'bound_groups';
     plansState.editingInProgress = plansState.editingBoundPlan || (backendPlan.ramp_schedule?.current_step ?? 0) > 0;
@@ -62,7 +62,7 @@ export async function editPlan(planId: string): Promise<boolean> {
     if (!plansState.editingBoundPlan && (serviceSelect.selectedIndex === -1 || serviceSelect.value === '')) {
       serviceSelect.selectedIndex = -1;
       showToast({
-        message: `This plan uses a service that is no longer supported (${info.provider ?? 'unknown provider'}/${info.service}). Recreate the plan, or choose a supported service before saving.`,
+        message: `This ladder uses a service that is no longer supported (${info.provider ?? 'unknown provider'}/${info.service}). Recreate the ladder, or choose a supported service before saving.`,
         kind: 'error',
       });
     }
@@ -117,8 +117,8 @@ export async function editPlan(planId: string): Promise<boolean> {
     const status = (error as { status?: number }).status;
     plansState.editPlanFailureStatus = status;
     const message = status === 404
-      ? 'This plan is no longer available. It may have been deleted.'
-      : 'Failed to load plan details';
+      ? 'This ladder is no longer available. It may have been deleted.'
+      : 'Failed to load ladder details';
     showToast({ message, kind: 'error' });
     return false;
   }

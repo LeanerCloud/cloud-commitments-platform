@@ -3,7 +3,7 @@ import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
 // Issue #523: a 0% target is valid and is posted as 0. An emptied field (Number('') is 0) and an out-of-range
 // value are refused instead of being sent as 0.
-test('Create plan refuses an empty or out-of-range coverage and posts 0 as 0', async ({ page }) => {
+test('Create ladder refuses an empty or out-of-range coverage and posts 0 as 0', async ({ page }) => {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
     ? route.fallback() : route.abort());
   await seedAuth(page);
@@ -29,7 +29,7 @@ test('Create plan refuses an empty or out-of-range coverage and posts 0 as 0', a
   await modal.locator('#plan-name').fill('Zero target');
   await modal.locator('#plan-account-search').fill('AWS');
   await modal.locator('.account-suggestion-item').first().click();
-  const save = page.getByRole('button', { name: 'Save plan' });
+  const save = page.getByRole('button', { name: 'Save ladder' });
   await expect(save).toBeEnabled();
 
   const coverage = modal.locator('#plan-coverage');

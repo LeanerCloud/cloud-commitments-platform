@@ -45,7 +45,7 @@ async function openPlan(page: Page, permissions: PermissionEntry[], reply: () =>
     } else await route.fulfill({ json: { plans: [] } });
   });
   await page.goto('/plans');
-  await page.getByRole('button', { name: 'New plan', exact: true }).click();
+  await page.getByRole('button', { name: 'New ladder', exact: true }).click();
   await page.locator('#plan-provider').selectOption('aws');
   await page.locator('#plan-account-search').fill('AWS Prod');
   await page.locator('#plan-account-suggestions').getByText('AWS Prod (acct-001) (111111111111)', { exact: true }).click();
@@ -119,7 +119,7 @@ test('a user without view:recommendations gets no preview and can still save', a
   const { created, previews } = await openPlan(page, RECOMMENDATIONS, () => OK);
   await expect(panel(page).locator('[data-editor="reason"]')).toHaveText('Amount unavailable: you need permission to view recommendations.');
   await expect(panel(page).locator('[data-preview-step]')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Save plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Save ladder', exact: true }).click();
   await expect(page.locator('#plan-modal')).toBeHidden();
   expect(previews).toHaveLength(0);
   expect(created[0]).toMatchObject({ auto_purchase: false });
@@ -149,7 +149,7 @@ test('a slow answer after a notice change never leaves two different first-purch
   await expect(panel(page).locator('[data-kpi="first-purchase"]')).toBeVisible();
 });
 
-test('a plan from selected recommendations previews with its groups', async ({ page }) => {
+test('a ladder from selected recommendations previews with its groups', async ({ page }) => {
   await seedAuth(page);
   await mockApi(page);
   await withPermissions(page, PURCHASER_PERMISSIONS, true);
@@ -161,7 +161,7 @@ test('a plan from selected recommendations previews with its groups', async ({ p
   const selected = RECS.find(rec => rec.id === 'r01') as SmokeRec;
   await page.locator(`tr.recommendation-row[data-rec-id="${selected.id}"]`).getByRole('checkbox', { name: /^Select / }).check();
   await page.getByRole('button', { name: 'Ladder from 1 selected' }).click();
-  const modal = page.getByRole('dialog', { name: 'Create purchase plan' });
+  const modal = page.getByRole('dialog', { name: 'Create ladder' });
   await expect(modal).toBeVisible();
   await expect(panel(page).locator('canvas')).toBeVisible();
   await expect(panel(page).locator('[data-editor="tiles"] [data-kpi="steps"]')).toContainText('4');

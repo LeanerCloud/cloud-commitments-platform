@@ -73,6 +73,6 @@ async function restorePlanDraftUnsafe(stillOnPlans: () => boolean): Promise<bool
   plansState.planSelectedAccounts = draft.accounts.map(a => ({ ...a }));
   renderPlanAccountChips();
   updatePlanAccountIdsField();
-  showToast({ message: 'Restored your unsaved plan draft. Review it and save.', kind: 'info', timeout: 8_000 });
+  showToast({ message: 'Restored your unsaved ladder draft. Review it and save.', kind: 'info', timeout: 8_000 });
   return true;
 }

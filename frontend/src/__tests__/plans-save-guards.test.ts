@@ -18,7 +18,7 @@ import {
 
 import * as api from '../api';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -26,7 +26,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -89,7 +89,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -110,7 +110,7 @@ describe('Plans Module', () => {
     beforeEach(() => {
       closePlanModal(); // drop a selection or bound-edit state a previous test left open
       // Set up form values
-      (document.getElementById('plan-name') as HTMLInputElement).value = 'New Plan';
+      (document.getElementById('plan-name') as HTMLInputElement).value = 'New Ladder';
       (document.getElementById('plan-description') as HTMLTextAreaElement).value = 'Test description';
       (document.getElementById('plan-provider') as HTMLSelectElement).value = 'aws';
       (document.getElementById('plan-service') as HTMLSelectElement).value = 'ec2';
@@ -155,7 +155,7 @@ describe('Plans Module', () => {
 
       expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({
         kind: 'error',
-        message: 'Failed to save plan: Save failed',
+        message: 'Failed to save ladder: Save failed',
       }));
       // Modal must NOT be closed when the save errors.
       expect(modal?.classList.contains('hidden')).toBe(false);
@@ -195,7 +195,7 @@ describe('Plans Module', () => {
       }));
     });
 
-    test('does NOT open Archera offer modal on plan create (fix #499)', async () => {
+    test('does NOT open Archera offer modal on ladder create (fix #499)', async () => {
       // After #499 the modal must be surfaced only after execution completes,
       // never at plan-save time. Regression guard: ensure the removed call
       // does not come back.
@@ -213,7 +213,7 @@ describe('Plans Module', () => {
       expect(mockOpenArcheraOfferModal).not.toHaveBeenCalled();
     });
 
-    test('does NOT open Archera offer modal on plan update (fix #499)', async () => {
+    test('does NOT open Archera offer modal on ladder update (fix #499)', async () => {
       (api.updatePlan as jest.Mock).mockResolvedValue({});
       (api.getPlans as jest.Mock).mockResolvedValue({ plans: [] });
       (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
@@ -373,10 +373,10 @@ describe('Plans Module', () => {
         expect(saveButton().disabled).toBe(true);
       });
 
-      test('a plan_name_taken 409 offers the existing plan and opening it drops the selection snapshot', async () => {
+      test('a plan_name_taken 409 offers the existing ladder and opening it drops the selection snapshot', async () => {
         const { fail } = pendingCreate();
         const first = submit();
-        fail(Object.assign(new Error('a plan named "weekly ec2" already exists; open it or choose another name'), {
+        fail(Object.assign(new Error('a ladder named "weekly ec2" already exists; open it or choose another name'), {
           status: 409,
           details: { code: 'plan_name_taken', existing_plan_id: 'plan-existing' },
         }));
@@ -385,7 +385,7 @@ describe('Plans Module', () => {
         const toast = mockShowToast.mock.calls.map((c) => c[0] as { message: string; actions?: Array<{ label: string; onClick: () => void }> })
           .find((t) => t.actions !== undefined);
         expect(toast?.message).toContain('already exists');
-        expect(toast?.actions?.map((a) => a.label)).toEqual(['Open existing plan']);
+        expect(toast?.actions?.map((a) => a.label)).toEqual(['Open existing ladder']);
         expect((api.createPlan as jest.Mock).mock.calls[0][0]).toHaveProperty('groups');
 
         (api.getPlan as jest.Mock).mockRejectedValueOnce(new Error('gone'));

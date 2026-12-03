@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { ACCOUNTS, mockApi, PURCHASER_PERMISSIONS, seedAuth, trackPermissionFallback, withPermissions, type PermissionEntry, mockPlanPreviewEmpty } from './fixtures/recs';
 
-const SAVE = 'Save plan';
+const SAVE = 'Save ladder';
 
 // permissions: a loaded set, or 'failing' for a permissions endpoint that answers 500.
 type Refusal = { status: number; error: string; code?: string };
@@ -29,7 +29,7 @@ async function openNewPlan(page: Page, permissions: PermissionEntry[] | 'failing
   });
   await mockPlanPreviewEmpty(page);
   await page.goto('/plans');
-  await page.getByRole('button', { name: 'New plan', exact: true }).click();
+  await page.getByRole('button', { name: 'New ladder', exact: true }).click();
   await page.locator('#plan-provider').selectOption('aws');
   await page.locator('#plan-account-search').fill('AWS Prod');
   await page.locator('#plan-account-suggestions').getByText('AWS Prod (acct-001) (111111111111)', { exact: true }).click();
@@ -42,7 +42,7 @@ test('a purchaser gets Auto-Purchase ticked and must enter a limit before saving
   await expect(page.locator('#plan-auto-purchase')).toBeChecked();
   expect(fallback).toEqual([]);
   await expect(page.getByRole('button', { name: SAVE, exact: true })).toBeDisabled();
-  await expect(page.locator('#plan-cap-gate')).toHaveText('Enter an automatic buying limit, or untick Auto-Purchase to create a manual plan.');
+  await expect(page.locator('#plan-cap-gate')).toHaveText('Enter an automatic buying limit, or untick Auto-Purchase to create a manual ladder.');
   await page.locator('#plan-max-step-commitment').fill('5000');
   await expect(page.locator('#plan-cap-gate')).toBeHidden();
   await page.getByRole('button', { name: SAVE, exact: true }).click();
@@ -50,7 +50,7 @@ test('a purchaser gets Auto-Purchase ticked and must enter a limit before saving
   expect(created[0]).toMatchObject({ auto_purchase: true, enabled: true, max_step_commitment: 5000 });
 });
 
-test('a user without execute:purchases gets it unticked and can save a manual plan', async ({ page }) => {
+test('a user without execute:purchases gets it unticked and can save a manual ladder', async ({ page }) => {
   const created = await openNewPlan(page, [
     { action: 'view', resource: 'plans' }, { action: 'create', resource: 'plans' },
     { action: 'view', resource: 'recommendations' }, { action: 'view', resource: 'accounts' },
@@ -101,23 +101,23 @@ test('the armed summary states the limit and date, and warns that weekly steps 1
   await expect(page.locator('#plan-armed-summary')).toBeHidden();
 });
 
-test('says the plan saves but nothing buys while the global switch is off, and states the 4-eyes rule', async ({ page }) => {
+test('says the ladder saves but nothing buys while the global switch is off, and states the 4-eyes rule', async ({ page }) => {
   await openNewPlan(page, PURCHASER_PERMISSIONS, { global: { auto_purchase_enabled: false, require_different_approver: true, purchase_delay_hours: 48 } });
-  await expect(page.locator('#plan-auto-purchase-state')).toHaveText('Global Auto-Purchase is off. The plan will save, but no step runs automatically until an admin turns it on in Settings.');
+  await expect(page.locator('#plan-auto-purchase-state')).toHaveText('Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on in Settings.');
   await expect(page.locator('#plan-four-eyes-state')).toHaveText('Each step still waits for a second approver (4-eyes approval is on), plus the purchase delay after approval (48 hours).');
   await page.locator('#plan-max-step-commitment').fill('5000');
   await expect(page.getByRole('button', { name: SAVE, exact: true })).toBeEnabled();
 });
 
-test('a refused arm shows inline and "Save as manual plan" creates it with Auto-Purchase off', async ({ page }) => {
-  const created = await openNewPlan(page, PURCHASER_PERMISSIONS, { refusals: [{ status: 403, error: 'permission denied: account scope does not cover this plan' }] });
+test('a refused arm shows inline and "Save as manual ladder" creates it with Auto-Purchase off', async ({ page }) => {
+  const created = await openNewPlan(page, PURCHASER_PERMISSIONS, { refusals: [{ status: 403, error: 'permission denied: account scope does not cover this ladder' }] });
   await page.locator('#plan-max-step-commitment').fill('5000');
   await page.getByRole('button', { name: SAVE, exact: true }).click();
   const refusal = page.locator('#plan-save-refusal');
-  await expect(refusal).toContainText('The plan was not saved: permission denied: account scope does not cover this plan');
+  await expect(refusal).toContainText('The ladder was not saved: permission denied: account scope does not cover this ladder');
   await expect(refusal).toBeFocused();
   await expect(page.locator('#plan-modal')).toBeVisible();
-  await page.getByRole('button', { name: 'Save as manual plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Save as manual ladder', exact: true }).click();
   await expect(page.locator('#plan-modal')).toBeHidden();
   expect(created).toHaveLength(2);
   expect(created[0]).toMatchObject({ auto_purchase: true, enabled: true, max_step_commitment: 5000 });
@@ -128,19 +128,19 @@ test('a second 403 on the manual retry shows its message with no button', async 
   const created = await openNewPlan(page, PURCHASER_PERMISSIONS, { refusals: [{ status: 403, error: 'first refusal' }, { status: 403, error: 'second refusal' }] });
   await page.locator('#plan-max-step-commitment').fill('5000');
   await page.getByRole('button', { name: SAVE, exact: true }).click();
-  await page.getByRole('button', { name: 'Save as manual plan', exact: true }).click();
-  await expect(page.locator('#plan-save-refusal')).toContainText('The plan was not saved: second refusal');
-  await expect(page.getByRole('button', { name: 'Save as manual plan', exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Save as manual ladder', exact: true }).click();
+  await expect(page.locator('#plan-save-refusal')).toContainText('The ladder was not saved: second refusal');
+  await expect(page.getByRole('button', { name: 'Save as manual ladder', exact: true })).toBeHidden();
   expect(created).toHaveLength(2);
 });
 
 const LEGACY = {
-  id: 'legacy-1', name: 'Legacy auto plan', enabled: false, auto_purchase: true, max_step_commitment: null, notification_days_before: 3,
+  id: 'legacy-1', name: 'Legacy auto ladder', enabled: false, auto_purchase: true, max_step_commitment: null, notification_days_before: 3,
   services: { 'aws:ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
   ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0, current_step: 0, total_steps: 1 },
 };
 
-test('a legacy plan with no limit says it will not buy, and enabling it shows the limit message on the card', async ({ page }) => {
+test('a legacy ladder with no limit says it will not buy, and enabling it shows the limit message on the card', async ({ page }) => {
   await seedAuth(page);
   await mockApi(page);
   await withPermissions(page, PURCHASER_PERMISSIONS, true);
@@ -151,7 +151,7 @@ test('a legacy plan with no limit says it will not buy, and enabling it shows th
     else await route.fulfill({ json: request.url().endsWith('/accounts') ? [] : { plans: [LEGACY] } });
   });
   await page.goto('/plans');
-  const card = page.locator('.plan-card', { hasText: 'Legacy auto plan' });
+  const card = page.locator('.plan-card', { hasText: 'Legacy auto ladder' });
   await expect(card).toContainText('Auto-Purchase on, no limit: will not buy');
   await card.locator('.slider').click();
   await expect(card.locator('[data-plan-error]')).toHaveText('Set an automatic buying limit or turn off Auto-Purchase before enabling this ladder.');

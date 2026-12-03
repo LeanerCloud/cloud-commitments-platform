@@ -1,6 +1,6 @@
 import { setupHtmlDom } from './html-harness';
 
-describe('plan dialog cards', () => {
+describe('ladder dialog cards', () => {
   beforeEach(setupHtmlDom);
 
   const card = (title: string): HTMLFieldSetElement => {
@@ -13,11 +13,11 @@ describe('plan dialog cards', () => {
   test('first five sections are fieldset cards in order', () => {
     const titles = Array.from(document.querySelectorAll('#plan-form fieldset.plan-form-card > legend'))
       .map((l) => l.textContent?.trim().replace(/\s*\*$/, ''));
-    expect(titles).toEqual(['Plan', 'Purchase', 'Target accounts', 'Ramp-up schedule', 'Automation']);
+    expect(titles).toEqual(['Ladder', 'Purchase', 'Target accounts', 'Ramp-up schedule', 'Automation']);
   });
 
   test('fields live in their card, in visual order', () => {
-    expect(card('Plan').querySelector('#plan-name')).not.toBeNull();
+    expect(card('Ladder').querySelector('#plan-name')).not.toBeNull();
     const purchase = card('Purchase');
     const ids = Array.from(purchase.querySelectorAll('.plan-card-grid select, .plan-card-grid input')).map((e) => e.id);
     expect(ids).toEqual(['plan-provider', 'plan-service', 'plan-term', 'plan-coverage']);
@@ -65,7 +65,7 @@ describe('automation card', () => {
     const box = card.querySelector<HTMLInputElement>('#plan-auto-purchase')!;
     expect(box.type).toBe('checkbox');
     expect(box.checked).toBe(false);
-    expect(card.querySelector('label[for=plan-auto-purchase]')?.textContent).toBe('Auto-Purchase for this plan');
+    expect(card.querySelector('label[for=plan-auto-purchase]')?.textContent).toBe('Auto-Purchase for this ladder');
     const described = box.getAttribute('aria-describedby')!;
     expect(card.querySelector(`#${described}`)?.textContent).toBe('Buys each step on its date without per-step approval.');
     expect(card.querySelector<HTMLInputElement>('#plan-notify-days')!.getAttribute('aria-describedby')).toBe('plan-notify-days-help');

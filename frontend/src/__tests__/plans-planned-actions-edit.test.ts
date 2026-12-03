@@ -20,7 +20,7 @@ import {
 import * as api from '../api';
 import { flushPromises } from './flush-promises';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -28,7 +28,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -91,7 +91,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -116,7 +116,7 @@ describe('Plans Module', () => {
           {
             id: 'purchase-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             scheduled_date: '2024-02-20',
             provider: 'aws',
             service: 'ec2',
@@ -136,9 +136,9 @@ describe('Plans Module', () => {
       await loadPlans();
     });
 
-    describe('read-only plan filters (#1737)', () => {
+    describe('read-only ladder filters (#1737)', () => {
       const plan = (services: Record<string, unknown>) => ({
-        id: 'plan-1', name: 'Test Plan', enabled: true, auto_purchase: false, notification_days_before: 3,
+        id: 'plan-1', name: 'Test Ladder', enabled: true, auto_purchase: false, notification_days_before: 3,
         services, ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0 },
       });
       const openEdit = async () => {
@@ -153,12 +153,12 @@ describe('Plans Module', () => {
         }));
         const notice = await openEdit();
         expect(notice.classList.contains('hidden')).toBe(false);
-        expect(notice.textContent).toContain('plan steps cannot honor');
-        expect(notice.textContent).toContain('Cancel the scheduled root and recreate the plan');
+        expect(notice.textContent).toContain('ladder steps cannot honor');
+        expect(notice.textContent).toContain('Cancel the scheduled root and recreate the ladder');
         expect(notice.querySelector('li')?.textContent).toBe('aws/ec2: include regions: us-east-1; minimum count: 2');
       });
 
-      test('a later new-plan modal does not show the previous plan notice', async () => {
+      test('a later new-plan modal does not show the previous ladder notice', async () => {
         (api.getPlan as jest.Mock).mockResolvedValue(plan({
           'aws/ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'all-upfront', coverage: 55, min_count: 2 },
         }));
@@ -170,7 +170,7 @@ describe('Plans Module', () => {
         expect(notice.textContent).toBe('');
       });
 
-      test('notice stays hidden when the plan has no filters', async () => {
+      test('notice stays hidden when the ladder has no filters', async () => {
         (api.getPlan as jest.Mock).mockResolvedValue(plan({
           'aws/ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'all-upfront', coverage: 55 },
         }));
@@ -195,7 +195,7 @@ describe('Plans Module', () => {
       // to return 404 and surfacing "Failed to load plan details".
       (api.getPlan as jest.Mock).mockResolvedValue({
         id: 'plan-1',
-        name: 'Test Plan',
+        name: 'Test Ladder',
         enabled: true,
         auto_purchase: false,
         notification_days_before: 3,
@@ -215,11 +215,11 @@ describe('Plans Module', () => {
       expect(api.getPlan).not.toHaveBeenCalledWith('purchase-1');
       // No error toast should fire.
       expect(mockShowToast).not.toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'Failed to load plan details' }),
+        expect.objectContaining({ message: 'Failed to load ladder details' }),
       );
     });
 
-    test('edit action with empty plan id is a no-op (defensive guard)', async () => {
+    test('edit action with empty ladder id is a no-op (defensive guard)', async () => {
       // Simulate a button whose data-plan-id attribute is missing/empty by
       // directly injecting a button without the attribute and clicking it.
       const container = document.getElementById('planned-purchases-list');
@@ -236,7 +236,7 @@ describe('Plans Module', () => {
       expect(api.getPlan).not.toHaveBeenCalled();
     });
 
-    test('edit action reconciles the list when the plan is gone (#1403)', async () => {
+    test('edit action reconciles the list when the ladder is gone (#1403)', async () => {
       // Regression for #1403: a scheduled-purchase row can outlive its plan
       // (deleted, or the caller's account scope changed). Clicking Edit passes
       // the correct plan_id (the #773/#780 fix is intact), but GET /plans/{id}
@@ -258,7 +258,7 @@ describe('Plans Module', () => {
       expect(api.getPlan).toHaveBeenCalledWith('plan-1');
       // Actionable, plan-gone message — NOT the generic dead-end.
       expect(mockShowToast).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'This plan is no longer available. It may have been deleted.', kind: 'error' }),
+        expect.objectContaining({ message: 'This ladder is no longer available. It may have been deleted.', kind: 'error' }),
       );
       // The stale row is reconciled by refetching the planned purchases.
       expect(api.getPlannedPurchases).toHaveBeenCalledTimes(1);
@@ -273,7 +273,7 @@ describe('Plans Module', () => {
           {
             id: 'purchase-1',
             plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             scheduled_date: '2024-02-20',
             provider: 'aws',
             service: 'ec2',
@@ -311,7 +311,7 @@ describe('Plans Module', () => {
     beforeEach(() => {
       closePlanModal(); // drop a selection or bound-edit state a previous test left open
       // Set up form values
-      (document.getElementById('plan-name') as HTMLInputElement).value = 'New Plan';
+      (document.getElementById('plan-name') as HTMLInputElement).value = 'New Ladder';
       (document.getElementById('plan-description') as HTMLTextAreaElement).value = 'Test description';
       (document.getElementById('plan-provider') as HTMLSelectElement).value = 'aws';
       (document.getElementById('plan-service') as HTMLSelectElement).value = 'ec2';
@@ -340,7 +340,7 @@ describe('Plans Module', () => {
       expect(event.preventDefault).toHaveBeenCalled();
     });
 
-    test('creates new plan when no plan ID', async () => {
+    test('creates new ladder when no ladder ID', async () => {
       (api.createPlan as jest.Mock).mockResolvedValue({});
       (api.getPlans as jest.Mock).mockResolvedValue({ plans: [] });
       (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
@@ -355,7 +355,7 @@ describe('Plans Module', () => {
       expect(api.createPlan).toHaveBeenCalledWith(expect.objectContaining({ max_step_commitment: 100.10 }));
       // PR #861: no follow-up setPlanAccounts on the create path.
       expect(api.setPlanAccounts).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Plan created successfully' }));
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Ladder created successfully' }));
     });
 
     test.each(['1.005', '0.015', '1e3', 'NaN', 'Infinity', '0', '-1', '1000000000000001', '999999999999999.99'])('rejects an invalid or inexact cap %s', async (cap) => {
@@ -400,7 +400,7 @@ describe('Plans Module', () => {
       expect(api.updatePlan).toHaveBeenCalledWith('plan-123', expect.objectContaining({ max_step_commitment: null, auto_purchase: false }));
     });
 
-    test('allows a manual plan without a cap', async () => {
+    test('allows a manual ladder without a cap', async () => {
       (document.getElementById('plan-auto-purchase') as HTMLInputElement).checked = false;
       (document.getElementById('plan-max-step-commitment') as HTMLInputElement).value = '';
       (api.createPlan as jest.Mock).mockResolvedValue({});
@@ -410,7 +410,7 @@ describe('Plans Module', () => {
       expect(api.createPlan).toHaveBeenCalledWith(expect.objectContaining({ max_step_commitment: null }));
     });
 
-    test('updates existing plan when plan ID present', async () => {
+    test('updates existing ladder when ladder ID present', async () => {
       (api.updatePlan as jest.Mock).mockResolvedValue({});
       (api.setPlanAccounts as jest.Mock).mockResolvedValue(undefined);
       (api.getPlans as jest.Mock).mockResolvedValue({ plans: [] });
@@ -423,10 +423,10 @@ describe('Plans Module', () => {
       expect(api.updatePlan).toHaveBeenCalledWith('plan-123', expect.any(Object));
       // PR #861: update path still calls setPlanAccounts (no atomic backend write on PUT).
       expect(api.setPlanAccounts).toHaveBeenCalledWith('plan-123', expect.any(Array));
-      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Plan updated successfully' }));
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Ladder updated successfully' }));
     });
 
-    test('reports a partial save when the plan row saved but the account write failed (#1057)', async () => {
+    test('reports a partial save when the ladder row saved but the account write failed (#1057)', async () => {
       (api.updatePlan as jest.Mock).mockResolvedValue({});
       (api.setPlanAccounts as jest.Mock).mockRejectedValue(new Error('accounts boom'));
       (api.getPlans as jest.Mock).mockResolvedValue({ plans: [] });
@@ -440,7 +440,7 @@ describe('Plans Module', () => {
 
       expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({
         kind: 'error',
-        message: 'The plan settings were saved, but the account change failed: accounts boom. Review the target accounts and save again.',
+        message: 'The ladder settings were saved, but the account change failed: accounts boom. Review the target accounts and save again.',
       }));
       expect(api.getPlans).toHaveBeenCalled();
       expect(modal?.classList.contains('hidden')).toBe(false);

@@ -102,7 +102,7 @@ test('selection updates the sticky action summary and submits the selected purch
   });
 });
 
-test('submits a plan bound to the selected recommendation ids', async ({ page }) => {
+test('submits a ladder bound to the selected recommendation ids', async ({ page }) => {
   const api = await mockApi(page);
   await withPermissions(page, PURCHASER_PERMISSIONS, true);
   const fallback = trackPermissionFallback(page);
@@ -111,16 +111,16 @@ test('submits a plan bound to the selected recommendation ids', async ({ page })
 
   await selectRecommendation(page, selected.id);
   await page.getByRole('button', { name: 'Ladder from 1 selected' }).click();
-  const modal = page.getByRole('dialog', { name: 'Create purchase plan' });
+  const modal = page.getByRole('dialog', { name: 'Create ladder' });
   await expect(modal).toBeVisible();
   await expect(modal.getByLabel('Provider:')).toHaveValue(selected.provider);
   await expect(modal.getByLabel('Service:')).toHaveValue(selected.service);
   await expect(modal.getByLabel('Term:')).toHaveValue(String(selected.term));
   await expect(modal.getByLabel('Payment:')).toHaveValue(selected.payment);
   await expect(modal.locator('#plan-account-ids')).toHaveValue(selected.cloud_account_id);
-  await expect(modal.getByRole('button', { name: 'Save plan' })).toBeDisabled();
+  await expect(modal.getByRole('button', { name: 'Save ladder' })).toBeDisabled();
   await modal.getByLabel('Automatic buying limit per step (USD)').fill('5000');
-  await modal.getByRole('button', { name: 'Save plan' }).click();
+  await modal.getByRole('button', { name: 'Save ladder' }).click();
 
   await expect.poll(() => callsTo(api, '/api/plans').length).toBe(1);
   const body = callsTo(api, '/api/plans')[0] as {
@@ -143,7 +143,7 @@ test('submits a plan bound to the selected recommendation ids', async ({ page })
   expect(fallback).toEqual([]);
 });
 
-test('a mixed selection becomes one plan with one group per combination (#1746)', async ({ page }) => {
+test('a mixed selection becomes one ladder with one group per combination (#1746)', async ({ page }) => {
   const api = await mockApi(page);
   await withPermissions(page, PURCHASER_PERMISSIONS, true);
   const fallback = trackPermissionFallback(page);
@@ -154,14 +154,14 @@ test('a mixed selection becomes one plan with one group per combination (#1746)'
   await selectRecommendation(page, first.id);
   await selectRecommendation(page, second.id);
   await page.getByRole('button', { name: 'Ladder from 2 selected' }).click();
-  const modal = page.getByRole('dialog', { name: 'Create purchase plan' });
+  const modal = page.getByRole('dialog', { name: 'Create ladder' });
   await expect(modal).toBeVisible();
   await expect(modal.getByRole('list', { name: 'Selected recommendation groups' }).getByRole('listitem')).toHaveCount(2);
   await expect(modal.getByLabel('Provider:')).toBeHidden();
   await expect(modal.locator('#plan-account-ids')).toHaveValue(first.cloud_account_id);
-  await expect(modal.getByRole('button', { name: 'Save plan' })).toBeDisabled();
+  await expect(modal.getByRole('button', { name: 'Save ladder' })).toBeDisabled();
   await modal.getByLabel('Automatic buying limit per step (USD)').fill('5000');
-  await modal.getByRole('button', { name: 'Save plan' }).click();
+  await modal.getByRole('button', { name: 'Save ladder' }).click();
 
   await expect.poll(() => callsTo(api, '/api/plans').length).toBe(1);
   const body = callsTo(api, '/api/plans')[0] as { groups: { term: number; recommendation_ids: string[] }[] };

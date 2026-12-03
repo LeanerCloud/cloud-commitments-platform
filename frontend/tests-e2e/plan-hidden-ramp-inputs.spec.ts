@@ -32,7 +32,7 @@ async function openCreateForm(page: Page, posts: unknown[]) {
 
 const labels: Record<string, string> = { custom: 'Custom', 'weekly-25pct': 'Weekly 25%', immediate: 'Immediate' };
 for (const path of [['custom', 'immediate'], ['weekly-25pct', 'immediate']]) {
-  test(`Create plan saves the Immediate ramp after ${path[0]}`, async ({ page }) => {
+  test(`Create ladder saves the Immediate ramp after ${path[0]}`, async ({ page }) => {
     const posts: unknown[] = [];
     const modal = await openCreateForm(page, posts);
     await modal.locator('.ramp-option').filter({ hasText: labels[path[0]!]! }).click();
@@ -41,7 +41,7 @@ for (const path of [['custom', 'immediate'], ['weekly-25pct', 'immediate']]) {
     await expect(modal.locator('input[name="ramp-schedule"][value="immediate"]')).toBeChecked();
     await expect(modal.locator('#custom-ramp-config')).toBeHidden();
 
-    const save = page.getByRole('button', { name: 'Save plan' });
+    const save = page.getByRole('button', { name: 'Save ladder' });
     await expect(save).toBeEnabled();
     await save.click();
     await expect.poll(() => posts.length).toBe(1);
@@ -56,7 +56,7 @@ test('Edit as the first modal, then Custom, lets the user type custom ramp value
     ? route.fallback() : route.abort());
   await seedAuth(page);
   await mockApi(page);
-  const plan = { id: 'draft-plan', name: 'Existing plan', enabled: true, auto_purchase: false, notification_days_before: 3,
+  const plan = { id: 'draft-plan', name: 'Existing ladder', enabled: true, auto_purchase: false, notification_days_before: 3,
     services: { ec2: { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
     ramp_schedule: { type: 'weekly', current_step: 1, total_steps: 4, step_interval_days: 7, percent_per_step: 25 } };
   await page.route('**/api/plans**', route => {
@@ -90,7 +90,7 @@ test('Edit as the first modal, then Custom, lets the user type custom ramp value
 
   await modal.locator('#plan-account-search').fill('AWS');
   await modal.locator('.account-suggestion-item').first().click();
-  await page.getByRole('button', { name: 'Save plan' }).click();
+  await page.getByRole('button', { name: 'Save ladder' }).click();
   await expect.poll(() => puts.length).toBe(1);
   await expect.poll(() => accountPuts).toBe(1);
   expect(puts[0]).toMatchObject({ ramp_schedule: 'custom', custom_step_percent: 30, custom_interval_days: 14 });

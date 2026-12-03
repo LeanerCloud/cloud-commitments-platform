@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { ACCOUNTS, mockApi, PURCHASER_PERMISSIONS, seedAuth, trackPermissionFallback, withPermissions } from './fixtures/recs';
 
 for (const width of [1280, 390]) {
-  test(`plan cap round trip and Add Purchases at ${width}px`, async ({ page }) => {
+  test(`ladder cap round trip and Add Purchases at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const errors: string[] = [];
     const failedResponses: string[] = [];
@@ -14,7 +14,7 @@ for (const width of [1280, 390]) {
     await withPermissions(page, PURCHASER_PERMISSIONS, true);
     const fallback = trackPermissionFallback(page);
     let plan: Record<string, unknown> = {
-      id: 'plan-cap', name: 'Cap plan', enabled: true, auto_purchase: false,
+      id: 'plan-cap', name: 'Cap ladder', enabled: true, auto_purchase: false,
       max_step_commitment: 100.10, notification_days_before: 3,
       services: { 'azure:compute': { provider: 'azure', service: 'compute', enabled: true, term: 1, payment: 'monthly', coverage: 80 } },
       ramp_schedule: { type: 'linear', percent_per_step: 25, step_interval_days: 7, current_step: 0, total_steps: 4 },
@@ -23,7 +23,7 @@ for (const width of [1280, 390]) {
     let scheduled = false;
     await page.route('**/api/config', route => route.fulfill({ json: { global: { auto_purchase_enabled: false }, services: {} } }));
     await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: scheduled ? [{
-      id: 'step-1', plan_id: 'plan-cap', plan_name: 'Cap plan', provider: 'azure', service: 'compute',
+      id: 'step-1', plan_id: 'plan-cap', plan_name: 'Cap ladder', provider: 'azure', service: 'compute',
       resource_type: 'Standard_D2_v3', region: 'eastus', count: 20, term: 1, payment: 'monthly',
       upfront_cost: 0, estimated_savings: 50, status: 'pending', has_recommendations: true,
       scheduled_date: '2026-11-01T00:00:00Z', created_by_user_id: 'user-smoke',
@@ -58,7 +58,7 @@ for (const width of [1280, 390]) {
     await cap.fill('100.10');
     await page.locator('#plan-auto-purchase').click();
     await expect(page.locator('#plan-auto-purchase')).toBeChecked();
-    await page.getByRole('button', { name: 'Save plan', exact: true }).click();
+    await page.getByRole('button', { name: 'Save ladder', exact: true }).click();
     await expect(page.locator('#plan-modal')).toBeHidden();
     expect(writes[0]).toMatchObject({ max_step_commitment: 100.10, auto_purchase: true });
 
@@ -67,11 +67,11 @@ for (const width of [1280, 390]) {
     await page.locator('#plan-auto-purchase').click();
     await expect(page.locator('#plan-auto-purchase')).not.toBeChecked();
     await cap.fill('');
-    await page.getByRole('button', { name: 'Save plan', exact: true }).click();
+    await page.getByRole('button', { name: 'Save ladder', exact: true }).click();
     await expect(page.locator('#plan-modal')).toBeHidden();
     expect(writes[1]).toMatchObject({ max_step_commitment: null, auto_purchase: false });
 
-    await page.getByRole('button', { name: 'New plan', exact: true }).click();
+    await page.getByRole('button', { name: 'New ladder', exact: true }).click();
     await page.locator('#plan-advanced-settings summary').click();
     await expect(cap).toHaveValue('');
     await expect(page.locator('#plan-auto-purchase')).toBeChecked();
@@ -81,11 +81,11 @@ for (const width of [1280, 390]) {
     await page.locator('#plan-payment').selectOption('monthly');
     await page.locator('#plan-account-search').fill('Azure Prod');
     await page.locator('#plan-account-suggestions').getByText('Azure Prod (acct-100) (sub-aaaa)', { exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save plan', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save ladder', exact: true })).toBeDisabled();
     await expect(page.locator('#plan-cap-gate')).toContainText('Enter an automatic buying limit');
     await cap.fill('100.10');
     await expect(page.locator('#plan-cap-gate')).toBeHidden();
-    await page.getByRole('button', { name: 'Save plan', exact: true }).click();
+    await page.getByRole('button', { name: 'Save ladder', exact: true }).click();
     await expect(page.locator('#plan-modal')).toBeHidden();
     expect(writes[2]).toMatchObject({ max_step_commitment: 100.10, auto_purchase: true, enabled: true });
     await page.getByRole('button', { name: 'Add Purchases', exact: true }).click();

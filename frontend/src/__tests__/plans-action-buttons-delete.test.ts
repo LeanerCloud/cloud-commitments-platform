@@ -139,7 +139,7 @@ describe('Ladders Module', () => {
 
       await flushPromises();
 
-      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to load plan details' }));
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to load ladder details' }));
     });
 
     test('view history button calls viewPlanHistory', async () => {

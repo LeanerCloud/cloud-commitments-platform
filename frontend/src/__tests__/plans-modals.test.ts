@@ -24,7 +24,7 @@ import * as api from '../api';
 import * as state from '../state';
 import { flushPromises } from './flush-promises';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -32,7 +32,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -95,7 +95,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -116,7 +116,7 @@ describe('Plans Module', () => {
     beforeEach(() => {
       closePlanModal(); // drop a selection or bound-edit state a previous test left open
       // Set up form values
-      (document.getElementById('plan-name') as HTMLInputElement).value = 'New Plan';
+      (document.getElementById('plan-name') as HTMLInputElement).value = 'New Ladder';
       (document.getElementById('plan-description') as HTMLTextAreaElement).value = 'Test description';
       (document.getElementById('plan-provider') as HTMLSelectElement).value = 'aws';
       (document.getElementById('plan-service') as HTMLSelectElement).value = 'ec2';
@@ -138,7 +138,7 @@ describe('Plans Module', () => {
     // Regression tests for finding 11-M1: plan numeric fields must be validated
     // with Number.isInteger(Number(raw)) before being sent to the API.
     // -------------------------------------------------------------------------
-    describe('11-M1: strict integer validation for plan numeric fields', () => {
+    describe('11-M1: strict integer validation for ladder numeric fields', () => {
       test('rejects fractional target_coverage (2.5 should not truncate to 2)', async () => {
         (document.getElementById('plan-coverage') as HTMLInputElement).value = '2.5';
         const event = { preventDefault: jest.fn() } as unknown as Event;
@@ -253,7 +253,7 @@ describe('Plans Module', () => {
   });
 
   describe('closePlanModal', () => {
-    test('adds hidden class to plan modal', () => {
+    test('adds hidden class to ladder modal', () => {
       const modal = document.getElementById('plan-modal');
       modal?.classList.remove('hidden');
 
@@ -292,15 +292,15 @@ describe('Plans Module', () => {
       expect(modal?.classList.contains('hidden')).toBe(false);
     });
 
-    test('sets correct title for new plan', () => {
+    test('sets correct title for new ladder', () => {
       openNewPlanModal();
 
       const title = document.getElementById('plan-modal-title');
-      expect(title?.textContent).toBe('New purchase plan');
+      expect(title?.textContent).toBe('New ladder');
     });
 
     test('resets form', () => {
-      (document.getElementById('plan-name') as HTMLInputElement).value = 'Old Plan';
+      (document.getElementById('plan-name') as HTMLInputElement).value = 'Old Ladder';
 
       openNewPlanModal();
 
@@ -364,7 +364,7 @@ describe('Plans Module', () => {
   describe('H-5: absent payment leaves select blank (no no-upfront default)', () => {
     const planBase = {
       id: 'plan-1',
-      name: 'Test Plan',
+      name: 'Test Ladder',
       enabled: true,
       auto_purchase: false,
       notification_days_before: 3,
@@ -374,7 +374,7 @@ describe('Plans Module', () => {
     test('absent payment field leaves payment select value empty in edit modal', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [{
-          id: 'plan-1', name: 'Test Plan', enabled: true, auto_purchase: false,
+          id: 'plan-1', name: 'Test Ladder', enabled: true, auto_purchase: false,
           services: { ec2: { provider: 'aws', service: 'ec2', term: 1, coverage: 80 } },
           ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0, current_step: 0, total_steps: 1 },
         }]
@@ -408,7 +408,7 @@ describe('Plans Module', () => {
     test('present payment field is correctly pre-selected in edit modal', async () => {
       (api.getPlans as jest.Mock).mockResolvedValue({
         plans: [{
-          id: 'plan-1', name: 'Test Plan', enabled: true, auto_purchase: false,
+          id: 'plan-1', name: 'Test Ladder', enabled: true, auto_purchase: false,
           services: { ec2: { provider: 'aws', service: 'ec2', term: 1, payment: 'all-upfront', coverage: 80 } },
           ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0, current_step: 0, total_steps: 1 },
         }]
@@ -433,7 +433,7 @@ describe('Plans Module', () => {
   });
 
   describe('openCreatePlanModal', () => {
-    test('opens modal with "New Purchase Plan" title when selection is empty (issue #17)', () => {
+    test('opens modal with "New Ladder" title when selection is empty (issue #17)', () => {
       (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set());
 
       openCreatePlanModal();
@@ -441,7 +441,7 @@ describe('Plans Module', () => {
       const modal = document.getElementById('plan-modal');
       expect(modal?.classList.contains('hidden')).toBe(false);
       const title = document.getElementById('plan-modal-title');
-      expect(title?.textContent).toBe('New purchase plan');
+      expect(title?.textContent).toBe('New ladder');
       // Previously we early-returned behind a toast that users missed
       // (e.g. after a provider-filter switch). Falling through to the
       // new-plan flow never silently noop-s.
@@ -457,7 +457,7 @@ describe('Plans Module', () => {
       expect(modal?.classList.contains('hidden')).toBe(false);
     });
 
-    test('sets "Create Purchase Plan" title when a snapshot is passed', () => {
+    test('sets "Create Ladder" title when a snapshot is passed', () => {
       // #273 CR follow-up: title now keys off the snapshot the caller
       // passes (the resolved-target captured at button-click time)
       // rather than the live selection state, which would otherwise be
@@ -468,10 +468,10 @@ describe('Plans Module', () => {
       openCreatePlanModal(snapshot);
 
       const title = document.getElementById('plan-modal-title');
-      expect(title?.textContent).toBe('Create purchase plan');
+      expect(title?.textContent).toBe('Create ladder');
     });
 
-    test('clears plan ID for new plan', () => {
+    test('clears ladder ID for new ladder', () => {
       (state.getSelectedRecommendationIDs as jest.Mock).mockReturnValue(new Set([0]));
       (document.getElementById('plan-id') as HTMLInputElement).value = 'existing-plan';
 

@@ -7,7 +7,7 @@ for (const width of [1024, 390]) {
     await seedAuth(page);
     await mockApi(page);
     await page.goto('/plans');
-    await page.getByRole('button', { name: 'New plan', exact: true }).click();
+    await page.getByRole('button', { name: 'New ladder', exact: true }).click();
     const cap = await page.locator('#plan-max-step-commitment').boundingBox();
     const notify = await page.locator('#plan-notify-days').boundingBox();
     expect(Math.abs(cap!.y - notify!.y)).toBeLessThan(1);

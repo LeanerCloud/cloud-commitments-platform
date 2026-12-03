@@ -69,7 +69,7 @@ async function submitPlan(asManual: boolean): Promise<void> {
   // Save is also disabled without accounts (refreshPlanSaveButtonState); the toast keeps a scripted submit loud.
   if (accountIds.length === 0) {
     showToast({
-      message: 'Target accounts is required: pick at least one account before saving the plan.',
+      message: 'Target accounts is required: pick at least one account before saving the ladder.',
       kind: 'error',
     });
     return;
@@ -88,7 +88,7 @@ async function submitPlan(asManual: boolean): Promise<void> {
       } catch (accountsError) {
         console.error('Plan saved but account update failed:', accountsError);
         showToast({
-          message: `The plan settings were saved, but the account change failed: ${(accountsError as Error).message}. Review the target accounts and save again.`,
+          message: `The ladder settings were saved, but the account change failed: ${(accountsError as Error).message}. Review the target accounts and save again.`,
           kind: 'error',
         });
         await loadPlans();
@@ -103,7 +103,7 @@ async function submitPlan(asManual: boolean): Promise<void> {
 
     closePlanModal();
     await loadPlans();
-    showToast({ message: planId ? 'Plan updated successfully' : asManual ? 'Plan created as a manual plan: Auto-Purchase is off' : 'Plan created successfully', kind: 'success', timeout: 5_000 });
+    showToast({ message: planId ? 'Ladder updated successfully' : asManual ? 'Ladder created as a manual ladder: Auto-Purchase is off' : 'Ladder created successfully', kind: 'success', timeout: 5_000 });
   } catch (error) {
     console.error('Failed to save plan:', error);
     const err = error as ApiError;
@@ -121,10 +121,10 @@ async function submitPlan(asManual: boolean): Promise<void> {
     if (asManual) clearSaveRefusal();
     const existingId = duplicatePlanId(error);
     showToast({
-      message: `Failed to save plan: ${err.message}`,
+      message: `Failed to save ladder: ${err.message}`,
       kind: 'error',
       actions: existingId === null ? undefined : [{
-        label: 'Open existing plan',
+        label: 'Open existing ladder',
         // Close first: it clears the Plan-from-selection snapshot, so the
         // existing plan's editor does not inherit this form's target.
         onClick: () => { closePlanModal(); void editPlan(existingId); },
@@ -151,5 +151,5 @@ export function refreshPlanSaveButtonState(): void {
   submitBtn.disabled = !hasAccounts || savingPlan || automationBlock !== undefined;
   const manualBtn = document.getElementById('plan-save-manual') as HTMLButtonElement | null;
   if (manualBtn) manualBtn.disabled = savingPlan;
-  submitBtn.title = savingPlan ? 'Saving…' : !hasAccounts ? 'Select at least one Target Account to save the plan' : automationBlock ?? '';
+  submitBtn.title = savingPlan ? 'Saving…' : !hasAccounts ? 'Select at least one Target Account to save the ladder' : automationBlock ?? '';
 }

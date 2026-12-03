@@ -1,8 +1,8 @@
 import { showFieldError } from '../lib/field-errors';
 import { CAP_REQUIRED_MESSAGE } from './planRanges';
 
-const MANUAL_HINT = 'You can save it as a manual plan instead: it keeps the Enabled setting and the limit, and every step waits for approval.';
-export const CAP_REFUSED_MESSAGE = 'The server refused this plan: a limit is required while Auto-Purchase is on.';
+const MANUAL_HINT = 'You can save it as a manual ladder instead: it keeps the Enabled setting and the limit, and every step waits for approval.';
+export const CAP_REFUSED_MESSAGE = 'The server refused this ladder: a limit is required while Auto-Purchase is on.';
 
 const el = (id: string): HTMLElement | null => document.getElementById(id);
 
@@ -17,7 +17,7 @@ export function showSaveRefusal(message: string, offerManual: boolean): void {
   const box = el('plan-save-refusal');
   const text = el('plan-save-refusal-text');
   if (!box || !text) return;
-  text.textContent = `The plan was not saved: ${message}`;
+  text.textContent = `The ladder was not saved: ${message}`;
   const hint = el('plan-save-refusal-hint');
   if (hint) {
     hint.textContent = MANUAL_HINT;

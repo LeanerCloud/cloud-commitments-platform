@@ -163,7 +163,7 @@ export function openCreatePlanModal(snapshot?: readonly api.Recommendation[]): v
   const titleEl = document.getElementById('plan-modal-title');
   const hasSelection = plansState.pendingPlanRecommendations.length > 0;
   if (titleEl) {
-    titleEl.textContent = hasSelection ? 'Create purchase plan' : 'New purchase plan';
+    titleEl.textContent = hasSelection ? 'Create ladder' : 'New ladder';
   }
   (document.getElementById('plan-id') as HTMLInputElement).value = '';
   (document.getElementById('plan-form') as HTMLFormElement | null)?.reset();
@@ -234,7 +234,7 @@ export function openNewPlanModal(): void {
   plansState.planModalSession += 1;
 
   const titleEl = document.getElementById('plan-modal-title');
-  if (titleEl) titleEl.textContent = 'New purchase plan';
+  if (titleEl) titleEl.textContent = 'New ladder';
   (document.getElementById('plan-id') as HTMLInputElement).value = '';
   (document.getElementById('plan-form') as HTMLFormElement | null)?.reset();
 

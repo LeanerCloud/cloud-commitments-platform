@@ -30,7 +30,7 @@ export function buildPlanRequest(options: { preview?: boolean } = {}): PlanReque
   // so only a plan with flat service fields validates the (editable) selects.
   const flatFields = !bound && plansState.pendingPlanRecommendations.length === 0;
   const service = value('plan-service');
-  if (flatFields && !service) return fail('Service is required: choose a supported service before saving the plan');
+  if (flatFields && !service) return fail('Service is required: choose a supported service before saving the ladder');
 
   // Number() not parseInt: fractions like "2.5" must fail Number.isInteger() rather than truncate to 2.
   const rawTerm = Number(value('plan-term'));

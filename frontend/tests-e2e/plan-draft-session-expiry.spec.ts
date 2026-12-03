@@ -4,11 +4,11 @@ import { ACCOUNTS, mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/re
 // #1735: a session that expires while a plan is being edited must not cost
 // the user their typing. Sign-in reloads the page, so the form comes back
 // from the session copy.
-test('plan draft returns after the session expires mid-edit and the user signs in again', async ({ page }) => {
+test('ladder draft returns after the session expires mid-edit and the user signs in again', async ({ page }) => {
   await seedAuth(page);
   await mockApi(page);
   const plan = {
-    id: 'plan-1', name: 'Saved plan', enabled: true, auto_purchase: false, notification_days_before: 3,
+    id: 'plan-1', name: 'Saved ladder', enabled: true, auto_purchase: false, notification_days_before: 3,
     services: { 'azure:compute': { provider: 'azure', service: 'compute', enabled: true, term: 1, payment: 'monthly', coverage: 80 } },
     ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0 },
   };
@@ -46,7 +46,7 @@ test('plan draft returns after the session expires mid-edit and the user signs i
   await page.waitForFunction(() => sessionStorage.getItem('cudly:plan-form-draft') !== null);
 
   sessionExpired = true;
-  await page.getByRole('button', { name: 'Save plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Save ladder', exact: true }).click();
   await expect.poll(() => saveAttempts).toBe(1);
   await expect(page.locator('#plan-modal')).toBeVisible();
 

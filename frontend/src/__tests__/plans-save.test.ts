@@ -20,7 +20,7 @@ import {
 import * as api from '../api';
 import * as state from '../state';
 
-describe('Plans Module', () => {
+describe('Ladders Module', () => {
   beforeEach(() => {
     mockOpenArcheraOfferModal.mockClear();
     // Reset DOM with full form structure
@@ -28,7 +28,7 @@ describe('Plans Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create Plan</h3>
+        <h3 id="plan-modal-title">Create Ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -91,7 +91,7 @@ describe('Plans Module', () => {
           <div id="plan-accounts-selected" class="selected-accounts"></div>
           <input type="hidden" id="plan-account-ids" value="">
           <div id="plan-filters-notice" class="hidden"></div>
-          <button type="submit">Save plan</button>
+          <button type="submit">Save ladder</button>
         </form>
       </div>
       <div id="purchase-modal" class="hidden"></div>
@@ -112,7 +112,7 @@ describe('Plans Module', () => {
     beforeEach(() => {
       closePlanModal(); // drop a selection or bound-edit state a previous test left open
       // Set up form values
-      (document.getElementById('plan-name') as HTMLInputElement).value = 'New Plan';
+      (document.getElementById('plan-name') as HTMLInputElement).value = 'New Ladder';
       (document.getElementById('plan-description') as HTMLTextAreaElement).value = 'Test description';
       (document.getElementById('plan-provider') as HTMLSelectElement).value = 'aws';
       (document.getElementById('plan-service') as HTMLSelectElement).value = 'ec2';
@@ -131,7 +131,7 @@ describe('Plans Module', () => {
     });
 
     describe('save ordering and outcomes (#1057)', () => {
-      const PARTIAL = 'The plan settings were saved, but the account change failed: accounts boom. Review the target accounts and save again.';
+      const PARTIAL = 'The ladder settings were saved, but the account change failed: accounts boom. Review the target accounts and save again.';
       const evt = () => ({ preventDefault: jest.fn() } as unknown as Event);
       const openModal = () => {
         const modal = document.getElementById('plan-modal');
@@ -151,7 +151,7 @@ describe('Plans Module', () => {
         const modal = openModal();
         await savePlan(evt());
         expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({
-          kind: 'error', message: 'Failed to save plan: update boom',
+          kind: 'error', message: 'Failed to save ladder: update boom',
         }));
         expect(api.setPlanAccounts).not.toHaveBeenCalled();
         expect(modal?.classList.contains('hidden')).toBe(false);
@@ -166,7 +166,7 @@ describe('Plans Module', () => {
         expect(api.createPlan).toHaveBeenCalledTimes(1);
         expect(api.setPlanAccounts).not.toHaveBeenCalled();
         expect(modal?.classList.contains('hidden')).toBe(true);
-        expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Plan created successfully', kind: 'success' }));
+        expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Ladder created successfully', kind: 'success' }));
       });
 
       test('createPlan failure keeps the modal open with the failure toast', async () => {
@@ -175,13 +175,13 @@ describe('Plans Module', () => {
         const modal = openModal();
         await savePlan(evt());
         expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({
-          kind: 'error', message: 'Failed to save plan: create boom',
+          kind: 'error', message: 'Failed to save ladder: create boom',
         }));
         expect(api.setPlanAccounts).not.toHaveBeenCalled();
         expect(modal?.classList.contains('hidden')).toBe(false);
       });
 
-      test('saving again after a partial outcome updates the same plan, never creates', async () => {
+      test('saving again after a partial outcome updates the same ladder, never creates', async () => {
         useUpdate();
         (api.updatePlan as jest.Mock).mockResolvedValue({});
         (api.setPlanAccounts as jest.Mock).mockRejectedValueOnce(new Error('accounts boom')).mockResolvedValue(undefined);
@@ -194,7 +194,7 @@ describe('Plans Module', () => {
         expect(api.createPlan).not.toHaveBeenCalled();
       });
 
-      test('a failing plans reload keeps the partial toast and adds no failure toast', async () => {
+      test('a failing ladders reload keeps the partial toast and adds no failure toast', async () => {
         useUpdate();
         (api.updatePlan as jest.Mock).mockResolvedValue({});
         (api.setPlanAccounts as jest.Mock).mockRejectedValue(new Error('accounts boom'));
@@ -203,7 +203,7 @@ describe('Plans Module', () => {
         await savePlan(evt());
         expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error', message: PARTIAL }));
         const messages = mockShowToast.mock.calls.map(c => (c[0] as { message: string }).message);
-        expect(messages.some(m => m.startsWith('Failed to save plan'))).toBe(false);
+        expect(messages.some(m => m.startsWith('Failed to save ladder'))).toBe(false);
       });
     });
 
@@ -348,7 +348,7 @@ describe('Plans Module', () => {
       expect(sent.provider).toBeDefined();
     });
 
-    test('editing an unbound plan still sends the service fields', async () => {
+    test('editing an unbound ladder still sends the service fields', async () => {
       openNewPlanModal();
       stampAccountIds();
       (document.getElementById('plan-id') as HTMLInputElement).value = 'plan-flat';
