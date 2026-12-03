@@ -123,7 +123,7 @@ describe('ok response', () => {
 
   test('step notes say may stall and give reasons in words', () => {
     const s = okResponse.steps[0]!;
-    expect(planPreviewStepNotes({ ...s, no_purchase_reason: 'grace_deadline' })[0]).toMatch(/^May stall/);
+    expect(planPreviewStepNotes({ ...s, no_purchase_reason: 'grace_deadline', hidden_until: '2026-12-20' })[0]).toBe('May stall: the Savings Plans hold lasts until Dec 20, 2026, about when the scheduler stops retrying this step.');
     expect(planPreviewStepNotes({ ...s, no_purchase_reason: 'target_met' })).toEqual(['No purchase: target already met.']);
     expect(planPreviewStepNotes({ ...s, held_sp_skipped: true, hidden_until: '2026-12-20' })).toEqual(['Savings Plans part held until Dec 20, 2026, skipped this step.']);
   });

@@ -44,14 +44,14 @@ export function planPreviewMoneyAvailable(r: PlanPreviewResponse): boolean {
 }
 
 const REASON_TEXT = {
-  target_met: 'No purchase: target already met.',
-  grace_deadline: 'May stall: the Savings Plans hold lasts until the date shown, about when the scheduler stops retrying this step.',
-  stalled_after_failure: 'No purchase: an earlier step may stall, so this one may not run.',
+  target_met: () => 'No purchase: target already met.',
+  grace_deadline: (s: PlanPreviewStep) => `May stall: the Savings Plans hold lasts until ${formatDate(s.hidden_until)}, about when the scheduler stops retrying this step.`,
+  stalled_after_failure: () => 'No purchase: an earlier step may stall, so this one may not run.',
 } as const;
 
 export function planPreviewStepNotes(s: PlanPreviewStep): string[] {
   const notes: string[] = [];
-  if (s.no_purchase_reason) notes.push(REASON_TEXT[s.no_purchase_reason]);
+  if (s.no_purchase_reason) notes.push(REASON_TEXT[s.no_purchase_reason](s));
   if (s.delayed) notes.push(`Held until ${formatDate(s.hidden_until)} by the Savings Plans grace period; buys on ${formatDate(s.date)}.`);
   if (s.held_sp_skipped) notes.push(`Savings Plans part held until ${formatDate(s.hidden_until)}, skipped this step.`);
   return notes;
@@ -94,7 +94,7 @@ export function planPreviewChartConfig(r: PlanPreviewResponse, targetCoverage: n
     type: 'line',
     data: { datasets },
     options: {
-      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      responsive: true, maintainAspectRatio: false, layout: { padding: { left: 14 } }, interaction: { mode: 'index', intersect: false },
       ...(reduceMotion ? { animation: false as const } : {}),
       scales: {
         x: { type: 'linear', min: first - (end - first) * 0.03, max: end, title: { display: true, text: 'Step date' },
