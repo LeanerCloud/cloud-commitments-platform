@@ -121,26 +121,26 @@ describe('Purchase History placeholders (issue #1681)', () => {
     (getCurrentUser as jest.Mock).mockReturnValue(ADMIN_USER);
   });
 
-  test('a row without a plan shows the shared em dash placeholder, not a hyphen', async () => {
+  test('a row without a ladder shows the shared em dash placeholder, not a hyphen', async () => {
     (api.getHistory as jest.Mock).mockResolvedValue({
       summary: {},
       purchases: [makeRow({ purchase_id: 'h-1', status: 'completed', plan_name: '' })],
     });
     await loadHistory();
-    expect(cell('h-1', 'Plan')).toBe('—');
+    expect(cell('h-1', 'Ladder')).toBe('—');
   });
 
-  test('a cancelled no-commitment row still shows its known provider and plan', async () => {
+  test('a cancelled no-commitment row still shows its known provider and ladder', async () => {
     (api.getHistory as jest.Mock).mockResolvedValue({
       summary: {},
       purchases: [
-        makeRow({ purchase_id: 'c-1', status: 'cancelled', count: 0, provider: 'aws', plan_name: 'Prod plan' }),
-        makeRow({ purchase_id: 'c-2', status: 'cancelled', count: 0, provider: 'multiple', plan_name: 'Prod plan' }),
+        makeRow({ purchase_id: 'c-1', status: 'cancelled', count: 0, provider: 'aws', plan_name: 'Prod ladder' }),
+        makeRow({ purchase_id: 'c-2', status: 'cancelled', count: 0, provider: 'multiple', plan_name: 'Prod ladder' }),
       ],
     });
     await loadHistory();
     expect(cell('c-1', 'Provider')).toBe('AWS');
-    expect(cell('c-1', 'Plan')).toBe('Prod plan');
+    expect(cell('c-1', 'Ladder')).toBe('Prod ladder');
     expect(cell('c-2', 'Provider')).toBe('\u2014');
   });
 });

@@ -66,7 +66,7 @@ describe('Dashboard Module', () => {
         purchases: [
           {
             execution_id: 'exec-1', plan_id: 'plan-1',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             provider: 'aws',
             service: 'ec2',
             step_number: 1,
@@ -88,7 +88,7 @@ describe('Dashboard Module', () => {
       (api.getDashboardSummary as jest.Mock).mockResolvedValue({ potential_monthly_savings: 1000, by_service: {} });
       (api.getUpcomingPurchases as jest.Mock).mockResolvedValue({
         purchases: [{
-          execution_id: 'exec-1', plan_id: 'plan-1', plan_name: 'Test Plan', provider: 'aws', service: 'ec2',
+          execution_id: 'exec-1', plan_id: 'plan-1', plan_name: 'Test Ladder', provider: 'aws', service: 'ec2',
           step_number: 1, total_steps: 4, estimated_savings: 100, scheduled_date: '2024-02-15',
         }],
       });
@@ -126,7 +126,7 @@ describe('Dashboard Module', () => {
         purchases: [
           {
             execution_id: 'exec-123', plan_id: 'plan-123',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             provider: 'aws',
             service: 'ec2',
             step_number: 1,
@@ -149,7 +149,7 @@ describe('Dashboard Module', () => {
       expect(api.getPurchaseDetails).not.toHaveBeenCalled();
       const modal = document.getElementById('purchase-details-modal');
       expect(modal).toBeTruthy();
-      expect(modal?.textContent).toContain('Test Plan');
+      expect(modal?.textContent).toContain('Test Ladder');
       expect(modal?.textContent).toContain('exec-123');
     });
 
@@ -169,7 +169,7 @@ describe('Dashboard Module', () => {
           purchases: [
             {
               execution_id: 'exec-620', plan_id: 'plan-620',
-              plan_name: 'Test Plan',
+              plan_name: 'Test Ladder',
               provider: 'aws',
               service: 'ec2',
               step_number: 1,
@@ -221,7 +221,7 @@ describe('Dashboard Module', () => {
         purchases: [
           {
             execution_id: 'exec-123', plan_id: 'plan-123',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             provider: 'aws',
             service: 'ec2',
             step_number: 1,
@@ -264,7 +264,7 @@ describe('Dashboard Module', () => {
         purchases: [
           {
             execution_id: 'exec-123', plan_id: 'plan-123',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             provider: 'aws',
             service: 'ec2',
             step_number: 1,
@@ -295,7 +295,7 @@ describe('Dashboard Module', () => {
         purchases: [
           {
             execution_id: 'exec-123', plan_id: 'plan-123',
-            plan_name: 'Test Plan',
+            plan_name: 'Test Ladder',
             provider: 'aws',
             service: 'ec2',
             step_number: 1,
@@ -326,7 +326,7 @@ describe('Dashboard Module', () => {
     // cancel path (same confirm copy, one DELETE per step at a time).
     describe('upcoming purchase details dialog (#731)', () => {
       const upcoming = {
-        execution_id: 'exec-731', plan_id: 'plan-731', plan_name: 'Test Plan', provider: 'aws',
+        execution_id: 'exec-731', plan_id: 'plan-731', plan_name: 'Test Ladder', provider: 'aws',
         service: 'ec2', step_number: 1, total_steps: 4, estimated_savings: 100, scheduled_date: '2024-02-15',
       };
 
@@ -377,7 +377,7 @@ describe('Dashboard Module', () => {
 
         expect(mockConfirmDialog).toHaveBeenCalledTimes(1);
         const body = (mockConfirmDialog.mock.calls[0]![0] as { body: string }).body;
-        expect(body).toContain('removes this upcoming step from the plan');
+        expect(body).toContain('removes this upcoming step from the ladder');
         expect(body).not.toContain('refunded');
         expect(api.deletePlannedPurchase).toHaveBeenCalledTimes(1);
 

@@ -160,7 +160,7 @@ export function renderHistoryList(purchases: HistoryPurchase[]): void {
         ${empty ? `<td class="num" data-label="Upfront Cost">${MUTED_DASH}</td>` : upfrontCell(p, amortize)}
         <td class="num" data-label="${amortize ? 'Monthly Cost (amortized)' : 'Monthly Cost'}">${dashOr(monthlyCostCell)}</td>
         ${noSavingsCell(p, empty)}
-        <td class="history-plan-cell" data-label="Plan">${planCellContent}</td>
+        <td class="history-plan-cell" data-label="Ladder">${planCellContent}</td>
       </tr>
     `;
   }).join('');
@@ -185,7 +185,7 @@ export function renderHistoryList(purchases: HistoryPurchase[]): void {
           <th class="num"><span>Upfront Cost</span>${fbtn('upfront_cost')}</th>
           <th class="num">${escapeHtml(monthlyColHeader)}</th>
           <th class="num"><span>Monthly Savings</span>${fbtn('savings')}</th>
-          <th>Plan</th>
+          <th>Ladder</th>
         </tr>
       </thead>
       <tbody>

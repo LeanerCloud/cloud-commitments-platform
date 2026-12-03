@@ -250,7 +250,7 @@ function buildUpcomingDetailsModal(p: UpcomingPurchase, executionId: string): HT
   content.appendChild(section);
 
   const sectionH3 = document.createElement('h3');
-  sectionH3.textContent = 'Plan Info';
+  sectionH3.textContent = 'Ladder Info';
   section.appendChild(sectionH3);
 
   const table = document.createElement('table');
@@ -271,8 +271,8 @@ function buildUpcomingDetailsModal(p: UpcomingPurchase, executionId: string): HT
     tbody.appendChild(tr);
   };
 
-  addRow('Plan name', p.plan_name);
-  addRow('Plan ID', p.plan_id);
+  addRow('Ladder name', p.plan_name);
+  addRow('Ladder ID', p.plan_id);
   addRow('Execution ID', executionId);
   addRow('Scheduled', p.scheduled_date);
   addRow('Provider', p.provider.toUpperCase());
@@ -341,7 +341,7 @@ async function cancelScheduledPurchase(
   try {
     const ok = await confirmDialog({
       title: 'Cancel this scheduled purchase?',
-      body: 'Cancelling removes this upcoming step from the plan. The plan itself stays in place; the next scheduled step (if any) is unaffected.',
+      body: 'Cancelling removes this upcoming step from the ladder. The ladder itself stays in place; the next scheduled step (if any) is unaffected.',
       confirmLabel: 'Cancel purchase',
       destructive: true,
     });

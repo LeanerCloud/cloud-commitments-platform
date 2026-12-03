@@ -75,7 +75,7 @@ export async function viewPlanHistory(planId: string): Promise<void> {
     const err = error as Error;
     const list = document.getElementById('history-list');
     if (list) {
-      list.innerHTML = `<p class="error">Failed to load plan history: ${escapeHtml(err.message)}</p>`;
+      list.innerHTML = `<p class="error">Failed to load ladder history: ${escapeHtml(err.message)}</p>`;
     }
     // Mirror the loadHistory catch: clear the approval queue on error
     // so stale pending rows from a previous render don't sit on screen
