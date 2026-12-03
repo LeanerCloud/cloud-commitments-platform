@@ -219,4 +219,54 @@ describe('armed summary', () => {
     expect(summary()).toBe('Will buy automatically up to $750 per step.');
     expect(warning()).toBe('');
   });
+
+  it('hedges the wording while the global switch is off, with no date or warning', async () => {
+    configIs({ auto_purchase_enabled: false });
+    await openArmed();
+    chooseRamp('weekly-25pct');
+    expect(summary()).toBe('Nothing buys while the global switch is off. Once it is on, this plan buys up to $5,000 per step.');
+    expect(warning()).toBe('');
+  });
+
+  it('says "if the global switch is on" when the state is unknown, keeping the date', async () => {
+    (state.getCurrentUser as jest.Mock).mockReturnValue(NO_CONFIG);
+    await openArmed();
+    expect(summary()).toBe('Will buy automatically up to $5,000 per step if the global switch is on. First purchase on or after Dec 6, 2026 (UTC), after a 3-day notice.');
+  });
+
+  it('rewrites a live region only when its text changes', async () => {
+    await openArmed();
+    const observer = new MutationObserver(() => {});
+    observer.observe(el('plan-armed-summary'), { childList: true, characterData: true, subtree: true });
+    observer.observe(el('plan-auto-purchase-state'), { childList: true, characterData: true, subtree: true });
+    observer.takeRecords();
+    set('plan-max-step-commitment', '5000');
+    set('plan-name', 'Another name');
+    expect(observer.takeRecords()).toHaveLength(0);
+    set('plan-max-step-commitment', '6000');
+    expect(observer.takeRecords().length).toBeGreaterThan(0);
+    observer.disconnect();
+  });
+
+  describe('the preview panel dates', () => {
+    const hidden = (): boolean => el('plan-modal').classList.contains('plan-footer-has-dates');
+
+    it('are hidden while the footer shows dates, so two date sets never disagree', async () => {
+      await openArmed();
+      expect(hidden()).toBe(true);
+      toggle('plan-auto-purchase', false);
+      expect(hidden()).toBe(false);
+    });
+
+    it('stay when the summary has no dates: global off, an edit, or no summary', async () => {
+      configIs({ auto_purchase_enabled: false });
+      await openArmed();
+      expect(hidden()).toBe(false);
+      closePlanModal();
+      configIs({ auto_purchase_enabled: true });
+      openNewPlanModal();
+      await flush();
+      expect(hidden()).toBe(false);
+    });
+  });
 });

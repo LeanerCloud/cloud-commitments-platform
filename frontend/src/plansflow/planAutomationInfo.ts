@@ -18,7 +18,8 @@ const el = (id: string): HTMLElement | null => document.getElementById(id);
 function setLine(id: string, text: string): void {
   const line = el(id);
   if (!line) return;
-  line.textContent = text;
+  // A live region announces a rewrite even when the text is the same, so write only on change.
+  if (line.textContent !== text) line.textContent = text;
   line.classList.toggle('hidden', text === '');
 }
 
@@ -51,21 +52,27 @@ function dayLabel(days: number): string {
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 
-function summaryTexts(cap: number): { summary: string; warning: string } {
+interface SummaryTexts { summary: string; warning: string; showsDates: boolean }
+
+function summaryTexts(cap: number): SummaryTexts {
   const limit = formatCurrency(cap, '$', Number.isInteger(cap) ? 0 : 2);
-  const lead = `Will buy automatically up to ${limit} per step.`;
+  const off = globalState.kind === 'known' && !globalState.on;
+  const unknown = globalState.kind === 'no-access' || globalState.kind === 'error';
+  if (off) return { summary: `Nothing buys while the global switch is off. Once it is on, this plan buys up to ${limit} per step.`, warning: '', showsDates: false };
+  const lead = `Will buy automatically up to ${limit} per step${unknown ? ' if the global switch is on' : ''}.`;
   const notice = wholeNumberInput('plan-notify-days', 1, 30);
   const shape = currentRampShape();
   const editing = (el('plan-id') as HTMLInputElement | null)?.value !== '';
   // An edit keeps the saved schedule unless the ramp changed, which only the server knows.
-  if (editing || notice === null || shape === null || (!shape.immediate && shape.intervalDays === null)) return { summary: lead, warning: '' };
+  if (editing || notice === null || shape === null || (!shape.immediate && shape.intervalDays === null)) return { summary: lead, warning: '', showsDates: false };
   const timing: RampTiming = { immediate: shape.immediate, intervalDays: shape.intervalDays ?? 0, steps: shape.steps };
   const dates = firstStepDates(timing, notice);
   const summary = `${lead} First purchase on or after ${formatDate(dates.first)} (UTC), after a ${notice}-day notice.`;
-  if (dates.second === null || dates.gapDays === null || !stepsAreCompressed(timing, dates)) return { summary, warning: '' };
+  if (dates.second === null || dates.gapDays === null || !stepsAreCompressed(timing, dates)) return { summary, warning: '', showsDates: true };
   return {
     summary,
     warning: `Steps 1 and 2 buy only ${dayLabel(dates.gapDays)} apart (${formatDate(dates.first)}, ${formatDate(dates.second)}) because of a known scheduling issue; untick Auto-Purchase or use the Immediate ramp to avoid it.`,
+    showsDates: true,
   };
 }
 
@@ -77,7 +84,9 @@ export function renderAutomationInfo(): void {
   setLine('plan-four-eyes-state', ticked ? fourEyesText() : '');
   const enabled = (el('plan-enabled') as HTMLInputElement | null)?.checked ?? false;
   const cap = ticked && enabled && planAutomationBlocks().length === 0 ? capUsd() : null;
-  const { summary, warning } = cap === null ? { summary: '', warning: '' } : summaryTexts(cap);
+  const { summary, warning, showsDates } = cap === null ? { summary: '', warning: '', showsDates: false } : summaryTexts(cap);
+  // Until the preview panel shows the scheduler's dates (F8b), its own dates would contradict these: hide them.
+  el('plan-modal')?.classList.toggle('plan-footer-has-dates', showsDates);
   setLine('plan-armed-summary-text', summary);
   setLine('plan-armed-warning', warning);
   el('plan-armed-summary')?.classList.toggle('hidden', summary === '');

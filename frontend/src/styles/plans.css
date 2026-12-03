@@ -357,6 +357,9 @@ label.ramp-option {
 #plan-modal .plan-armed-summary p { margin: 0; }
 #plan-modal .plan-armed-summary p + p { margin-top: var(--cudly-sp-1); }
 #plan-modal .plan-armed-warning { color: var(--cudly-warn-fg); }
+/* Remove with the panel's own client dates when the scheduler preview lands (F8b). */
+#plan-modal.plan-footer-has-dates #plan-editor-panel > :not(h3) { display: none; }
+#plan-modal.plan-footer-has-dates #plan-editor-panel > h3::after { content: " (dates are in the footer)"; font-weight: normal; }
 #plan-save-refusal { margin: var(--cudly-sp-3) 0 0; padding: var(--cudly-sp-3); border: 1px solid var(--cudly-error); border-radius: var(--cudly-r-md); background: var(--cudly-error-bg); }
 #plan-save-refusal.hidden { display: none; }
 #plan-save-refusal:focus-visible { outline: none; box-shadow: var(--cudly-focus-ring); }
