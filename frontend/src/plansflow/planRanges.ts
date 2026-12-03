@@ -197,8 +197,10 @@ export function currentRampShape(): RampShape | null {
 }
 
 // Mirrors the backend's CheckNoMultiStepSavingsPlans: an armed plan with more than one ramp step.
+// An unreadable custom percent counts as several steps (fail closed); savePlan refuses it with the same parser.
 function rampHasSeveralSteps(): boolean {
-  return (currentRampShape()?.steps ?? 1) > 1;
+  const shape = currentRampShape();
+  return shape === null || shape.steps > 1;
 }
 
 function planHasSavingsPlansService(): boolean {

@@ -5,7 +5,8 @@ import type { ApiError } from '../api/types';
 import { groupSelection } from '../lib/plan-groups';
 import { plansState } from './plansState';
 import { loadPlans } from './planCards';
-import { parsePlanStepCap, planAutomationBlocks, SAVINGS_PLANS_RAMP_MESSAGE, syncPlanAutomation } from './planRanges';
+import { parsePlanStepCap, planAutomationBlocks, SAVINGS_PLANS_RAMP_MESSAGE, syncPlanAutomation, wholeNumberInput } from './planRanges';
+import { schedulePlanDraftSave } from './planDraft';
 import { clearSaveRefusal, showCapRefused, showSaveRefusal } from './planSaveRefusal';
 import { editPlan } from './planEdit';
 import { closePlanModal } from './planModal';
@@ -48,6 +49,7 @@ async function submitPlan(asManual: boolean): Promise<void> {
     const box = document.getElementById('plan-auto-purchase') as HTMLInputElement | null;
     if (box) box.checked = false;
     syncPlanAutomation();
+    schedulePlanDraftSave();
   }
 
   const planId = (document.getElementById('plan-id') as HTMLInputElement).value;
@@ -74,7 +76,6 @@ async function submitPlan(asManual: boolean): Promise<void> {
   const coverageText = (document.getElementById('plan-coverage') as HTMLInputElement).value.trim();
   // Number('') is 0, so an emptied field must not reach the range check as 0.
   const rawCoverage = coverageText === '' ? NaN : Number(coverageText);
-  const rawNotifyDays = Number((document.getElementById('plan-notify-days') as HTMLInputElement).value);
 
   if (flatFields && (!Number.isFinite(rawTerm) || !Number.isInteger(rawTerm) || rawTerm < 1)) {
     showToast({ message: 'Term must be a valid whole number of years', kind: 'error' });
@@ -84,7 +85,8 @@ async function submitPlan(asManual: boolean): Promise<void> {
     showToast({ message: 'Target Coverage must be a whole number between 0 and 100', kind: 'error' });
     return;
   }
-  if (!Number.isFinite(rawNotifyDays) || !Number.isInteger(rawNotifyDays) || rawNotifyDays < 1 || rawNotifyDays > 30) {
+  const rawNotifyDays = wholeNumberInput('plan-notify-days', 1, 30);
+  if (rawNotifyDays === null) {
     showToast({ message: 'Notification Days must be a whole number between 1 and 30', kind: 'error' });
     return;
   }
@@ -114,13 +116,13 @@ async function submitPlan(asManual: boolean): Promise<void> {
   };
 
   if (rampSchedule === 'custom') {
-    const rawStepPercent = Number((document.getElementById('ramp-step-percent') as HTMLInputElement).value);
-    const rawIntervalDays = Number((document.getElementById('ramp-interval-days') as HTMLInputElement).value);
-    if (!Number.isFinite(rawStepPercent) || !Number.isInteger(rawStepPercent) || rawStepPercent < 1 || rawStepPercent > 100) {
+    const rawStepPercent = wholeNumberInput('ramp-step-percent', 1, 100);
+    const rawIntervalDays = wholeNumberInput('ramp-interval-days', 1, 365);
+    if (rawStepPercent === null) {
       showToast({ message: 'Ramp Step Percent must be a whole number between 1 and 100', kind: 'error' });
       return;
     }
-    if (!Number.isFinite(rawIntervalDays) || !Number.isInteger(rawIntervalDays) || rawIntervalDays < 1 || rawIntervalDays > 365) {
+    if (rawIntervalDays === null) {
       showToast({ message: 'Ramp Interval Days must be a whole number between 1 and 365', kind: 'error' });
       return;
     }
@@ -204,6 +206,8 @@ async function submitPlan(asManual: boolean): Promise<void> {
       showCapRefused();
       return;
     }
+    // The old refusal and its button describe a request that is no longer the latest.
+    if (asManual) clearSaveRefusal();
     const existingId = duplicatePlanId(error);
     showToast({
       message: `Failed to save plan: ${err.message}`,

@@ -254,15 +254,24 @@ describe('Savings Plans gate', () => {
     expect(gate('plan-sp-gate')).toBe(blocked ? SP_MESSAGE : '');
   });
 
-  it.each(['0', '1e2', '', '2.5'])('does not call a custom step of %j a Savings Plans ramp: the range error speaks instead', (percent) => {
+  it.each(['0', '1e2', '5e1', '50.0', '', '2.5', '-3'])('blocks a custom step %j: an unreadable percent counts as several steps, and the range error speaks too', (percent) => {
     chooseRamp('custom');
     el<HTMLInputElement>('ramp-step-percent').value = percent;
     el('ramp-step-percent').dispatchEvent(new Event('input', { bubbles: true }));
-    expect(gate('plan-sp-gate')).toBe('');
-    expect(save().disabled).toBe(false);
+    expect(gate('plan-sp-gate')).toBe(SP_MESSAGE);
+    expect(save().disabled).toBe(true);
     const range = el('ramp-step-percent-range-error');
     expect(range.classList.contains('hidden')).toBe(percent === '');
     if (percent !== '') expect(range.textContent).toBe('Must be a whole number between 1 and 100');
+  });
+
+  it.each(['5e1', '50.0'])('savePlan reads %j with the same parser as the gate: refused before any request', async (percent) => {
+    chooseService('ec2');
+    chooseRamp('custom');
+    el<HTMLInputElement>('ramp-step-percent').value = percent;
+    await savePlan({ preventDefault: jest.fn() } as unknown as Event);
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error', message: 'Ramp Step Percent must be a whole number between 1 and 100' }));
+    expect(api.createPlan).not.toHaveBeenCalled();
   });
 
   it('blocks a selection that includes a Savings Plans recommendation', () => {
@@ -340,6 +349,17 @@ describe('editing a plan with several services', () => {
     (api.getPlan as jest.Mock).mockResolvedValue(BOUND(['ec2', 'savings-plans-compute']));
     await editPlan('plan-b');
     closePlanModal();
+    expect(plansState.editingServices).toEqual([]);
+  });
+});
+
+describe('modal openers', () => {
+  it.each([
+    ['openNewPlanModal', () => openNewPlanModal()],
+    ['openCreatePlanModal', () => openCreatePlanModal()],
+  ])('%s forgets the services of an earlier edit', (_name, open) => {
+    plansState.editingServices = ['savings-plans-compute'];
+    open();
     expect(plansState.editingServices).toEqual([]);
   });
 });

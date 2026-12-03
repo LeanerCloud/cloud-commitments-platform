@@ -154,6 +154,34 @@ describe('403 on an armed create', () => {
     expect(el<HTMLButtonElement>('plan-save-manual').disabled).toBe(false);
   });
 
+  it('drops the old refusal and its button when the retry fails for another reason', async () => {
+    (api.createPlan as jest.Mock).mockRejectedValueOnce(reject(409, 'a plan with this name already exists'));
+    await openCreate();
+    await submit();
+    el<HTMLButtonElement>('plan-save-manual').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(visible('plan-save-refusal')).toBe(false);
+    expect(visible('plan-save-manual')).toBe(false);
+    expect(errorToasts()).toHaveLength(1);
+  });
+
+  it('saves the unticked box to the draft, so a restore does not tick it again', async () => {
+    jest.useFakeTimers();
+    try {
+      (api.createPlan as jest.Mock).mockRejectedValueOnce(reject(403, SECOND_DENIED));
+      await openCreate();
+      await submit();
+      await jest.advanceTimersByTimeAsync(10_000);
+      const draft = (): { fields: Record<string, unknown> } => JSON.parse(sessionStorage.getItem('cudly:plan-form-draft') as string);
+      expect(draft().fields['plan-auto-purchase']).toBe(true);
+      el<HTMLButtonElement>('plan-save-manual').click();
+      await jest.advanceTimersByTimeAsync(10_000);
+      expect(draft().fields['plan-auto-purchase']).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('clears when the form is edited, and when the modal closes', async () => {
     await openCreate();
     await submit();
