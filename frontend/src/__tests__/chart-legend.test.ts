@@ -61,6 +61,33 @@ describe('mountChartLegend', () => {
     expect(color(2)).toBe('#333333');
   });
 
+  test('onToggle fires once per toggle with a copy of the hidden set, not on mount or destroy', () => {
+    const onToggle = jest.fn();
+    const chart = fakeChart(sets());
+    const handle = mount(host, chart, { ...L, onToggle });
+    expect(onToggle).not.toHaveBeenCalled();
+    chip(1).click();
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect([...onToggle.mock.calls[0][0]]).toEqual(['Lowest']);
+    chip(1).click();
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    expect([...onToggle.mock.calls[1][0]]).toEqual([]);
+    handle.refresh();
+    handle.destroy();
+    expect(onToggle).toHaveBeenCalledTimes(2);
+  });
+
+  test('a throwing onToggle does not break the toggle', () => {
+    const err = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const chart = fakeChart(sets());
+    mount(host, chart, { ...L, onToggle: () => { throw new Error('boom'); } });
+    chip(0).click();
+    expect(chart.setDatasetVisibility).toHaveBeenCalledWith(0, false);
+    expect(chip(0).getAttribute('aria-pressed')).toBe('false');
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
   test('click toggles the right dataset, updates the chart and flips aria-pressed', () => {
     const chart = fakeChart(sets());
     mount(host, chart, L);

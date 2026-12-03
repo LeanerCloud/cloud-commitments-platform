@@ -19,6 +19,8 @@ export interface ChartLegendOptions {
   label: string;
   storageKey?: string;
   labels?: string[];
+  /** Called after each user toggle with a copy of the hidden labels; a throwing callback never breaks the legend. */
+  onToggle?: (hidden: ReadonlySet<string>) => void;
 }
 
 export interface ChartLegendHandle {
@@ -88,6 +90,11 @@ export function mountChartLegend(host: HTMLElement, initial: Chart, opts: ChartL
     chart.update('none');
     btn.setAttribute('aria-pressed', String(visible));
     persist();
+    try {
+      opts.onToggle?.(new Set(hidden));
+    } catch (err) {
+      console.error('chart legend onToggle failed', err);
+    }
   };
 
   const render = (): void => {
