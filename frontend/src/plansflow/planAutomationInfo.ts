@@ -2,6 +2,8 @@ import * as api from '../api';
 import { canAccess } from '../permissions';
 import { firstStepDates, stepsAreCompressed, type RampTiming } from '../lib/plan-step-dates';
 import { formatCurrency, formatDate } from '../utils';
+import type { PlanPreviewResponse } from '../api/types-plans-history';
+import type { PlanPreviewState } from '../plan-preview-data';
 import { plansState } from './plansState';
 import { currentRampShape, parsePlanStepCap, planAutomationBlocks, wholeNumberInput } from './planRanges';
 
@@ -12,6 +14,8 @@ type GlobalState =
   | { kind: 'known'; on: boolean; fourEyes: boolean; delayHours: number };
 
 let globalState: GlobalState = { kind: 'loading' };
+// The last priced preview (status ok), or null: its dates and amounts feed the summary and two info lines.
+let previewed: PlanPreviewResponse | null = null;
 
 const el = (id: string): HTMLElement | null => document.getElementById(id);
 
@@ -48,32 +52,58 @@ function capUsd(): number | null {
   }
 }
 
+/** Called by the preview panel on every state; only a priced preview is kept (a pending request keeps the last one). */
+export function setPlanPreviewState(state: PlanPreviewState | null): void {
+  if (state?.kind === 'loading') return;
+  previewed = state?.kind === 'ok' && state.response.amount_status === 'ok' ? state.response : null;
+  renderAutomationInfo();
+}
+
+const DAY_MS = 86_400_000;
+const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+
 function dayLabel(days: number): string {
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 
-interface SummaryTexts { summary: string; warning: string; showsDates: boolean }
+interface SummaryTexts { summary: string; warning: string }
 
 function summaryTexts(cap: number): SummaryTexts {
   const limit = formatCurrency(cap, '$', Number.isInteger(cap) ? 0 : 2);
   const off = globalState.kind === 'known' && !globalState.on;
   const unknown = globalState.kind === 'no-access' || globalState.kind === 'error';
-  if (off) return { summary: `Nothing buys automatically while the global switch is off. Once it is on, this plan buys up to ${limit} per step.`, warning: '', showsDates: false };
+  if (off) return { summary: `Nothing buys automatically while the global switch is off. Once it is on, this plan buys up to ${limit} per step.`, warning: '' };
   const lead = `Will buy automatically up to ${limit} per step${unknown ? ' if the global switch is on' : ''}.`;
   const notice = wholeNumberInput('plan-notify-days', 1, 30);
   const shape = currentRampShape();
   const editing = (el('plan-id') as HTMLInputElement | null)?.value !== '';
   // An edit keeps the saved schedule unless the ramp changed, which only the server knows.
-  if (editing || notice === null || shape === null || (!shape.immediate && shape.intervalDays === null)) return { summary: lead, warning: '', showsDates: false };
+  if (editing || notice === null || shape === null || (!shape.immediate && shape.intervalDays === null)) return { summary: lead, warning: '' };
   const timing: RampTiming = { immediate: shape.immediate, intervalDays: shape.intervalDays ?? 0, steps: shape.steps };
-  const dates = firstStepDates(timing, notice);
+  // The preview's dates are the ones the panel charts, so the footer quotes them; without one, the same rule runs here.
+  const first = previewed?.steps[0]?.date;
+  const second = previewed?.steps[1]?.date ?? null;
+  const dates = first === undefined ? firstStepDates(timing, notice)
+    : { first, second, gapDays: second === null ? null : daysBetween(first, second) };
   const summary = `${lead} First purchase on or after ${formatDate(dates.first)} (UTC), after a ${notice}-day notice.`;
-  if (dates.second === null || dates.gapDays === null || !stepsAreCompressed(timing, dates)) return { summary, warning: '', showsDates: true };
+  if (dates.second === null || dates.gapDays === null || !stepsAreCompressed(timing, dates)) return { summary, warning: '' };
   return {
     summary,
     warning: `Steps 1 and 2 buy only ${dayLabel(dates.gapDays)} apart (${formatDate(dates.first)}, ${formatDate(dates.second)}) because of a known scheduling issue; untick Auto-Purchase or use the Immediate ramp to avoid it.`,
-    showsDates: true,
   };
+}
+
+const usdAmount = (value: number): string => formatCurrency(value, '$', Number.isInteger(value) ? 0 : 2);
+
+/** The informational lines the priced preview adds: a step above the limit, and a currency the USD limit cannot judge. */
+function previewGateTexts(ticked: boolean): [string, string] {
+  if (!ticked || previewed === null) return ['', ''];
+  if (previewed.currency !== 'USD') {
+    return ['', `These recommendations are priced in ${previewed.currency}; the USD limit cannot be checked, so no step will be bought automatically.`];
+  }
+  const cap = capUsd();
+  const over = cap === null ? undefined : previewed.steps.find(step => step.step_commitment_total !== null && step.step_commitment_total > cap);
+  return [over?.step_commitment_total == null ? '' : `Step ${over.step} commits ${usdAmount(over.step_commitment_total)}, above the limit, so it will not be bought automatically.`, ''];
 }
 
 /** Re-render the informational lines and the armed summary from the form and the loaded global config. */
@@ -84,9 +114,10 @@ export function renderAutomationInfo(): void {
   setLine('plan-four-eyes-state', ticked ? fourEyesText() : '');
   const enabled = (el('plan-enabled') as HTMLInputElement | null)?.checked ?? false;
   const cap = ticked && enabled && planAutomationBlocks().length === 0 ? capUsd() : null;
-  const { summary, warning, showsDates } = cap === null ? { summary: '', warning: '', showsDates: false } : summaryTexts(cap);
-  // Until the preview panel shows the scheduler's dates (F8b), its own dates would contradict these: hide them.
-  el('plan-modal')?.classList.toggle('plan-footer-has-dates', showsDates);
+  const { summary, warning } = cap === null ? { summary: '', warning: '' } : summaryTexts(cap);
+  const [overCap, currency] = previewGateTexts(ticked);
+  setLine('plan-preview-cap-state', overCap);
+  setLine('plan-preview-currency-state', currency);
   setLine('plan-armed-summary-text', summary);
   setLine('plan-armed-warning', warning);
   el('plan-armed-summary')?.classList.toggle('hidden', summary === '');

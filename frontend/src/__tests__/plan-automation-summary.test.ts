@@ -3,6 +3,11 @@
 import { setupHtmlDom } from './html-harness';
 import { openNewPlanModal, closePlanModal, setupPlanHandlers, _resetRampHandlersForTest } from '../plans';
 import { editPlan } from '../plansflow/planEdit';
+import { setPlanPreviewState } from '../plansflow/planAutomationInfo';
+import type { PlanPreviewResponse } from '../api/types-plans-history';
+import type { PlanPreviewState } from '../plan-preview-data';
+import { formatDate } from '../utils';
+import { okResponse } from './mocks/planPreviewFixture';
 import { plansState } from '../plansflow/plansState';
 import { updatePlanAccountIdsField } from '../plansflow/planAccounts';
 import * as api from '../api';
@@ -67,7 +72,7 @@ beforeEach(() => {
   (state.getCurrentUser as jest.Mock).mockReturnValue(PURCHASER);
   configIs({ auto_purchase_enabled: true });
 });
-afterEach(() => { closePlanModal(); jest.useRealTimers(); });
+afterEach(() => { closePlanModal(); setPlanPreviewState(null); jest.useRealTimers(); });
 
 describe('informational gate lines', () => {
   it('says the global switch is on', async () => {
@@ -248,36 +253,90 @@ describe('armed summary', () => {
     observer.disconnect();
   });
 
-  describe('the preview panel dates', () => {
-    const hidden = (): boolean => el('plan-modal').classList.contains('plan-footer-has-dates');
+  describe('the priced preview', () => {
+    const priced = (patch: Partial<PlanPreviewResponse> = {}): PlanPreviewState => ({ kind: 'ok', response: { ...okResponse, ...patch } });
+    const cap = (): string => shown('plan-preview-cap-state');
+    const currency = (): string => shown('plan-preview-currency-state');
 
-    it('are hidden while the footer shows dates, so two date sets never disagree', async () => {
+    it('never hides the panel: one date set comes from the preview, so the old footer-only class is gone', async () => {
       await openArmed();
-      expect(hidden()).toBe(true);
-      toggle('plan-auto-purchase', false);
-      expect(hidden()).toBe(false);
+      expect(el('plan-modal').className).not.toContain('plan-footer-has-dates');
+      setPlanPreviewState(priced());
+      expect(el('plan-modal').className).not.toContain('plan-footer-has-dates');
     });
 
-    it('stay on an edit of an armed plan, whose summary states the limit only', async () => {
+    it('quotes the preview step dates in the summary and the warning instead of the client rule', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      const clientDate = formatDate('2026-12-10');
+      expect(summary()).toContain(clientDate);
+      setPlanPreviewState(priced());
+      expect(summary()).toContain(`First purchase on or after ${formatDate('2026-12-09')} (UTC)`);
+      expect(summary()).not.toContain(clientDate);
+      expect(warning()).toContain(`Steps 1 and 2 buy only 3 days apart (${formatDate('2026-12-09')}, ${formatDate('2026-12-12')})`);
+    });
+
+    it('falls back to the client rule when the preview goes away', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced());
+      setPlanPreviewState(null);
+      expect(summary()).toContain(formatDate('2026-12-10'));
+    });
+
+    it('keeps the last priced preview while a request is pending', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced());
+      setPlanPreviewState({ kind: 'loading' });
+      expect(summary()).toContain(formatDate('2026-12-09'));
+    });
+
+    it('ignores an unpriced preview', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState({ kind: 'ok', response: { ...okResponse, amount_status: 'no_recommendations' } });
+      expect(summary()).toContain(formatDate('2026-12-10'));
+    });
+
+    it('says a step is above the limit, and leaves Save enabled', async () => {
+      await openArmed('5000');
+      setPlanPreviewState(priced());
+      expect(cap()).toBe('Step 1 commits $16,800, above the limit, so it will not be bought automatically.');
+      expect((document.querySelector('button[type="submit"][form="plan-form"]') as HTMLButtonElement).disabled).toBe(false);
+      set('plan-max-step-commitment', '20000');
+      expect(cap()).toBe('');
+    });
+
+    it('does not flag a step that commits exactly the limit', async () => {
+      await openArmed('16800');
+      setPlanPreviewState(priced());
+      expect(cap()).toBe('');
+    });
+
+    it('says the USD limit cannot be checked for another currency, and not the step line', async () => {
+      await openArmed('5000');
+      setPlanPreviewState(priced({ currency: 'EUR' }));
+      expect(currency()).toBe('These recommendations are priced in EUR; the USD limit cannot be checked, so no step will be bought automatically.');
+      expect(cap()).toBe('');
+    });
+
+    it('shows neither line for a manual plan', async () => {
+      await openArmed('5000');
+      setPlanPreviewState(priced());
+      toggle('plan-auto-purchase', false);
+      expect([cap(), currency()]).toEqual(['', '']);
+    });
+
+    it('keeps no date on an edit of an armed plan, whose summary states the limit only', async () => {
       (api.getPlan as jest.Mock).mockResolvedValue({
         id: 'plan-1', name: 'Saved', enabled: true, auto_purchase: true, max_step_commitment: 750, notification_days_before: 3,
         services: { 'aws:ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
         ramp_schedule: { type: 'weekly', percent_per_step: 25, step_interval_days: 7 },
       });
       await editPlan('plan-1');
+      setPlanPreviewState(priced());
       expect(summary()).toBe('Will buy automatically up to $750 per step.');
-      expect(hidden()).toBe(false);
-    });
-
-    it('stay when the summary has no dates: global off or no summary', async () => {
-      configIs({ auto_purchase_enabled: false });
-      await openArmed();
-      expect(hidden()).toBe(false);
-      closePlanModal();
-      configIs({ auto_purchase_enabled: true });
-      openNewPlanModal();
-      await flush();
-      expect(hidden()).toBe(false);
     });
   });
 });
