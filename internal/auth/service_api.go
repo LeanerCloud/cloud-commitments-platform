@@ -252,6 +252,20 @@ func updateRequestPermissions(req APIUpdateGroupRequest) ([]Permission, error) {
 	return apiPermissionsToPermissions(req.Permissions)
 }
 
+func (s *Service) loadGroupForAPI(ctx context.Context, groupID string) (*Group, error) {
+	group, err := s.GetGroup(ctx, groupID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("%w: %w", ErrGroupNotFound, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if group == nil {
+		return nil, ErrGroupNotFound
+	}
+	return group, nil
+}
+
 // UpdateGroupAPI updates a group via the API. It refuses to touch a
 // system-managed group at all, and checks any requested permission list
 // against the acting principal's own effective permissions before writing
@@ -260,12 +274,9 @@ func updateRequestPermissions(req APIUpdateGroupRequest) ([]Permission, error) {
 // #1409), so an access refusal (403) wins over the contradiction (400). actorUserID is a user ID, or AdminAPIKeyActorID for
 // the stateless admin API key.
 func (s *Service) UpdateGroupAPI(ctx context.Context, actorUserID, groupID string, req APIUpdateGroupRequest) (*APIGroup, error) {
-	group, err := s.GetGroup(ctx, groupID)
+	group, err := s.loadGroupForAPI(ctx, groupID)
 	if err != nil {
 		return nil, err
-	}
-	if group == nil {
-		return nil, fmt.Errorf("group not found")
 	}
 	if group.SystemManaged {
 		return nil, fmt.Errorf("%w: %q is seeded and maintained by migrations", ErrSystemManagedGroup, group.Name)
@@ -297,15 +308,9 @@ func (s *Service) UpdateGroupAPI(ctx context.Context, actorUserID, groupID strin
 
 // GetGroupAPI returns a group by ID via the API.
 func (s *Service) GetGroupAPI(ctx context.Context, groupID string) (any, error) {
-	group, err := s.GetGroup(ctx, groupID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, fmt.Errorf("%w: %w", ErrGroupNotFound, err)
-	}
+	group, err := s.loadGroupForAPI(ctx, groupID)
 	if err != nil {
 		return nil, err
-	}
-	if group == nil {
-		return nil, ErrGroupNotFound
 	}
 	return groupToAPIGroup(group), nil
 }

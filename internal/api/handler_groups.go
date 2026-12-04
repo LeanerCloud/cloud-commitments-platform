@@ -65,13 +65,15 @@ func (h *Handler) createGroup(ctx context.Context, req *events.LambdaFunctionURL
 	return group, nil
 }
 
-// mapGroupAuthError maps the group-write sentinels to 403 ClientErrors so a
-// refused grant surfaces the specific permission that was refused instead of
+// mapGroupAuthError maps the group-write sentinels to 400/403/404 ClientErrors
+// so a missing group or refused grant surfaces the right status instead of
 // a generic 500. Kept separate from mapAuthError (handler_users.go) because
 // that switch is already at the cyclomatic limit and the two sentinel sets
 // are disjoint. Unrecognized errors pass through for handleRequestError.
 func mapGroupAuthError(err error) error {
 	switch {
+	case errors.Is(err, auth.ErrGroupNotFound):
+		return NewClientError(404, "group not found")
 	case errors.Is(err, auth.ErrInvalidPermission), errors.Is(err, auth.ErrEmptyPermissions),
 		errors.Is(err, auth.ErrContradictoryGroups):
 		// Malformed input, or an update that would contradict a member's

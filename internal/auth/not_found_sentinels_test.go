@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -55,6 +56,81 @@ func TestService_GetGroupAPI_MissingGroupIsErrGroupNotFound(t *testing.T) {
 		_, err := service.GetGroupAPI(ctx, "missing")
 
 		assert.ErrorIs(t, err, ErrGroupNotFound)
+	})
+}
+
+func TestService_UpdateAndDeleteGroup_MissingGroupIsErrGroupNotFound(t *testing.T) {
+	ctx := context.Background()
+	missingCases := map[string]error{
+		"store returns ErrNoRows": pgx.ErrNoRows,
+		"store returns nil group": nil,
+	}
+
+	for name, storeErr := range missingCases {
+		t.Run("UpdateGroup "+name, func(t *testing.T) {
+			mockStore := new(MockStore)
+			t.Cleanup(func() { mockStore.AssertExpectations(t) })
+			service := createTestService(mockStore, new(MockEmailSender))
+			mockStore.On("GetGroup", ctx, "missing").Return(nil, storeErr).Once()
+
+			err := service.UpdateGroup(ctx, &Group{ID: "missing", Name: "Renamed"})
+
+			assert.ErrorIs(t, err, ErrGroupNotFound)
+			if storeErr != nil {
+				assert.ErrorIs(t, err, pgx.ErrNoRows)
+			}
+			mockStore.AssertNotCalled(t, "UpdateGroup", mock.Anything, mock.Anything)
+		})
+
+		t.Run("UpdateGroupAPI "+name, func(t *testing.T) {
+			mockStore := new(MockStore)
+			t.Cleanup(func() { mockStore.AssertExpectations(t) })
+			service := createTestService(mockStore, new(MockEmailSender))
+			mockStore.On("GetGroup", ctx, "missing").Return(nil, storeErr).Once()
+
+			_, err := service.UpdateGroupAPI(ctx, AdminAPIKeyActorID, "missing", APIUpdateGroupRequest{Name: "Renamed"})
+
+			assert.ErrorIs(t, err, ErrGroupNotFound)
+			if storeErr != nil {
+				assert.ErrorIs(t, err, pgx.ErrNoRows)
+			}
+			mockStore.AssertNotCalled(t, "UpdateGroup", mock.Anything, mock.Anything)
+		})
+
+		t.Run("DeleteGroup "+name, func(t *testing.T) {
+			mockStore := new(MockStore)
+			t.Cleanup(func() { mockStore.AssertExpectations(t) })
+			service := createTestService(mockStore, new(MockEmailSender))
+			mockStore.On("GetGroup", ctx, "missing").Return(nil, storeErr).Once()
+
+			err := service.DeleteGroup(ctx, "missing")
+
+			assert.ErrorIs(t, err, ErrGroupNotFound)
+			if storeErr != nil {
+				assert.ErrorIs(t, err, pgx.ErrNoRows)
+			}
+			mockStore.AssertNotCalled(t, "DeleteGroup", mock.Anything, mock.Anything)
+		})
+	}
+
+	t.Run("transient store error does not wrap ErrGroupNotFound", func(t *testing.T) {
+		boom := errors.New("connection refused")
+		mockStore := new(MockStore)
+		t.Cleanup(func() { mockStore.AssertExpectations(t) })
+		service := createTestService(mockStore, new(MockEmailSender))
+		mockStore.On("GetGroup", ctx, "missing").Return(nil, boom).Times(3)
+
+		errUpdate := service.UpdateGroup(ctx, &Group{ID: "missing"})
+		assert.ErrorIs(t, errUpdate, boom)
+		assert.NotErrorIs(t, errUpdate, ErrGroupNotFound)
+
+		_, errUpdateAPI := service.UpdateGroupAPI(ctx, AdminAPIKeyActorID, "missing", APIUpdateGroupRequest{Name: "Renamed"})
+		assert.ErrorIs(t, errUpdateAPI, boom)
+		assert.NotErrorIs(t, errUpdateAPI, ErrGroupNotFound)
+
+		errDelete := service.DeleteGroup(ctx, "missing")
+		assert.ErrorIs(t, errDelete, boom)
+		assert.NotErrorIs(t, errDelete, ErrGroupNotFound)
 	})
 }
 

@@ -761,6 +761,7 @@ func TestPostgresStore_UpdateGroup(t *testing.T) {
 
 		err := store.UpdateGroup(ctx, group)
 		assert.Error(t, err)
+		assert.ErrorIs(t, err, ErrGroupNotFound)
 		assert.Contains(t, err.Error(), "group not found")
 
 		mockDB.AssertExpectations(t)
@@ -804,6 +805,7 @@ func TestPostgresStore_DeleteGroup(t *testing.T) {
 
 		err := store.DeleteGroup(ctx, "nonexistent")
 		assert.Error(t, err)
+		assert.ErrorIs(t, err, ErrGroupNotFound)
 		assert.Contains(t, err.Error(), "group not found")
 
 		mockDB.AssertExpectations(t)

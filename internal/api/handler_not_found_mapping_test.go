@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -106,6 +107,72 @@ func TestHandler_getGroup_StoreFailureStays500(t *testing.T) {
 	h := &Handler{auth: mockAuth}
 
 	_, err := h.getGroup(ctx, req, notFoundTestID)
+
+	requireServerError(t, err)
+}
+
+func TestHandler_updateGroup_MissingGroupIs404(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for name, serviceErr := range map[string]error{
+		"no rows":   fmt.Errorf("%w: %w", auth.ErrGroupNotFound, pgx.ErrNoRows),
+		"nil group": fmt.Errorf("%w: %s", auth.ErrGroupNotFound, notFoundTestID),
+	} {
+		t.Run(name, func(t *testing.T) {
+			mockAuth, req := notFoundAdminReq(t, ctx, "/api/groups/"+notFoundTestID)
+			req.Body = `{"name":"Renamed"}`
+			mockAuth.On("UpdateGroupAPI", ctx, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", notFoundTestID, mock.Anything).
+				Return(nil, serviceErr)
+			h := &Handler{auth: mockAuth}
+
+			_, err := h.updateGroup(ctx, req, notFoundTestID)
+
+			requireNotFound(t, err, "group not found")
+		})
+	}
+}
+
+func TestHandler_updateGroup_StoreFailureStays500(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	mockAuth, req := notFoundAdminReq(t, ctx, "/api/groups/"+notFoundTestID)
+	req.Body = `{"name":"Renamed"}`
+	mockAuth.On("UpdateGroupAPI", ctx, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", notFoundTestID, mock.Anything).
+		Return(nil, errors.New("connection refused"))
+	h := &Handler{auth: mockAuth}
+
+	_, err := h.updateGroup(ctx, req, notFoundTestID)
+
+	requireServerError(t, err)
+}
+
+func TestHandler_deleteGroup_MissingGroupIs404(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for name, serviceErr := range map[string]error{
+		"no rows":   fmt.Errorf("%w: %s: %w", auth.ErrGroupNotFound, notFoundTestID, pgx.ErrNoRows),
+		"nil group": fmt.Errorf("%w: %s", auth.ErrGroupNotFound, notFoundTestID),
+	} {
+		t.Run(name, func(t *testing.T) {
+			mockAuth, req := notFoundAdminReq(t, ctx, "/api/groups/"+notFoundTestID)
+			mockAuth.On("DeleteGroup", ctx, notFoundTestID).Return(serviceErr)
+			h := &Handler{auth: mockAuth}
+
+			_, err := h.deleteGroup(ctx, req, notFoundTestID)
+
+			requireNotFound(t, err, "group not found")
+		})
+	}
+}
+
+func TestHandler_deleteGroup_StoreFailureStays500(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	mockAuth, req := notFoundAdminReq(t, ctx, "/api/groups/"+notFoundTestID)
+	mockAuth.On("DeleteGroup", ctx, notFoundTestID).Return(errors.New("connection refused"))
+	h := &Handler{auth: mockAuth}
+
+	_, err := h.deleteGroup(ctx, req, notFoundTestID)
 
 	requireServerError(t, err)
 }

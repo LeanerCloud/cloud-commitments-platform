@@ -113,7 +113,7 @@ func (s *PostgresStore) UpdateGroup(ctx context.Context, group *Group) error {
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("group not found: %s", group.ID)
+		return fmt.Errorf("%w: %s", ErrGroupNotFound, group.ID)
 	}
 
 	return nil
@@ -129,7 +129,7 @@ func (s *PostgresStore) DeleteGroup(ctx context.Context, groupID string) error {
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("group not found: %s", groupID)
+		return fmt.Errorf("%w: %s", ErrGroupNotFound, groupID)
 	}
 
 	return nil

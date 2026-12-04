@@ -61,11 +61,14 @@ func (s *Service) DeleteGroup(ctx context.Context, groupID string) error {
 // if it does not exist. Shared by the UpdateGroup and DeleteGroup write paths.
 func (s *Service) refuseSystemManagedGroup(ctx context.Context, groupID string) error {
 	group, err := s.store.GetGroup(ctx, groupID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("%w: %s: %w", ErrGroupNotFound, groupID, err)
+	}
+	if err != nil {
 		return fmt.Errorf("failed to load group %s: %w", groupID, err)
 	}
 	if group == nil {
-		return fmt.Errorf("group not found: %s", groupID)
+		return fmt.Errorf("%w: %s", ErrGroupNotFound, groupID)
 	}
 	if group.SystemManaged {
 		return fmt.Errorf("%w: %q is seeded and maintained by migrations", ErrSystemManagedGroup, group.Name)
