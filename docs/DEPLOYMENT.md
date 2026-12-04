@@ -368,6 +368,20 @@ The GCP secret variable takes the short secret ID, not the `projects/<number>/se
 
 The comparison shows Archera's own figures as returned by its API. Amounts carry no currency (Archera provides none), premiums are already included in totals, and an unknown value is shown as unknown, never as zero. Products Archera does not document as supported are shown as "not known to be supported by Archera". Nothing in this view is a guarantee or a purchase; the existing Archera disclosures stay in place.
 
+### Per-recommendation and purchase-time quotes (v1)
+
+When all three Archera settings are configured, users can also request an explicit per-row Archera quote from Opportunities rows (the row info button), the single-bucket purchase modal (`Check Archera quote`), and the Purchase History approval dialog (`Check Archera quote`). Requests happen only on click, never on load, and are strictly fail-open: a slow, failing, or unavailable quote never blocks, delays, or alters a purchase or approval request.
+
+- **Scope and eligibility:** AWS EC2 Instance Savings Plans only (1-year or 3-year term, with stored source account, offering ID, region, instance family, plan type, payment option, and positive hourly commitment). Everything else is ineligible (`422`) with no vendor call.
+- **Plan-membership requirement:** v1 reads the configured Archera commitment plan (`ARCHERA_PLAN_ID`) and returns figures only when that plan already contains a single exact matching line item. Zero matches return `200` with `status: "unavailable"` (no figures); multiple matches return `409`.
+- **UI limits:** Purchase modal quotes are available at 100% capacity only (below 100%, the purchase amount is scaled and floored to cents and no request is sent). The multi-bucket fan-out modal does not show inline quotes; its buckets can be quoted during approval in Purchase History. Approvals opened via an email deep link do not show a quote control because the approval token authorizes approval details only, not the insurance routes. Emails never include Archera figures.
+- **Caveat and identity check:** Shown figures are Archera's own hypothetical figures from your Archera plan, not a bindable quote or a guarantee, may differ from the price you pay, and carry no currency. Both purchase and approval views compare the quoted hourly commitment (exact decimal), duration, plan type, instance family, and payment option against the row being bought or approved, and hide the figures on any mismatch.
+- **API routes and authorization:**
+  - `GET /api/insurance/recommendations/{id}` quotes a stored recommendation. Requires session or API key auth with `view:recommendations`, unrestricted account scope, and global constraints (scoped callers receive `404` before any lookup or vendor call).
+  - `GET /api/insurance/executions/{executionId}/recommendations/{recId}` quotes a selected, persisted recommendation on a purchase execution at its sized commitment. Requires the same insurance access check plus `view:purchases` with the execution in the caller's account scope (session or API key only; approval tokens receive `401`).
+- **Rate limit and timeout:** Both quote routes share the per-user `insurance_quote` bucket (30 requests per 60 seconds; `429` with `Retry-After: 60` when exceeded) and a 20-second server request budget (`504` on timeout); Archera's own `429` responses are also passed through with the vendor's `Retry-After` when positive. Each quote pages through the plan's line items (100 per page) and calls the comparison endpoint only when a single matching line item is found. The bucket is per user rather than a deployment-wide vendor cap (`known_issues/46_archera_quote_rate_limit_scope.md`).
+- **Verification status:** v1 is fixture-verified against the documented Archera API schema; no live Archera response has been recorded yet, and the feature stays off by default.
+
 ## Deploying Code Updates
 
 When infrastructure already exists and you only need to update application code:
