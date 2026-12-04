@@ -1,6 +1,6 @@
 // Plan cards: a pre-limit plan with Auto-Purchase on and no limit says it will not buy, and re-enabling a disabled
 // one is refused by the server with a coded 400 that shows on the card, not as a toast.
-import { loadPlans } from '../plansflow/planCards';
+import { loadPlans, TOGGLE_FORBIDDEN_FALLBACK_MESSAGE } from '../plansflow/planCards';
 import { showToast } from '../toast';
 import * as api from '../api';
 
@@ -22,7 +22,8 @@ const plan = (over: Record<string, unknown>): Record<string, unknown> => ({
 });
 const list = (): HTMLElement => document.getElementById('plans-list') as HTMLElement;
 const badge = (): string => list().querySelector('.plan-status .badge')?.textContent ?? '';
-const rejection = (status: number, code?: string): Error => Object.assign(new Error('server text'), { status, details: code ? { code } : undefined });
+const rejection = (status: number, code?: string, message = 'server text'): Error =>
+  Object.assign(new Error(message), { status, details: code ? { code } : undefined });
 async function render(plans: Array<Record<string, unknown>>): Promise<void> {
   (api.getPlans as jest.Mock).mockResolvedValue({ plans });
   await loadPlans();
@@ -96,6 +97,54 @@ describe('enabling a disabled legacy ladder from the card', () => {
 
   it('hides the message again as soon as the next attempt starts', async () => {
     (api.patchPlan as jest.Mock).mockRejectedValueOnce(rejection(400, 'auto_purchase_requires_cap')).mockReturnValueOnce(new Promise(() => {}));
+    await toggleCard();
+    expect(list().querySelector('[data-plan-error]')!.classList.contains('hidden')).toBe(false);
+    await toggleCard();
+    expect(list().querySelector('[data-plan-error]')!.classList.contains('hidden')).toBe(true);
+  });
+});
+
+describe('enabling an armed ladder when authorization fails with 403', () => {
+  const SERVER_403 = 'permission denied: arming grant does not cover all accounts on this ladder';
+
+  beforeEach(async () => {
+    await render([plan({ enabled: false, auto_purchase: true, max_step_commitment: 500 })]);
+  });
+
+  it('shows the server 403 message inline on the card, reverts the switch, and does not toast or reload', async () => {
+    (api.patchPlan as jest.Mock).mockRejectedValue(rejection(403, undefined, SERVER_403));
+    await toggleCard();
+    const note = list().querySelector<HTMLElement>('[data-plan-error]')!;
+    expect(note.classList.contains('hidden')).toBe(false);
+    expect(note.textContent).toBe(SERVER_403);
+    expect(note.getAttribute('role')).toBe('alert');
+    const toggle = list().querySelector<HTMLInputElement>('[data-action="toggle-plan"]')!;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.getAttribute('aria-describedby')).toBe(note.id);
+    expect(showToast).not.toHaveBeenCalled();
+    expect(api.getPlans).toHaveBeenCalledTimes(1);
+    expect(api.patchPlan).toHaveBeenCalledWith('p1', { enabled: true });
+  });
+
+  it.each([
+    ['an empty message', ''],
+    ['a whitespace-only message', '   '],
+  ])('falls back safely on a 403 with %s', async (_label, message) => {
+    (api.patchPlan as jest.Mock).mockRejectedValue(rejection(403, undefined, message));
+    await toggleCard();
+    const note = list().querySelector<HTMLElement>('[data-plan-error]')!;
+    expect(note.classList.contains('hidden')).toBe(false);
+    expect(note.textContent).toBe(TOGGLE_FORBIDDEN_FALLBACK_MESSAGE);
+    const toggle = list().querySelector<HTMLInputElement>('[data-action="toggle-plan"]')!;
+    expect(toggle.checked).toBe(false);
+    expect(showToast).not.toHaveBeenCalled();
+    expect(api.getPlans).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the 403 message as soon as the next toggle attempt starts', async () => {
+    (api.patchPlan as jest.Mock)
+      .mockRejectedValueOnce(rejection(403, undefined, SERVER_403))
+      .mockReturnValueOnce(new Promise(() => {}));
     await toggleCard();
     expect(list().querySelector('[data-plan-error]')!.classList.contains('hidden')).toBe(false);
     await toggleCard();

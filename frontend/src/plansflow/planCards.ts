@@ -18,6 +18,7 @@ import { openAddPurchasesModal } from './addPurchases';
 
 export const NO_LIMIT_NOTE = 'Auto-Purchase on, no limit: will not buy';
 export const ENABLE_NEEDS_LIMIT_MESSAGE = 'Set an automatic buying limit or turn off Auto-Purchase before enabling this ladder.';
+export const TOGGLE_FORBIDDEN_FALLBACK_MESSAGE = 'You do not have permission to update this ladder.';
 const AUTO_PURCHASE_REQUIRES_CAP = 'auto_purchase_requires_cap';
 
 // Request generations for loadPlans / loadPlannedPurchases (#1957). A filter
@@ -299,6 +300,17 @@ function renderPlans(plans: LocalPlan[]): void {
   });
 }
 
+function inlineToggleError(apiError: ApiError | null | undefined): string | null {
+  if (apiError?.status === 400 && apiError.details?.['code'] === AUTO_PURCHASE_REQUIRES_CAP) {
+    return ENABLE_NEEDS_LIMIT_MESSAGE;
+  }
+  if (apiError?.status === 403) {
+    const serverMessage = typeof apiError.message === 'string' ? apiError.message.trim() : '';
+    return serverMessage || TOGGLE_FORBIDDEN_FALLBACK_MESSAGE;
+  }
+  return null;
+}
+
 async function togglePlan(planId: string, toggle: HTMLInputElement): Promise<void> {
   const enabled = toggle.checked;
   const note = toggle.closest('.plan-card')?.querySelector<HTMLElement>('[data-plan-error]') ?? null;
@@ -309,11 +321,11 @@ async function togglePlan(planId: string, toggle: HTMLInputElement): Promise<voi
     await loadPlans();
   } catch (error) {
     console.error('Failed to toggle plan:', error);
-    const apiError = error as ApiError;
-    if (note && apiError.status === 400 && apiError.details?.['code'] === AUTO_PURCHASE_REQUIRES_CAP) {
+    const inlineMessage = inlineToggleError(error as ApiError | null | undefined);
+    if (note && inlineMessage) {
       // Reloading would redraw the card and drop the message, so the switch is put back by hand.
       toggle.checked = !enabled;
-      note.textContent = ENABLE_NEEDS_LIMIT_MESSAGE;
+      note.textContent = inlineMessage;
       note.id = `plan-toggle-error-${planId}`;
       note.classList.remove('hidden');
       toggle.setAttribute('aria-describedby', note.id);
