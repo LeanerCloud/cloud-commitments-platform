@@ -227,8 +227,9 @@ module "compute_fargate" {
   # CORS
   allowed_origins = var.lambda_allowed_origins
 
-  # Logging
+  # Logging and alarm notifications
   log_retention_days = var.lambda_log_retention_days
+  alarm_actions      = local.fargate_alarm_actions
 
   # Scheduled tasks
   enable_scheduled_tasks  = var.enable_scheduled_tasks

@@ -827,6 +827,8 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
   }
 
   alarm_description = "CPU utilization is above 80%"
+  alarm_actions     = var.alarm_actions
+  ok_actions        = var.alarm_actions
 
   tags = local.common_tags
 }
@@ -847,6 +849,8 @@ resource "aws_cloudwatch_metric_alarm" "memory_high" {
   }
 
   alarm_description = "Memory utilization is above 85%"
+  alarm_actions     = var.alarm_actions
+  ok_actions        = var.alarm_actions
 
   tags = local.common_tags
 }
@@ -867,6 +871,8 @@ resource "aws_cloudwatch_metric_alarm" "task_count_low" {
   }
 
   alarm_description = "No tasks are running"
+  alarm_actions     = var.alarm_actions
+  ok_actions        = var.alarm_actions
 
   tags = local.common_tags
 }

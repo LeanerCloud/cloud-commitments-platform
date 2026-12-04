@@ -112,5 +112,7 @@ locals {
   }
 }
 
-# Get current AWS account ID
+# Get current AWS account ID and partition
 data "aws_caller_identity" "current" {}
+
+data "aws_partition" "current" {}

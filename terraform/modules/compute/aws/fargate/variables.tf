@@ -189,6 +189,12 @@ variable "log_retention_days" {
   default     = 90
 }
 
+variable "alarm_actions" {
+  description = "SNS topic or action ARNs notified when Fargate CloudWatch alarms enter ALARM or recover to OK. Empty list keeps the alarms silent."
+  type        = list(string)
+  default     = []
+}
+
 variable "enable_scheduled_tasks" {
   description = "Enable scheduled EventBridge tasks"
   type        = bool

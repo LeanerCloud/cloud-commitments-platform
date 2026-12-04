@@ -20,6 +20,14 @@
 
 locals {
   alert_email_addresses = compact([for e in split(",", var.alert_emails) : trimspace(e)])
+
+  # Deterministic ARN of module.monitoring[0].aws_sns_topic.alerts.
+  # Referencing module.monitoring[*].sns_topic_arn inside module.compute_fargate
+  # creates a Terraform module-graph cycle because module.monitoring consumes
+  # module.compute_fargate[*].log_group_name. CloudWatch PutMetricAlarm accepts
+  # the SNS topic ARN without requiring the topic to exist first.
+  monitoring_sns_topic_arn = "arn:${data.aws_partition.current.partition}:sns:${var.region}:${data.aws_caller_identity.current.account_id}:${local.stack_name}-alerts"
+  fargate_alarm_actions    = var.enable_monitoring ? [local.monitoring_sns_topic_arn] : []
 }
 
 module "monitoring" {
