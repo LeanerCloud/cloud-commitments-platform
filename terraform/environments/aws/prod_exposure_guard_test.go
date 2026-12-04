@@ -87,3 +87,23 @@ func TestAWSALBIngressOutputPredicatePinned(t *testing.T) {
 		}
 	}
 }
+
+func TestAWSLambdaTrustedProxyHopsWiredFromEnableCDN(t *testing.T) {
+	data, err := os.ReadFile("compute.tf")
+	if err != nil {
+		t.Fatalf("reading compute.tf: %v", err)
+	}
+	src := string(data)
+	start := strings.Index(src, `module "compute_lambda" {`)
+	if start < 0 {
+		t.Fatal(`compute.tf has no module "compute_lambda"`)
+	}
+	end := strings.Index(src[start:], "\n}\n")
+	if end < 0 {
+		t.Fatal(`unterminated module "compute_lambda" block`)
+	}
+	block := src[start : start+end]
+	if !regexp.MustCompile(`(?m)^\s*CUDLY_TRUSTED_PROXY_HOPS\s*=\s*var\.enable_cdn\s*\?\s*"2"\s*:\s*"0"\s*$`).MatchString(block) {
+		t.Error(`module.compute_lambda must set CUDLY_TRUSTED_PROXY_HOPS = var.enable_cdn ? "2" : "0" so CloudFront+Function URL resolves viewer IP while direct Function URL ignores X-Forwarded-For`)
+	}
+}

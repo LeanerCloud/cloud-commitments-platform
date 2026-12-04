@@ -185,6 +185,8 @@ func (app *Application) handleLambdaHTTPEvent(ctx context.Context, rawEvent json
 		request.IsBase64Encoded = false
 	}
 
+	request.RequestContext.HTTP.SourceIP = lambdaRequestSourceIP(&request, app.appConfig.TrustedProxyHops)
+
 	// Intercept OIDC issuer endpoints (discovery + JWKS, served under
 	// /oidc/) before both the static-file fallback and the main API
 	// router. api.HandleOIDC does its own auth-less dispatch so the

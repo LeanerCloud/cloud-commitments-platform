@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
+	"github.com/aws/aws-lambda-go/events"
 
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/clientip"
 )
@@ -33,4 +34,26 @@ func requestSourceIP(r *http.Request, trustedHops int) string {
 		})
 	}
 	return clientip.Resolve(r.RemoteAddr, xff, trustedHops)
+}
+
+// lambdaRequestSourceIP resolves the client IP for a Lambda Function URL event.
+// Behind CloudFront + Function URL (2 appending proxies), trustedHops=2 picks the viewer IP.
+func lambdaRequestSourceIP(req *events.LambdaFunctionURLRequest, trustedHops int) string {
+	return clientip.Resolve(
+		req.RequestContext.HTTP.SourceIP,
+		headerCaseInsensitive(req.Headers, "x-forwarded-for"),
+		trustedHops,
+	)
+}
+
+func headerCaseInsensitive(headers map[string]string, lowerName string) string {
+	if v := headers[lowerName]; v != "" {
+		return v
+	}
+	for k, v := range headers {
+		if strings.EqualFold(k, lowerName) && v != "" {
+			return v
+		}
+	}
+	return ""
 }

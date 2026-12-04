@@ -128,6 +128,9 @@ module "compute_lambda" {
       CREDENTIAL_ENCRYPTION_KEY_SECRET_ARN = module.secrets.credential_encryption_key_secret_arn
       CUDLY_MAX_ACCOUNT_PARALLELISM        = tostring(var.max_account_parallelism)
       CUDLY_SOURCE_CLOUD                   = "aws"
+      # CloudFront and Lambda Function URL each append to X-Forwarded-For (2 hops);
+      # a direct Function URL uses the peer sourceIp only (0 hops).
+      CUDLY_TRUSTED_PROXY_HOPS = var.enable_cdn ? "2" : "0"
     },
     var.additional_env_vars,
     local.db_pool_env
