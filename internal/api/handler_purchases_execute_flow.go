@@ -324,6 +324,10 @@ func (h *Handler) executePurchase(ctx context.Context, req *events.LambdaFunctio
 	// which closes the TOCTOU race that a pre-tx read alone cannot prevent.
 	creator := resolveCreatorUserID(session)
 	creatorID := derefStringOrEmpty(creator)
+	if authErr := h.authorizeDirectExecuteIfRequested(ctx, session, creatorID, &execReq); authErr != nil {
+		return nil, authErr
+	}
+
 	idempotencyKey, err := purchaseIdempotencyKey(creatorID, execReq.Recommendations, execReq.CapacityPercent)
 	if err != nil {
 		return nil, fmt.Errorf("derive purchase idempotency key: %w", err)
@@ -356,18 +360,7 @@ func (h *Handler) executePurchase(ctx context.Context, req *events.LambdaFunctio
 		return withPaymentAdjustments(buildDuplicatePurchaseResponse(dupExec), paymentAdjustments), nil
 	}
 
-	// Direct-execute path (issue #289): a session with execute-any or
-	// execute-own on purchases can request execute_mode="direct" to bypass
-	// the approval email and commit the purchase immediately.
-	//
-	// authorizeSessionExecuteDirect is a hard gate — any check failure
-	// returns a 403 rather than falling through to the email path. This
-	// prevents a client that sets execute_mode="direct" but only holds the
-	// base execute:purchases verb from silently degrading to the email flow.
 	if execReq.ExecuteMode == "direct" {
-		if err := h.authorizeSessionExecuteDirect(ctx, session, creatorID, execReq.Recommendations); err != nil {
-			return nil, err
-		}
 		return h.directExecutePurchase(ctx, req, execution, session, paymentAdjustments)
 	}
 
@@ -379,6 +372,15 @@ func (h *Handler) executePurchase(ctx context.Context, req *events.LambdaFunctio
 	// a send failure that cannot be recorded on the row: that answers 500
 	// (issue #54).
 	return h.sendApprovalAndFinalize(ctx, req, execution, rawApprovalToken, execReq.Recommendations, totalUpfront, totalSavings, paymentAdjustments)
+}
+
+// authorizeDirectExecuteIfRequested enforces direct-execute RBAC before any
+// execution or suppression rows are persisted.
+func (h *Handler) authorizeDirectExecuteIfRequested(ctx context.Context, session *Session, creatorID string, execReq *ExecutePurchaseRequest) error {
+	if execReq.ExecuteMode != "direct" {
+		return nil
+	}
+	return h.authorizeSessionExecuteDirect(ctx, session, creatorID, execReq.Recommendations)
 }
 
 // gracePeriodConfig loads the global config for BuildSuppressions' grace

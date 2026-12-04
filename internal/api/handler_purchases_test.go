@@ -4573,7 +4573,12 @@ func TestHandler_executePurchase_DirectExec_NoPermission(t *testing.T) {
 	mockAuth.On("HasPermissionAPI", ctx, userSession.UserID, "execute-own", "purchases").Return(false, nil)
 	// Scope check: no allowed_accounts restriction for this test.
 	mockAuth.On("GetAllowedAccountsAPI", ctx, userSession.UserID).Return([]string{}, nil)
-	setupDirectExecMocks(ctx, mockStore)
+	// Only pricing lookup runs during validation; authorization must reject
+	// with 403 before any execution or suppression rows are persisted.
+	expectStoredRecs(mockStore, config.RecommendationRecord{
+		ID: "rec-1", Provider: "aws", Service: "ec2", Count: 1, Term: 1, Payment: "all-upfront", UpfrontCost: 500, Savings: 100,
+		CommitmentCurrency: "USD",
+	})
 
 	handler := &Handler{config: mockStore, auth: mockAuth}
 	req := &events.LambdaFunctionURLRequest{
@@ -4586,6 +4591,53 @@ func TestHandler_executePurchase_DirectExec_NoPermission(t *testing.T) {
 	require.True(t, ok, "expected a clientError")
 	assert.Equal(t, 403, ce.code)
 	assert.Contains(t, ce.Error(), "execute-any or execute-own")
+	mockStore.AssertNotCalled(t, "WithTx", mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "SavePurchaseExecution", mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "SavePurchaseExecutionTx", mock.Anything, mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "CreateSuppressionTx", mock.Anything, mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "CreateSuppression", mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "GetPendingExecutions", mock.Anything)
+	mockStore.AssertNotCalled(t, "GetGlobalConfig", mock.Anything)
+}
+
+func TestHandler_executePurchase_DirectExec_ConstraintsDenied_NoPersistence(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	mockStore := new(MockConfigStore)
+	mockAuth := new(MockAuthService)
+	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
+	t.Cleanup(func() { mockStore.AssertExpectations(t) })
+
+	userSession := &Session{
+		UserID: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+		Email:  "user@example.com",
+	}
+	mockAuth.On("ValidateSession", ctx, "user-token").Return(userSession, nil)
+	mockAuth.grantPermissions([]auth.Permission{
+		{Action: auth.ActionExecute, Resource: auth.ResourcePurchases, Constraints: &auth.PermissionConstraints{MaxPurchaseAmount: 1000}},
+		{Action: auth.ActionExecuteAny, Resource: auth.ResourcePurchases, Constraints: &auth.PermissionConstraints{MaxPurchaseAmount: 100}},
+	})
+	expectStoredRecs(mockStore, config.RecommendationRecord{
+		ID: "rec-1", Provider: "aws", Service: "ec2", Count: 1, Term: 1, Payment: "all-upfront", UpfrontCost: 500, Savings: 100,
+		CommitmentCurrency: "USD",
+	})
+
+	handler := &Handler{config: mockStore, auth: mockAuth}
+	req := &events.LambdaFunctionURLRequest{
+		Headers: map[string]string{"Authorization": "Bearer user-token"},
+		Body:    directExecRecBody,
+	}
+	_, err := handler.executePurchase(ctx, req)
+	require.Error(t, err)
+	ce, ok := IsClientError(err)
+	require.True(t, ok, "expected a clientError")
+	assert.Equal(t, 403, ce.code)
+	assert.Contains(t, ce.Error(), "constraints")
+	mockStore.AssertNotCalled(t, "WithTx", mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "SavePurchaseExecution", mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "SavePurchaseExecutionTx", mock.Anything, mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "CreateSuppressionTx", mock.Anything, mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "CreateSuppression", mock.Anything, mock.Anything)
 }
 
 // TestHandler_executePurchase_PermissionConstraintsDenied is the SEC-01

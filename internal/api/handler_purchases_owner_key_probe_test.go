@@ -200,9 +200,6 @@ func TestExecuteDirect_APIKeyFullScopeProbeErrorRefuses(t *testing.T) {
 	boom := errors.New("key store down")
 	store := new(MockConfigStore)
 	t.Cleanup(func() { store.AssertExpectations(t) })
-	store.On("SavePurchaseExecution", mock.Anything, mock.AnythingOfType("*config.PurchaseExecution")).Return(nil)
-	store.On("GetGlobalConfig", mock.Anything).Return(&config.GlobalConfig{}, nil)
-	store.On("GetPendingExecutions", mock.Anything).Return([]config.PurchaseExecution{}, nil).Maybe()
 	expectStoredRecs(store, config.RecommendationRecord{
 		ID: "rec-1", Provider: "aws", Service: "ec2", Count: 1, Term: 1, Payment: "all-upfront", UpfrontCost: 500, Savings: 100,
 	})
@@ -228,6 +225,8 @@ func TestExecuteDirect_APIKeyFullScopeProbeErrorRefuses(t *testing.T) {
 	h := &Handler{auth: m, config: store, purchase: purchaseMgr, rateLimiter: NewInMemoryRateLimiter()}
 	_, err := h.executePurchase(context.Background(), &events.LambdaFunctionURLRequest{Headers: okpKeyHeaders(), Body: directExecRecBody})
 	require.ErrorIs(t, err, boom)
+	store.AssertNotCalled(t, "SavePurchaseExecution", mock.Anything, mock.Anything)
+	store.AssertNotCalled(t, "WithTx", mock.Anything, mock.Anything)
 	purchaseMgr.AssertNotCalled(t, "DirectExecute", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }
 
