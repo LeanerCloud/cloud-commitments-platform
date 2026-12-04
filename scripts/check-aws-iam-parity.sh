@@ -236,10 +236,10 @@ for f in "$FED_XACC_TF" "$FED_WIF_CFN" "$FED_WIF_TF" "$FED_XACC_CLI" "$FED_WIF_C
   compare_pair "federation core" "$FED_XACC_CFN" "$fed_core_ref" "$f" "$(extract_actions "$f" no-orgs)"
 done
 
-# --- 4. required customer-account reads ----------------------------------------
-# Parity only proves the files agree with each other, so a read the code calls
+# --- 4. required customer-account actions --------------------------------------
+# Parity only proves the files agree with each other, so an action the code calls
 # in customer accounts that every flavor omits (#289) passes it. List those
-# reads explicitly; each customer-facing policy and CLI template must grant all.
+# actions explicitly; each customer-facing policy and CLI template must grant all.
 
 REQUIRED_CUSTOMER_ACTIONS=(
   ce:GetCostAndUsage
@@ -247,6 +247,8 @@ REQUIRED_CUSTOMER_ACTIONS=(
   ce:GetSavingsPlansPurchaseRecommendation ce:GetSavingsPlansUtilization ce:GetSavingsPlansCoverage
   ec2:DescribeInstanceTypeOfferings ec2:DescribeInstanceTypes
   ec2:GetReservedInstancesExchangeQuote savingsplans:DescribeSavingsPlansOfferings
+  ec2:CreateReservedInstancesListing ec2:DescribeReservedInstancesListings
+  ec2:CancelReservedInstancesListing
 )
 
 for f in "$FED_XACC_CFN" "$FED_XACC_TF" "$FED_WIF_CFN" "$FED_WIF_TF" "$FED_XACC_CLI" "$FED_WIF_CLI" \

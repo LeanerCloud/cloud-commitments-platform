@@ -487,6 +487,10 @@ cfn_statement "$FIX28" <<'YAML'
 YAML
 run_case "bare \"*\" Action opening the statement after an Action block list (federation CFN) exits 1" 1 --root "$FIX28"
 
+# EC2 RI Marketplace cases live in their own file so each file stays under 500 lines.
+# shellcheck source=scripts/lib/aws-iam-parity-marketplace-cases.sh
+. "${SCRIPT_DIR}/lib/aws-iam-parity-marketplace-cases.sh"
+
 echo ""
 echo "Results: ${pass} passed, ${fail} failed."
 [[ "$fail" -eq 0 ]]

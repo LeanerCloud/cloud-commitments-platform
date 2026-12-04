@@ -89,6 +89,12 @@ func tfStatementFrom(attrs []tfAttribute) (stmt awsPolicyStatement, ok bool, err
 	for _, attr := range attrs {
 		key := strings.ToLower(attr.key)
 		switch key {
+		case "effect":
+			var list []string
+			list, err = tfLiteralStrings(attr)
+			if err == nil && len(list) == 1 {
+				stmt.Effect = list[0]
+			}
 		case "action", "actions":
 			actions++
 			stmt.Action, err = tfLiteralStrings(attr)

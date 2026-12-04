@@ -71,6 +71,9 @@ resource "aws_iam_policy" "cudly" {
           "ec2:DescribeInstanceTypes",
           "ec2:GetReservedInstancesExchangeQuote",
           "ec2:AcceptReservedInstancesExchangeQuote",
+          "ec2:CreateReservedInstancesListing",
+          "ec2:DescribeReservedInstancesListings",
+          "ec2:CancelReservedInstancesListing",
           "ec2:DescribeRegions",
         ]
         Resource = "*"

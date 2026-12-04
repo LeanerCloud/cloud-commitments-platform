@@ -55,6 +55,8 @@ func cfnStatements(t *testing.T, raw []byte) []awsPolicyStatement {
 			for i := 0; i+1 < len(n.Content); i += 2 {
 				key, val := n.Content[i].Value, n.Content[i+1]
 				switch {
+				case key == "Effect" && val.Kind == yaml.ScalarNode:
+					stmt.Effect = val.Value
 				case key == "Action" && val.Kind == yaml.SequenceNode:
 					hasAction = true
 					for _, item := range val.Content {
@@ -112,6 +114,36 @@ func TestMemberAccountPoliciesTagReservedInstancesOnly(t *testing.T) {
 		t.Run(path, func(t *testing.T) {
 			require.NotEmpty(t, statements, "no policy statements parsed")
 			assert.Empty(t, createTagsViolations(statements))
+		})
+	}
+}
+
+// requiredMarketplaceActions are the EC2 Reserved Instance Marketplace actions
+// invoked by the marketplace handlers against federated member accounts. All
+// three authorize only against Resource "*".
+var requiredMarketplaceActions = []string{
+	"ec2:CreateReservedInstancesListing",
+	"ec2:DescribeReservedInstancesListings",
+	"ec2:CancelReservedInstancesListing",
+}
+
+func TestMemberAccountPoliciesGrantMarketplaceActions(t *testing.T) {
+	for path, statements := range memberAccountPolicies(t) {
+		t.Run(path, func(t *testing.T) {
+			require.NotEmpty(t, statements, "no policy statements parsed")
+			allowedOnWildcard := map[string]bool{}
+			for _, stmt := range statements {
+				if stmt.Effect != "Allow" || stmt.Resource != "*" {
+					continue
+				}
+				for _, action := range stmt.Action {
+					allowedOnWildcard[action] = true
+				}
+			}
+			for _, action := range requiredMarketplaceActions {
+				assert.True(t, allowedOnWildcard[action],
+					"%s must Allow %s on Resource \"*\" for RI Marketplace operations", path, action)
+			}
 		})
 	}
 }

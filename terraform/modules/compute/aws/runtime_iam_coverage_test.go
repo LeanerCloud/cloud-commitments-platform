@@ -48,6 +48,17 @@ var runtimeIAMFiles = []string{
 	filepath.Join("fargate", "main.tf"),
 }
 
+// federationCoreIAMFiles are the six customer-deployed federation flavors
+// compared by check-aws-iam-parity.sh comparison 3, relative to repo root.
+var federationCoreIAMFiles = []string{
+	filepath.Join("iac", "federation", "aws-cross-account", "cloudformation", "template.yaml"),
+	filepath.Join("iac", "federation", "aws-cross-account", "terraform", "main.tf"),
+	filepath.Join("iac", "federation", "aws-target", "cloudformation", "template.yaml"),
+	filepath.Join("iac", "federation", "aws-target", "terraform", "main.tf"),
+	filepath.Join("internal", "iacfiles", "templates", "aws-cross-account-cli.sh.tmpl"),
+	filepath.Join("internal", "iacfiles", "templates", "aws-wif-cli.sh.tmpl"),
+}
+
 // calledAction records where a derived action was first seen, so a failure
 // message names a place the reader can open.
 type calledAction struct {
@@ -67,6 +78,18 @@ func TestRuntimeGrantsEveryCalledAction(t *testing.T) {
 	for _, rel := range runtimeIAMFiles {
 		t.Run(rel, func(t *testing.T) {
 			granted := grantedActions(t, rel)
+			for action, site := range called {
+				if !granted[action] {
+					t.Errorf("%s does not grant %s, called at %s:%d", rel, action, site.file, site.line)
+				}
+			}
+		})
+	}
+
+	root := repoRoot(t)
+	for _, rel := range federationCoreIAMFiles {
+		t.Run(rel, func(t *testing.T) {
+			granted := grantedActions(t, filepath.Join(root, rel))
 			for action, site := range called {
 				if !granted[action] {
 					t.Errorf("%s does not grant %s, called at %s:%d", rel, action, site.file, site.line)

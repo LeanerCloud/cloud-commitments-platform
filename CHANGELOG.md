@@ -61,6 +61,18 @@ are the full record until the next release.
   Cross-account stacks on a Terraform install that kept the old default
   already have a trust policy naming a role that does not exist; set
   `PrimaryRoleName` to the output of `terraform output lambda_role_name`.
+- **Federated AWS accounts using EC2 Reserved Instance Marketplace selling need
+  updated IAM permissions.** The federation CloudFormation, Terraform, and CLI
+  templates now grant `ec2:CreateReservedInstancesListing`,
+  `ec2:DescribeReservedInstancesListings`, and
+  `ec2:CancelReservedInstancesListing` to match the host runtime role; existing
+  federated roles without these actions fail marketplace list, poll, and cancel
+  requests with `AccessDenied` until updated. For Terraform or CloudFormation
+  stacks, re-download the federation bundle and run `terraform apply` or
+  `aws cloudformation update-stack`. For roles created with the CLI script,
+  update the `CUDlyPermissions` inline policy via `aws iam put-role-policy`
+  rather than re-running the script (its `aws iam create-role` step fails with
+  `EntityAlreadyExists` on an existing role).
 
 ### Added
 

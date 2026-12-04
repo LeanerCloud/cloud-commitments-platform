@@ -112,6 +112,9 @@ Resources:
               - ec2:DescribeReservedInstances
               - ec2:PurchaseReservedInstancesOffering
               - ec2:GetReservedInstancesExchangeQuote
+              - ec2:CreateReservedInstancesListing
+              - ec2:DescribeReservedInstancesListings
+              - ec2:CancelReservedInstancesListing
               - ec2:DescribeRegions
               - ec2:DescribeInstanceTypeOfferings
               - ec2:DescribeInstanceTypes
