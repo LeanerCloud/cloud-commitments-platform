@@ -45,19 +45,20 @@ The script runs in the provider's single root, `terraform/environments/<provider
 
 ```bash
 cd terraform/environments/aws
-cp dev.tfvars.example dev.tfvars  # edit with your values
+cp dev.tfvars.example dev.tfvars                          # edit with your values (replace credential_encryption_key or omit to auto-generate)
+cp backends/dev.tfbackend.example backends/dev.tfbackend  # edit with your state bucket and key
 
 terraform init -backend-config=backends/dev.tfbackend
 terraform plan -var-file=dev.tfvars
 terraform apply -var-file=dev.tfvars
 ```
 
-Terraform automatically handles: Docker image build/push (via build module), frontend build/deploy to CDN, CDN cache invalidation, and admin user creation.
+Terraform handles Docker image build/push (via the build module, with the frontend bundled into `/app/static`), optional CloudFront CDN provisioning (`enable_cdn = true`), and infrastructure wiring. Database migrations create or activate the admin user when `ADMIN_EMAIL` is set.
 
 ### Prerequisites
 
 - Docker with buildx support
-- Terraform >= 1.6.0
+- Terraform >= 1.10.0
 - Go 1.26.11+
 - Cloud CLI configured: `aws`, `az`, or `gcloud`
 - PostgreSQL 15 or later. The migrations use PostgreSQL 15 features
@@ -108,14 +109,14 @@ terraform/
 │   │   ├── aws/fargate/
 │   │   ├── azure/container-apps/
 │   │   └── gcp/cloud-run/
-│   ├── database/       # aws/ (Aurora), azure/ (Flexible Server), gcp/ (Cloud SQL)
-│   ├── frontend/       # aws/ (CloudFront+S3), azure/ (CDN+Blob), gcp/ (Cloud CDN+GCS)
+│   ├── database/       # aws/ (RDS PostgreSQL), azure/ (Flexible Server), gcp/ (Cloud SQL)
+│   ├── frontend/       # aws/ (CloudFront), azure/ (CDN/Front Door), gcp/ (Global HTTPS LB)
 │   ├── monitoring/     # aws/, azure/, gcp/
 │   ├── networking/     # aws/ (VPC), azure/ (VNet), gcp/ (VPC)
 │   ├── registry/       # aws/ (ECR), azure/ (ACR), gcp/ (Artifact Registry)
 │   └── secrets/        # aws/ (Secrets Manager), azure/ (Key Vault), gcp/ (Secret Manager)
 └── profiles/
-    ├── aws/            # dev.tfvars, prod.tfvars, fargate-dev.tfvars, *.example
+    ├── aws/            # dev.tfvars.example, prod.tfvars.example, fargate-dev.tfvars.example
     ├── azure/          # dev.tfvars.example
     └── gcp/            # dev.tfvars.example
 ```
@@ -134,7 +135,7 @@ terraform destroy -var-file=../../profiles/aws/dev.tfvars
 
 ### Example dev.tfvars (AWS)
 
-See `terraform/environments/aws/dev.tfvars.example` for a complete reference. Key variables:
+See `terraform/environments/aws/dev.tfvars.example` (replace the `credential_encryption_key` placeholder or omit it to auto-generate) or `terraform/profiles/aws/dev.tfvars.example`. Key variables:
 
 ```hcl
 project_name = "cudly"
@@ -171,9 +172,7 @@ frontend_price_class = "PriceClass_100"
 
 ### State Management
 
-**Local (dev):** State stored in `terraform.tfstate` (default).
-
-**Remote (production):** Configure backend using `backends/*.tfbackend` files:
+Each provider root (`terraform/environments/{aws,azure,gcp}/backend.tf`) declares a remote backend (`s3`, `azurerm`, or `gcs`), so `terraform init` requires a `-backend-config` file (copy from `backends/*.tfbackend.example`):
 
 ```bash
 # Initialize with a specific backend config
@@ -196,13 +195,13 @@ use_lockfile   = true
 
 ### Infrastructure Created
 
-- **Compute:** Lambda (ARM64, container image) with Function URL, or Fargate (ECS) with ALB
-- **Database:** Aurora Serverless v2 PostgreSQL 16.4 (0.5-2.0 ACU)
-- **Network:** VPC (10.0.0.0/16) with IPv6 dual-stack, private/public subnets, no NAT Gateway
-- **Proxy:** RDS Proxy for Lambda connection pooling
-- **Frontend:** CloudFront (dual-origin: S3 for static, Lambda/ALB for API) + S3
-- **Secrets:** Secrets Manager (DB password, JWT secret, session secret)
-- **Monitoring:** CloudWatch log groups, alarms, EventBridge scheduled tasks
+- **Compute:** Lambda (ARM64, container image) with Function URL, or Fargate (ECS) with ALB. Both serve the bundled frontend (`/app/static`) and API from the same image.
+- **Database:** Single RDS PostgreSQL instance (`aws_db_instance`, default `db.t4g.micro`, PostgreSQL `16`, 20-100 GB autoscaling storage)
+- **Network:** VPC (`10.0.0.0/16`) with IPv6 dual-stack, private/public subnets, and a `fck-nat` NAT instance for private IPv4 egress (ECR pulls and IPv4-only AWS APIs)
+- **Proxy:** Optional RDS Proxy (`enable_rds_proxy = false` by default in `terraform/environments/aws/database.tf`)
+- **Frontend CDN (optional):** CloudFront (`enable_cdn = false` by default) fronting the compute endpoint as a single origin (Lambda Function URL with OAC, or Fargate ALB); no S3 frontend bucket is created
+- **Secrets:** Secrets Manager (DB password, admin password, JWT secret, session secret, scheduled-task bearer secret, credential encryption key)
+- **Monitoring:** CloudWatch log groups, EventBridge scheduled tasks, and optional CloudWatch alarms/dashboard (when `enable_monitoring = true`; default `false`)
 
 ### Deploy with Script
 
@@ -224,11 +223,27 @@ cd terraform/environments/aws
 
 FUNCTION_URL=$(terraform output -raw lambda_function_url)
 curl "$FUNCTION_URL/health"
-# Expected: {"status":"healthy","version":"...","timestamp":"...","checks":{"config_store":{"status":"healthy"},"auth_store":{"status":"healthy"}}}
+# Expected:
+# {"timestamp":"...","checks":{"auth_store":{"status":"healthy"},"config_store":{"status":"healthy"},"migrations":{"status":"healthy","message":"..."},"scheduled_auth_jwks":{"status":"disabled","message":"Scheduled-task OIDC is not enabled"}},"status":"healthy","version":"..."}
 
-# Monitor logs
-aws logs tail /aws/lambda/cudly-dev-api --follow
-aws logs tail /aws/lambda/cudly-dev-api --filter-pattern "ERROR"
+# Monitor logs (Terraform creates the log group with name_prefix "/aws/lambda/<stack>-api-")
+LOG_GROUP=$(terraform output -raw lambda_log_group_name)
+aws logs tail "$LOG_GROUP" --follow
+aws logs tail "$LOG_GROUP" --filter-pattern "ERROR"
+```
+
+In `/health`, `migrations.status` is `"disabled"` when `DB_AUTO_MIGRATE=false` (migrations run at deploy time or by hand), and `scheduled_auth_jwks.status` is `"healthy"` in OIDC mode (GCP) or `"disabled"` in bearer mode (AWS).
+
+Without local Terraform state, look up the exact Lambda log group name via the AWS CLI:
+
+```bash
+# By prefix
+aws logs describe-log-groups --log-group-name-prefix "/aws/lambda/" \
+  --query 'logGroups[].logGroupName' --output text
+
+# Or directly from the Lambda function configuration
+aws lambda get-function-configuration --function-name "<function-name>" \
+  --query 'LoggingConfig.LogGroup' --output text
 ```
 
 ### Post-deploy gate
@@ -256,21 +271,16 @@ decides.
 - On a persistent degraded reason, fix `SCHEDULED_TASK_OIDC_JWKS_URL` or the
   egress path and re-run the deploy.
 
-### Deploy Frontend
+### Frontend Serving and CDN Cache Invalidation
+
+The frontend is built during `docker build` and bundled into the container image at `/app/static`. Lambda and Fargate serve both static assets and `/api/*` directly, so no separate S3 upload is needed.
+
+If you have CloudFront enabled (`enable_cdn = true`) and want to force-clear cached edge assets after a deployment:
 
 ```bash
 cd terraform/environments/aws
-S3_BUCKET=$(terraform output -raw frontend_bucket)
 CF_DIST_ID=$(terraform output -raw cloudfront_distribution_id)
-
-# Build and upload
-cd ../../../../frontend && npm install && npm run build
-
-aws s3 sync dist/ "s3://${S3_BUCKET}/" --delete \
-  --cache-control "public,max-age=3600"
-
-aws cloudfront create-invalidation --distribution-id "$CF_DIST_ID" \
-  --paths "/*"
+aws cloudfront create-invalidation --distribution-id "$CF_DIST_ID" --paths "/*"
 ```
 
 ---
@@ -279,9 +289,9 @@ aws cloudfront create-invalidation --distribution-id "$CF_DIST_ID" \
 
 ### Infrastructure Created
 
-- **Compute:** Azure Container Apps (serverless containers)
+- **Compute:** Azure Container Apps (serverless containers serving both the bundled frontend and API)
 - **Database:** Azure PostgreSQL Flexible Server
-- **Frontend:** Azure Blob Storage (static website) + Azure CDN
+- **Frontend CDN (optional):** Azure CDN or Front Door fronting Container Apps as a single origin
 - **Secrets:** Azure Key Vault
 - **Monitoring:** Azure Monitor alerts
 
@@ -290,28 +300,15 @@ aws cloudfront create-invalidation --distribution-id "$CF_DIST_ID" \
 ./scripts/tf-deploy.sh azure dev
 ```
 
-### Deploy Frontend
-
-```bash
-az storage blob upload-batch \
-  --account-name cudlyfrontendprod \
-  --destination '$web' --source dist/ --overwrite
-
-az cdn endpoint purge \
-  --resource-group cudly-prod-rg \
-  --profile-name cudly-cdn-profile \
-  --name cudly-cdn-endpoint --content-paths "/*"
-```
-
 ---
 
 ## GCP Deployment Details
 
 ### Infrastructure Created
 
-- **Compute:** Cloud Run service (serverless containers)
+- **Compute:** Cloud Run service (serverless containers serving both the bundled frontend and API)
 - **Database:** Cloud SQL PostgreSQL
-- **Frontend:** Cloud Storage + Global HTTPS Load Balancer + Cloud CDN
+- **Frontend Load Balancer (optional):** Global HTTPS Load Balancer with serverless NEG fronting Cloud Run
 - **Secrets:** Secret Manager
 - **Monitoring:** Cloud Monitoring alerts
 - **Optional:** Cloud Armor (WAF/DDoS protection)
@@ -319,17 +316,6 @@ az cdn endpoint purge \
 ```bash
 # Deploy with script
 ./scripts/tf-deploy.sh gcp dev
-```
-
-### Deploy Frontend
-
-```bash
-gsutil -m rsync -r -d -x ".*\.map$" dist/ gs://cudly-frontend-prod/
-
-gsutil -m setmeta -h "Cache-Control:public, max-age=31536000, immutable" \
-  gs://cudly-frontend-prod/js/**
-
-gcloud compute url-maps invalidate-cdn-cache cudly-url-map --path "/*"
 ```
 
 ### Experimental: GCP Compute CUD term from the recommendation plan
@@ -699,41 +685,57 @@ The down migration drops the column and so discards every once-marker.
 
 ### CI/CD Integration
 
+The repository's AWS deploy workflows (`.github/workflows/deploy-aws-lambda.yml` and `.github/workflows/deploy-aws-fargate.yml`) authenticate to AWS with keyless GitHub Actions OIDC rather than long-lived `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` secrets.
+
+Bootstrap the OIDC provider and least-privilege deploy role (`cudly-terraform-deploy`) once by hand with `terraform/environments/aws/ci-cd-permissions/` (see `terraform/environments/aws/ci-cd-permissions/README.md`), then configure the repository/environment variable `AWS_ROLE_TO_ASSUME` and grant `id-token: write` only on jobs that assume the role:
+
 ```yaml
-# .github/workflows/deploy.yml
-name: Deploy to AWS
-on:
-  push:
-    branches: [main]
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
+  build-and-deploy:
+    runs-on: ubuntu-24.04-arm
+    environment: dev
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-      - run: ./scripts/tf-deploy.sh aws dev
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ vars.AWS_REGION }}
 ```
+
+In production workflows, pin GitHub Actions to full commit SHAs as done in `.github/workflows/deploy-aws-lambda.yml`.
 
 ---
 
 ## Fargate (Side-by-Side with Lambda)
 
-You can run Fargate alongside an existing Lambda deployment for comparison testing. Both connect to the same Aurora database. The terraform setup uses a single directory with different `.tfvars` and `.tfbackend` files per environment.
+You can run Fargate alongside an existing Lambda deployment for comparison testing. The Terraform setup uses the single root `terraform/environments/aws` with separate `.tfvars` profiles under `terraform/profiles/aws/` and separate `.tfbackend` state files under `terraform/environments/aws/backends/`. Each state gets a random suffix (`local.stack_name`) and its own VPC, ECR repository, and RDS PostgreSQL instance.
 
 ### Architecture
 
 | | Lambda (`dev`) | Fargate (`fargate-dev`) |
 | --- | --- | --- |
-| **VPC** | 10.0.0.0/16 | 10.1.0.0/16 (separate) |
+| **VPC** | `10.0.0.0/16` (default `vpc_cidr`) | `10.0.0.0/16` (separate VPC; customize `vpc_cidr` if peering) |
 | **Compute** | Lambda + Function URL | ECS Fargate + ALB |
-| **Database** | Aurora via RDS Proxy | Aurora via direct endpoint |
-| **Frontend** | (none yet) | CloudFront + S3 |
+| **Database** | RDS PostgreSQL (`aws_db_instance`) | RDS PostgreSQL (`aws_db_instance`) |
+| **Frontend** | Bundled in image (optional CloudFront via `enable_cdn`) | Bundled in image (optional CloudFront via `enable_cdn`) |
 
 ### Deploy Fargate
+
+Copy the example profile and backend files first:
+
+```bash
+cp terraform/profiles/aws/fargate-dev.tfvars.example terraform/profiles/aws/fargate-dev.tfvars
+cp terraform/environments/aws/backends/dev.tfbackend.example terraform/environments/aws/backends/fargate-dev.tfbackend
+# Edit fargate-dev.tfbackend to use a distinct state key (e.g. fargate-dev/terraform.tfstate)
+# and edit fargate-dev.tfvars with your values
+```
+
+Then deploy with `./scripts/tf-deploy.sh aws fargate-dev` or run Terraform manually:
 
 ```bash
 cd terraform/environments/aws
@@ -741,9 +743,9 @@ cd terraform/environments/aws
 # Initialize with fargate-dev backend
 terraform init -backend-config=backends/fargate-dev.tfbackend
 
-# Plan and apply with fargate-dev vars
-terraform plan -var-file=fargate-dev.tfvars
-terraform apply -var-file=fargate-dev.tfvars    # ~10-15 minutes
+# Plan and apply with fargate-dev profile
+terraform plan -var-file=../../profiles/aws/fargate-dev.tfvars
+terraform apply -var-file=../../profiles/aws/fargate-dev.tfvars    # ~10-15 minutes
 
 # Get URLs
 terraform output fargate_api_url
@@ -756,122 +758,128 @@ terraform output frontend_url
 cd terraform/environments/aws
 
 # Lambda (1-2s cold start, then fast)
-time curl $(terraform output -raw lambda_function_url)/health
+time curl "$(terraform output -raw lambda_function_url)/health"
 
 # Fargate (consistent ~100-200ms)
-time curl $(terraform output -raw fargate_api_url)/health
+time curl "$(terraform output -raw fargate_api_url)/health"
 ```
 
 ### Fargate Configuration (tfvars)
+
+See `terraform/profiles/aws/fargate-dev.tfvars.example` and `terraform/environments/aws/variables.tf`:
 
 ```hcl
 compute_platform = "fargate"
 
 fargate_cpu                    = 512     # 256, 512, 1024, 2048, 4096
 fargate_memory                 = 1024
-fargate_desired_count          = 2
+fargate_desired_count          = 1
 fargate_min_capacity           = 1
-fargate_max_capacity           = 10
-fargate_enable_https           = false
+fargate_max_capacity           = 4
+# fargate_certificate_arn      = "arn:aws:acm:..." # Optional; ACM cert is auto-wired when subdomain_zone_name + frontend_domain_names are set
 fargate_enable_execute_command = false   # ECS Exec for debugging
 ```
 
+ALB HTTPS is enabled automatically when both `frontend_domain_names` and `subdomain_zone_name` are set (`terraform/environments/aws/compute.tf`), using the provisioned ACM certificate or `fargate_certificate_arn`.
+
 ### Switching Between Platforms
 
-Change `compute_platform` in your tfvars and redeploy. The frontend module automatically adapts the API endpoint (Function URL vs ALB DNS). Update custom domain DNS if applicable.
+Change `compute_platform` in your tfvars and redeploy. When `enable_cdn = true`, the frontend module automatically targets the active compute endpoint (Lambda Function URL or Fargate ALB). Update custom domain DNS if applicable.
 
 ### Cleanup
 
 ```bash
-# Destroy only Fargate (leaves Lambda and database intact)
+# Destroy the Fargate stack (uses its own state file, leaving a separate Lambda state intact)
 cd terraform/environments/aws
-terraform destroy -var-file=fargate-dev.tfvars
+terraform destroy -var-file=../../profiles/aws/fargate-dev.tfvars
 ```
 
 ---
 
 ## CDN Architecture
 
-The frontend is served through CDN with dual-origin routing:
+The frontend is bundled into the container image (`/app/static`) and served directly by the compute backend (Lambda, Fargate, Container Apps, or Cloud Run). Adding a CDN is optional (`enable_cdn = false` by default on AWS) and is primarily needed for custom domains and edge caching.
+
+When enabled, the CDN sits in front of a single compute origin for both static assets and `/api/*` requests:
 
 ```text
 User Request
     |
-CDN (CloudFront / Azure CDN / Cloud CDN)
+CDN / Load Balancer (CloudFront / Azure CDN / GCP Global HTTPS LB)
     |
-    +-- /api/*  --> Backend (Lambda / Container Apps / Cloud Run)
-    +-- /*      --> Static Files (S3 / Blob Storage / Cloud Storage)
+    +--> Compute Backend (Lambda / Fargate / Container Apps / Cloud Run)
+           +-- /api/*  --> API handlers
+           +-- /*      --> Bundled static files (/app/static)
 ```
 
-**Static assets** (JS, CSS, images): Cached 1 year (content-hashed filenames). Compression enabled.
-**HTML files**: No cache (`no-cache, no-store, must-revalidate`).
-**API requests** (`/api/*`): No caching. All headers, cookies, and query strings forwarded.
-
-The frontend uses relative paths (`/api`) by default. Since the CDN proxies `/api/*` to the backend, requests are same-origin and CORS is not needed.
+Caching is driven by the origin's `Cache-Control` headers (`min_ttl = 0`, `default_ttl = 0`, `max_ttl = 31536000` in `terraform/modules/frontend/aws/main.tf`). Because the frontend uses relative `/api` paths on the same origin, CORS is not needed when fronted by the CDN or served directly from the compute URL.
 
 ### Per-Provider CDN Features
 
-**AWS CloudFront:** Origin Access Control (OAC) for S3, CloudFront Function for security headers (HSTS, X-Frame-Options), custom error pages for SPA routing, optional WAF, `X-CloudFront-Secret` header for origin verification.
+**AWS CloudFront (`terraform/modules/frontend/aws`):** Single compute origin (Lambda Function URL or Fargate ALB), Origin Access Control (OAC) SigV4-signing requests to the Lambda Function URL (`AWS_IAM` auth when `enable_cdn = true`), CloudFront Function for security headers (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), custom 404-to-`/index.html` SPA routing, and optional WAF (`frontend_waf_acl_arn`).
 
-**Azure CDN:** Static website hosting via Blob Storage, Standard CDN or Front Door, managed SSL certificates, delivery rules for URL rewriting.
+**Azure CDN (`terraform/modules/frontend/azure`):** Single Container Apps origin via Standard CDN or Front Door, managed SSL certificates, and URL rewrite rules.
 
-**GCP Cloud CDN:** Global HTTPS Load Balancer, Cloud Armor for WAF/DDoS protection, automatic managed SSL certificates.
+**GCP Global HTTPS Load Balancer (`terraform/modules/frontend/gcp`):** Serverless NEG pointing to Cloud Run, managed SSL certificates, security response headers, and optional Cloud Armor.
 
 ### Verify CloudFront
 
+Only applicable when `enable_cdn = true`:
+
 ```bash
+cd terraform/environments/aws
 CF_DIST_ID=$(terraform output -raw cloudfront_distribution_id)
 
-# Check origins (should show S3 + Lambda/ALB)
+# Check origin (shows the single compute origin: Lambda Function URL or Fargate ALB)
 aws cloudfront get-distribution --id "$CF_DIST_ID" \
   --query 'Distribution.DistributionConfig.Origins' --output json
 
-# Test path routing
+# Test routing through CloudFront
 CF_URL=$(terraform output -raw frontend_url)
-curl -I "$CF_URL/"           # X-Cache: Hit from cloudfront (static)
-curl "$CF_URL/api/health"    # X-Cache: Miss from cloudfront (API)
+curl -I "$CF_URL/"
+curl "$CF_URL/health"
 ```
 
 ---
 
 ## Cost Estimates
 
-### AWS Lambda (low traffic, ~100K requests/month)
+### AWS Lambda (low traffic, ~100K requests/month, default dev config)
 
 | Resource | Monthly Cost |
 | -------- | ------------ |
 | Lambda | ~$0.20 |
-| Aurora Serverless v2 (0.5 ACU) | ~$43.80 |
-| RDS Proxy | ~$10.95 |
-| CloudFront + S3 | ~$1 |
-| Secrets Manager | ~$1 |
-| **Total** | **~$57/month** |
+| RDS PostgreSQL (`db.t4g.micro`, 20 GB storage) | ~$15 |
+| `fck-nat` NAT instance (`t4g.nano`) | ~$3-4 |
+| Secrets Manager | ~$2-3 |
+| CloudFront (optional, `enable_cdn = true`) | ~$1 |
+| **Total** | **~$20-23/month** |
 
-### AWS Fargate (2 tasks, 24/7)
+### AWS Fargate (1-2 tasks, 24/7)
 
 | Resource | Monthly Cost |
 | -------- | ------------ |
-| Fargate (0.25 vCPU, 0.5GB x 2) | ~$21.90 |
-| ALB | ~$16.20 |
-| Aurora Serverless v2 (0.5 ACU) | ~$43.80 |
-| CloudFront + S3 | ~$1 |
-| **Total** | **~$83/month** |
+| Fargate (0.5 vCPU, 1 GB x 1 task) | ~$18 |
+| ALB | ~$16-18 |
+| RDS PostgreSQL (`db.t4g.micro`, 20 GB storage) | ~$15 |
+| `fck-nat` NAT instance (`t4g.nano`) | ~$3-4 |
+| **Total** | **~$52-55/month** |
 
 ### Multi-Cloud Comparison (Serverless, Dev)
 
 | Platform | Estimated Monthly Cost |
 | -------- | --------------------- |
-| AWS Lambda | ~$57 |
+| AWS Lambda | ~$20-23 |
 | GCP Cloud Run | ~$13-27 |
 | Azure Container Apps | ~$18-32 |
 
 ### Cost Optimization
 
-- ARM64 Lambda/Fargate: 20% cheaper than x86
-- Aurora scales to 0.5 ACU when idle
+- ARM64 Lambda/Fargate: ~20% cheaper than x86
+- Single `db.t4g.micro` RDS instance with `enable_rds_proxy = false` keeps baseline database costs low in low-concurrency setups
 - Lambda/Cloud Run/Container Apps scale to zero
-- IPv6 dual-stack eliminates NAT Gateway costs
-- CloudFront PriceClass_100: US/Europe only for lower costs
+- `fck-nat` instance avoids managed NAT Gateway hourly costs while keeping private IPv4 egress for ECR pulls
+- Leave `enable_cdn = false` unless you need a custom domain or edge caching (`PriceClass_100` limits edge locations to US/Europe when enabled)
 - Fargate Spot: up to 70% discount for non-critical workloads
 
 ---
@@ -881,22 +889,29 @@ curl "$CF_URL/api/health"    # X-Cache: Miss from cloudfront (API)
 ### AWS Lambda
 
 ```bash
-aws logs tail /aws/lambda/cudly-dev-api --follow
-aws logs tail /aws/lambda/cudly-dev-api --filter-pattern "ERROR" --since 10m
+cd terraform/environments/aws
+LOG_GROUP=$(terraform output -raw lambda_log_group_name)
+aws logs tail "$LOG_GROUP" --follow
+aws logs tail "$LOG_GROUP" --filter-pattern "ERROR" --since 10m
 ```
 
 ### AWS Fargate
 
 ```bash
+cd terraform/environments/aws
+CLUSTER=$(terraform output -raw fargate_cluster_name)
+SERVICE=$(terraform output -raw fargate_service_name)
+LOG_GROUP=$(terraform output -raw fargate_log_group_name)
+
 # Service status
-aws ecs describe-services --cluster cudly-dev-fargate --services cudly-dev-fargate \
+aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
   --query 'services[0].{Status:status,Running:runningCount,Desired:desiredCount}'
 
 # Logs
-aws logs tail /ecs/cudly-dev-fargate --follow
+aws logs tail "$LOG_GROUP" --follow
 
-# ECS Exec (if enabled)
-aws ecs execute-command --cluster cudly-dev-fargate --task <task-id> \
+# ECS Exec (if fargate_enable_execute_command = true)
+aws ecs execute-command --cluster "$CLUSTER" --task <task-id> \
   --container app --interactive --command "/bin/sh"
 ```
 
@@ -982,13 +997,19 @@ terraform apply -replace="module.compute_lambda[0].aws_lambda_function.main" -au
 ### Database Connection Failed
 
 ```bash
-# Check Lambda is in VPC
-aws lambda get-function-configuration --function-name cudly-dev-api --query 'VpcConfig'
+cd terraform/environments/aws
 
-# Check RDS Proxy
-aws rds describe-db-proxies --db-proxy-name cudly-dev-proxy
-# Check database cluster
-aws rds describe-db-clusters --db-cluster-identifier cudly-dev-postgres
+# Check Lambda is in VPC
+FUNCTION_NAME=$(terraform output -raw lambda_function_name)
+aws lambda get-function-configuration --function-name "$FUNCTION_NAME" --query 'VpcConfig'
+
+# Check RDS PostgreSQL instance
+DB_ID=$(terraform output -raw database_instance_identifier)
+aws rds describe-db-instances --db-instance-identifier "$DB_ID" \
+  --query 'DBInstances[0].{Status:DBInstanceStatus,Endpoint:Endpoint.Address,Class:DBInstanceClass}'
+
+# If enable_rds_proxy = true in terraform/environments/aws/database.tf, also check RDS Proxy
+aws rds describe-db-proxies --query 'DBProxies[].{Name:DBProxyName,Status:Status,Endpoint:Endpoint}'
 ```
 
 ### Multi-Account Cross-Account Access
@@ -1016,7 +1037,7 @@ own identity policy, which this setting does not govern.
 
 ### Multi-Account Credential Encryption
 
-Multi-account support requires an AES-256-GCM encryption key for stored cloud account credentials. Terraform creates the key secret automatically (see `specs/multi-account-execution/iac.md`).
+Multi-account support requires an AES-256-GCM encryption key for stored cloud account credentials. Terraform creates the key secret automatically (`terraform/environments/aws/secrets.tf` and `terraform/modules/secrets/aws/main.tf`).
 
 **New environment variables (AWS Lambda):**
 
@@ -1056,22 +1077,31 @@ If `DB_AUTO_MIGRATE=true` (the Terraform default; the Go default is false), migr
 > `PGPASSWORD` it needs no encoding, and it stays out of the command line.
 
 ```bash
-DB_PASSWORD=$(aws secretsmanager get-secret-value --secret-id cudly-dev-db-password-* --query SecretString --output text | jq -r .password)
-RDS_ENDPOINT=$(cd terraform/environments/aws && terraform output -raw database_proxy_endpoint)
+DB_SECRET_ARN=$(cd terraform/environments/aws && terraform output -raw database_password_secret_arn)
+DB_PASSWORD=$(aws secretsmanager get-secret-value --secret-id "$DB_SECRET_ARN" --query SecretString --output text | jq -r .password)
+RDS_ENDPOINT=$(cd terraform/environments/aws && terraform output -raw database_endpoint)
 
 PGPASSWORD="$DB_PASSWORD" migrate -path internal/database/postgres/migrations \
   -database "pgx5://cudly@${RDS_ENDPOINT}:5432/cudly?sslmode=require" up
+```
+
+Without Terraform outputs, look up the exact secret ARN first (`get-secret-value` does not accept wildcards, and the secret uses `name_prefix`):
+
+```bash
+DB_SECRET_ARN=$(aws secretsmanager list-secrets --filters Key=name,Values=cudly-dev- \
+  --query 'SecretList[?contains(Name, `db-password-`)].ARN | [0]' --output text)
 ```
 
 ---
 
 ### Migrations Not Running
 
-See "Database migrations" above for the deploy-time runner and its failure modes. Check: `DB_AUTO_MIGRATE=true`, `DB_MIGRATIONS_PATH=/app/internal/database/postgres/migrations`, correct credentials. Run manually:
+See "Database migrations" above for the deploy-time runner and its failure modes. Check: `DB_AUTO_MIGRATE=true`, `DB_MIGRATIONS_PATH=/app/migrations` (in the production container image), and correct credentials. To run manually:
 
 ```bash
-DB_PASSWORD=$(aws secretsmanager get-secret-value --secret-id cudly-dev-db-password-* --query SecretString --output text | jq -r .password)
-RDS_ENDPOINT=$(cd terraform/environments/aws && terraform output -raw database_proxy_endpoint)
+DB_SECRET_ARN=$(cd terraform/environments/aws && terraform output -raw database_password_secret_arn)
+DB_PASSWORD=$(aws secretsmanager get-secret-value --secret-id "$DB_SECRET_ARN" --query SecretString --output text | jq -r .password)
+RDS_ENDPOINT=$(cd terraform/environments/aws && terraform output -raw database_endpoint)
 
 PGPASSWORD="$DB_PASSWORD" migrate -path internal/database/postgres/migrations \
   -database "pgx5://cudly@${RDS_ENDPOINT}:5432/cudly?sslmode=require" up
@@ -1079,17 +1109,10 @@ PGPASSWORD="$DB_PASSWORD" migrate -path internal/database/postgres/migrations \
 
 ### Terraform State Lock
 
+Before clearing a lock, confirm no live Terraform or CI run is still holding it; removing an active lock risks state corruption. Follow [`runbooks/terraform-stuck-lock.md`](../runbooks/terraform-stuck-lock.md) for the safe verification and recovery steps (workflow dispatch or S3 `.tflock` removal). For local CLI locks after confirming the owning process is dead:
+
 ```bash
 terraform force-unlock <LOCK_ID>
-```
-
-### CloudFront Returns 403
-
-S3 bucket is empty. Deploy frontend or add a placeholder:
-
-```bash
-S3_BUCKET=$(terraform output -raw frontend_bucket)
-echo "<h1>CUDly</h1>" | aws s3 cp - "s3://${S3_BUCKET}/index.html"
 ```
 
 ### Fargate Tasks Not Starting
