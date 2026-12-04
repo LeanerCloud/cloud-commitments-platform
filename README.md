@@ -31,6 +31,11 @@ The dashboard is experimental. It shows recommendations, laddering, execution hi
 
 Per-account service overrides are available from **Settings -> Accounts**. Expand an account, open **Service overrides**, select a provider and service, set term, payment, coverage, or enabled, and save. Blank fields inherit the global purchasing defaults. The same settings are available through `PUT /api/accounts/{id}/service-overrides/{provider}/{service}`.
 
+### Opportunities and dashboard metrics
+
+- **AWS EC2 Reserved Instance recommendations:** Opportunities explicitly requests `CONVERTIBLE` EC2 RI offerings from AWS Cost Explorer to match CUDly's default Convertible EC2 RI purchase path. Figures therefore differ from the AWS Cost Explorer console's default Standard RI view.
+- **Dashboard YTD Savings:** The YTD Savings tile (`ytd_savings`) is an estimate rather than Cost Explorer realised savings. For each active commitment (excluding legacy-estimate rows), it multiplies the purchase-time monthly estimated savings by the number of complete calendar months elapsed since January 1 UTC or the purchase date, whichever is later.
+
 ## Owned directories
 
 - `cmd/server` contains the HTTP server entry point.

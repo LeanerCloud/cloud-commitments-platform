@@ -4,14 +4,13 @@ Comprehensive monitoring infrastructure for CUDly across AWS, GCP, and Azure clo
 
 ## Overview
 
-These Terraform modules provide complete observability solutions including:
+These Terraform modules provide observability infrastructure including:
 
-- **Dashboards** - Visual representation of key metrics
-- **Alerts** - Proactive notifications for critical issues
-- **Log aggregation** - Centralized log collection and analysis
-- **Distributed tracing** - Request flow across services
-- **Health checks** - Service availability monitoring
-- **Custom metrics** - Application-specific business metrics
+- **Dashboards** - Visual representation of platform and database metrics
+- **Alerts** - Proactive notifications for compute, database, and application failure markers
+- **Log aggregation and filters** - Log metric filters, log sinks, and saved queries
+- **Health checks** - External `/health` availability checks (GCP and Azure)
+- **Optional X-Ray sampling rule** - AWS sampling rule only (`enable_xray = false` by default; the Go binary does not ship the X-Ray SDK)
 
 ---
 
@@ -21,15 +20,18 @@ These Terraform modules provide complete observability solutions including:
 
 ### Features
 
-- **SNS Topics** - Email and Slack notifications with KMS encryption
-- **CloudWatch Dashboard** - Unified view of Lambda/Fargate, Database, and Application metrics
+- **SNS Topics** - Email and optional Slack webhook notifications, with optional KMS encryption (`enable_sns_encryption = true`, default `false`)
+- **CloudWatch Dashboard** - Unified view of Lambda/Fargate, RDS, and log error widgets
 - **CloudWatch Alarms** - Automated alerts for:
-  - Lambda errors, throttles, duration
-  - Database CPU, connections, serverless capacity
-  - Application errors (log-based metrics)
-- **Log Metric Filters** - Extract metrics from application logs
-- **X-Ray Tracing** - Distributed request tracing
-- **CloudWatch Insights Queries** - Pre-built queries for troubleshooting
+  - Lambda errors, throttles, duration (when `compute_platform = "lambda"`)
+  - RDS PostgreSQL instance CPU and connections (`aws_db_instance`)
+  - Application errors (`[ERROR]` log metric filter)
+  - Failure markers (`failure_alerts.tf`): `purchase_execution_failed` and `scheduled_task_failed`
+  - Optional ladder notice/settle failure alarm (`ladder_alerts.tf`, when `enable_ladder_failure_alarm = true`)
+- **Log Metric Filters** - Extract error counts and failure-marker counts from the compute log group
+- **Optional X-Ray Sampling Rule** - Creates `aws_xray_sampling_rule` when `enable_xray = true` (default `false`); does not enable active Lambda tracing or bundle the X-Ray SDK
+- **Optional Security Services** - GuardDuty (`enable_guardduty`) and Security Hub (`enable_security_hub`), both `false` by default
+- **CloudWatch Insights Queries** - Pre-built saved queries (`errors-by-type`, `slow-requests`, `request-volume`)
 
 ### Usage
 
@@ -37,30 +39,30 @@ These Terraform modules provide complete observability solutions including:
 module "monitoring" {
   source = "../../modules/monitoring/aws"
 
-  stack_name         = "cudly-prod"
-  environment        = "prod"
-  aws_region         = "us-east-1"
-  compute_platform   = "lambda" # or "fargate"
+  stack_name       = local.stack_name
+  environment      = "prod"
+  aws_region       = "us-east-1"
+  compute_platform = "lambda" # or "fargate"
 
   # Lambda configuration (if compute_platform is lambda)
-  function_name = "cudly-prod-api"
+  function_name = module.compute_lambda[0].function_name
 
-  # Database configuration
+  # Database and log group (Lambda uses name_prefix "/aws/lambda/<stack>-api-")
   db_instance_identifier = module.database.instance_identifier
-  log_group_name = "/aws/lambda/cudly-prod-api"
+  log_group_name         = module.compute_lambda[0].log_group_name
 
   # Alert destinations
   alert_email_addresses = ["ops@example.com", "oncall@example.com"]
   slack_webhook_url     = var.slack_webhook_url
 
   # Optional: Customize thresholds
-  lambda_error_threshold = 10
+  lambda_error_threshold    = 10
   lambda_duration_threshold = 10000 # ms
-  db_cpu_threshold = 80
-  db_connection_threshold = 80
+  db_cpu_threshold          = 80
+  db_connection_threshold   = 80
 
-  # Optional: X-Ray configuration
-  enable_xray = true
+  # Optional: X-Ray sampling rule only (default false)
+  enable_xray        = false
   xray_sampling_rate = 0.1
 
   tags = {
@@ -83,12 +85,13 @@ output "dashboard_name" {
   value = module.monitoring.dashboard_name
 }
 
-# All alarm ARNs
+# Key alarm ARNs
 output "alarm_arns" {
   value = {
-    lambda_errors     = module.monitoring.lambda_errors_alarm_arn
-    db_cpu            = module.monitoring.db_cpu_alarm_arn
+    lambda_errors      = module.monitoring.lambda_errors_alarm_arn
+    db_cpu             = module.monitoring.db_cpu_alarm_arn
     application_errors = module.monitoring.application_errors_alarm_arn
+    failure_alarms     = module.monitoring.failure_alarm_arns
   }
 }
 ```
@@ -97,13 +100,15 @@ output "alarm_arns" {
 
 | Alarm | Threshold | Evaluation Period | Action |
 |-------|-----------|-------------------|--------|
-| Lambda Errors | 10 errors | 5 minutes (2 periods) | SNS notification |
-| Lambda Throttles | 10 throttles | 5 minutes (1 period) | SNS notification |
-| Lambda Duration | 10 seconds avg | 5 minutes (2 periods) | SNS notification |
-| DB CPU | 80% | 5 minutes (2 periods) | SNS notification |
-| DB Connections | 80 connections | 5 minutes (2 periods) | SNS notification |
-| DB Capacity | 1.5 ACU (75% of max) | 15 minutes (3 periods) | SNS notification |
-| Application Errors | 20 errors | 5 minutes (1 period) | SNS notification |
+| Lambda Errors | > 10 errors (`lambda_error_threshold`) | 5 minutes (2 periods) | SNS notification |
+| Lambda Throttles | > 10 throttles | 5 minutes (1 period) | SNS notification |
+| Lambda Duration | > 10 seconds avg (`lambda_duration_threshold`) | 5 minutes (2 periods) | SNS notification |
+| DB CPU | > 80% (`db_cpu_threshold`) | 5 minutes (2 periods) | SNS notification |
+| DB Connections | > 80 connections (`db_connection_threshold`) | 5 minutes (2 periods) | SNS notification |
+| Application Errors | > 20 `[ERROR]` lines (`app_error_threshold`) | 5 minutes (1 period) | SNS notification |
+| Purchase Execution Failed | > 0 `purchase_execution_failed` log lines | 5 minutes (1 period) | SNS notification |
+| Scheduled Task Failed | > 0 `scheduled_task_failed` log lines | 5 minutes (1 period) | SNS notification |
+| Ladder Failure (opt-in) | > 0 matching lines (`enable_ladder_failure_alarm = true`) | 5 minutes (1 period) | SNS notification |
 
 ### CloudWatch Insights Queries
 
@@ -160,16 +165,15 @@ fields @timestamp
 module "monitoring" {
   source = "../../modules/monitoring/gcp"
 
-  project_id     = var.project_id
-  service_name   = "cudly-prod"
-  environment    = "prod"
-  region         = "us-central1"
+  project_id   = var.project_id
+  service_name = one(module.compute_cloud_run[*].service_name)
+  environment  = "prod"
 
-  # Database configuration
-  db_instance_id = module.database.instance_id
+  # Database configuration (see terraform/environments/gcp/monitoring.tf)
+  db_instance_id = module.database.instance_name
 
-  # Service URL for uptime checks
-  service_url = module.compute.service_url
+  # Service host for uptime checks (strip scheme and trailing slash for uptime_url)
+  service_url = trimsuffix(trimprefix(one(module.compute_cloud_run[*].service_uri), "https://"), "/")
 
   # Alert destinations
   alert_email_addresses = ["ops@example.com"]
@@ -227,6 +231,8 @@ output "alert_policies" {
 | DB High CPU | 80% | 5 minutes | Notification |
 | DB High Connections | 80 connections | 5 minutes | Notification |
 | Application Errors | 10/min | 5 minutes | Notification |
+| Purchase Execution Failed | > 0 `purchase_execution_failed` log lines | Immediate (5 min alignment) | Notification |
+| Scheduled Task Failed | > 0 `scheduled_task_failed` log lines | Immediate (5 min alignment) | Notification |
 | Service Unavailable | Health check fails | 3 minutes | Notification |
 
 ### Uptime Check
@@ -234,11 +240,9 @@ output "alert_policies" {
 The module creates an uptime check that:
 
 - Sends HTTPS GET requests to `/health` endpoint
-- Checks from 3 locations: Texas, Illinois, California
-- Runs every 60 seconds
-- Expects HTTP 200 status
-- Expects response body to contain "healthy"
-- Alerts if 2 or more locations fail
+- Runs every 60 seconds (10s timeout) from default Cloud Monitoring probe locations
+- Expects HTTP 200 status and JSONPath `$.status` exact match `"healthy"`
+- Alerts (`service_unavailable`) after 180 seconds (3 minutes) of failing checks
 
 ---
 
@@ -271,15 +275,15 @@ module "monitoring" {
   location            = "eastus"
   resource_group_name = azurerm_resource_group.main.name
 
-  # Resource IDs
-  container_app_id = module.compute.container_app_id
+  # Resource IDs (see terraform/environments/azure/monitoring.tf)
+  container_app_id = one(module.compute_container_apps[*].container_app_id)
   db_server_id     = module.database.server_id
 
   # Workspace holding the Container Apps console logs; the failure alerts query it
   app_log_analytics_workspace_id = module.networking.log_analytics_workspace_id
 
   # Application URL for availability tests
-  app_url = module.compute.app_url
+  app_url = one(module.compute_container_apps[*].container_app_url)
 
   # Alert destinations
   alert_email_addresses = ["ops@example.com"]
@@ -346,6 +350,8 @@ output "alerts" {
 | DB High Memory | 85% | 5 min | 5 min | 2 (Warning) |
 | DB High Connections | 80 connections | 5 min | 5 min | 2 (Warning) |
 | Application Errors | 20 errors | 5 min | 5 min | 2 (Warning) |
+| Purchase Execution Failed | > 0 `purchase_execution_failed` lines in `ContainerAppConsoleLogs_CL` | 5 min | 5 min | 1 (Error) |
+| Scheduled Task Failed | > 0 `scheduled_task_failed` lines in `ContainerAppConsoleLogs_CL` | 5 min | 5 min | 1 (Error) |
 | Service Unavailable | 2 location failures | 5 min | 1 min | 1 (Error) |
 
 ### Availability Test
@@ -423,166 +429,28 @@ module "monitoring" {
 
 ### Multi-Environment Setup
 
-Use Terraform workspaces or separate directories:
-
-**terraform/environments/aws/prod/main.tf:**
+The AWS environment uses a single root (`terraform/environments/aws/monitoring.tf`) controlled by per-profile variables and secrets:
 
 ```hcl
-module "monitoring" {
-  source = "../../../modules/monitoring/aws"
-
-  stack_name   = "cudly-prod"
-  environment  = "prod"
-
-  alert_email_addresses = [
-    "ops@example.com",
-    "oncall@example.com"
-  ]
-  slack_webhook_url = var.slack_webhook_url_prod
-
-  # Production thresholds (stricter)
-  lambda_error_threshold = 5
-  lambda_duration_threshold = 5000
-  db_cpu_threshold = 70
-}
+# In your environment tfvars (for example terraform/profiles/aws/prod.tfvars)
+enable_monitoring           = true
+enable_ladder_failure_alarm = false # enable once ladder schedules are active
 ```
 
-**terraform/environments/aws/dev/main.tf:**
-
-```hcl
-module "monitoring" {
-  source = "../../../modules/monitoring/aws"
-
-  stack_name   = "cudly-dev"
-  environment  = "dev"
-
-  alert_email_addresses = ["dev-team@example.com"]
-
-  # Development thresholds (more lenient)
-  lambda_error_threshold = 20
-  lambda_duration_threshold = 15000
-  db_cpu_threshold = 90
-
-  # Disable X-Ray in dev to save costs
-  enable_xray = false
-}
-```
+Pass comma-separated recipients through the `ALERT_EMAILS` secret (wired to `var.alert_emails`). Monitoring is off by default (`enable_monitoring = false`) because enabling it requires the SNS, CloudWatch dashboard, and Logs permissions provisioned by `terraform/environments/aws/ci-cd-permissions/`.
 
 ---
 
-## Integrating with Application Code
+## Application Telemetry Contract
 
-### AWS CloudWatch (Go)
+CUDly does **not** bundle the AWS X-Ray SDK, `cloudwatch.PutMetricData`, `cloud.google.com/go/logging`, or the Azure Application Insights Go SDK. Instead, the server writes plain-text logs to stdout/stderr and exposes `/health` for uptime checks:
 
-**Send custom metrics:**
-
-```go
-import (
-    "github.com/aws/aws-sdk-go-v2/service/cloudwatch"
-    "github.com/aws/aws-sdk-go-v2/service/cloudwatch/types"
-)
-
-func recordSavingsGenerated(ctx context.Context, amount float64) error {
-    _, err := cloudwatchClient.PutMetricData(ctx, &cloudwatch.PutMetricDataInput{
-        Namespace: aws.String("CUDly"),
-        MetricData: []types.MetricDatum{
-            {
-                MetricName: aws.String("SavingsGenerated"),
-                Value:      aws.Float64(amount),
-                Unit:       types.StandardUnitNone,
-                Timestamp:  aws.Time(time.Now()),
-            },
-        },
-    })
-    return err
-}
-```
-
-**Enable X-Ray tracing:**
-
-```go
-import (
-    "github.com/aws/aws-xray-sdk-go/xray"
-)
-
-func main() {
-    // Wrap HTTP client
-    http.DefaultClient = xray.Client(http.DefaultClient)
-
-    // Trace segments
-    ctx, seg := xray.BeginSegment(context.Background(), "fetch-recommendations")
-    defer seg.Close(nil)
-
-    // Trace subsegments
-    ctx, subseg := xray.BeginSubsegment(ctx, "database-query")
-    results, err := db.Query(ctx, query)
-    subseg.Close(err)
-}
-```
-
-### GCP Cloud Logging (Go)
-
-**Structured logging:**
-
-```go
-import (
-    "cloud.google.com/go/logging"
-)
-
-func setupLogging(ctx context.Context, projectID string) (*logging.Client, error) {
-    client, err := logging.NewClient(ctx, projectID)
-    if err != nil {
-        return nil, err
-    }
-
-    logger := client.Logger("cudly-app")
-
-    // Log with severity and structured fields
-    logger.Log(logging.Entry{
-        Severity: logging.Error,
-        Payload: map[string]interface{}{
-            "message":    "Failed to fetch recommendations",
-            "error":      err.Error(),
-            "account_id": accountID,
-        },
-    })
-
-    return client, nil
-}
-```
-
-### Azure Application Insights (Go)
-
-**Initialize Application Insights:**
-
-```go
-import (
-    "github.com/microsoft/ApplicationInsights-Go/appinsights"
-)
-
-func setupAppInsights(connectionString string) appinsights.TelemetryClient {
-    config := appinsights.NewTelemetryConfiguration(connectionString)
-    client := appinsights.NewTelemetryClientFromConfig(config)
-
-    // Track custom events
-    client.TrackEvent("PurchaseExecuted")
-
-    // Track custom metrics
-    client.TrackMetric("SavingsGenerated", 1250.00)
-
-    // Track dependencies
-    dependency := appinsights.NewRemoteDependencyTelemetry(
-        "PostgreSQL",
-        "Database",
-        "query-recommendations",
-        true,
-    )
-    dependency.Duration = time.Since(start)
-    client.Track(dependency)
-
-    return client
-}
-```
+- **Error logs:** lines containing `[ERROR]` drive the AWS `ErrorCount` metric filter.
+- **Failure markers (all three clouds):** the Go server emits stable marker tokens checked by `terraform/modules/monitoring/log_marker_contract_test.go`:
+  - `purchase_execution_failed` (`internal/purchase/failure_notify.go`)
+  - `scheduled_task_failed` (`internal/server/scheduled_tasks.go`)
+- **Health checks:** `/health` returns HTTP 200 with JSON `{"status":"healthy", ...}` when stores are healthy and `"degraded"` otherwise.
+- **Unemitted legacy widgets/metrics:** the CloudWatch/GCP dashboard widgets for `RecommendationsFetched`, `PurchasesExecuted`, and `SavingsGenerated`, the AWS `aws_xray_sampling_rule`, and the Azure Application Insights `traces`/`exceptions` queries are provisioned in Terraform as placeholders, but the current Go binary does not emit those structured fields or SDK telemetry. On Azure, the failure-marker alerts query `ContainerAppConsoleLogs_CL` in `app_log_analytics_workspace_id` directly.
 
 ---
 
@@ -604,9 +472,7 @@ func setupAppInsights(connectionString string) appinsights.TelemetryClient {
 
 **X-Ray not showing traces:**
 
-- Verify X-Ray SDK is imported in application
-- Check Lambda environment has `AWS_XRAY_TRACING_NAME` set
-- Review X-Ray sampling rate (default: 10%)
+- `enable_xray = true` only provisions an `aws_xray_sampling_rule`. Capturing traces additionally requires instrumenting the Go service with an X-Ray/OTel exporter and enabling active tracing on the Lambda function.
 
 ### GCP Cloud Monitoring
 
@@ -618,9 +484,8 @@ func setupAppInsights(connectionString string) appinsights.TelemetryClient {
 
 **Log-based metrics not working:**
 
-- Verify log filter matches log structure
-- Check Logs Explorer with same filter
-- Ensure logs have required JSON fields
+- Verify the log filter matches Cloud Run plain-text stderr/stdout logs (`textPayload`, `severity >= ERROR`, or the `purchase_execution_failed` / `scheduled_task_failed` marker tokens)
+- Check Logs Explorer with the same filter
 
 **Uptime check failing:**
 
@@ -630,12 +495,10 @@ func setupAppInsights(connectionString string) appinsights.TelemetryClient {
 
 ### Azure Application Insights
 
-**No telemetry data:**
+**No telemetry data in Application Insights:**
 
-- Verify Application Insights connection string is set in app
-- Check instrumentation key is correct
-- Review Application Insights Live Metrics Stream
-- Verify app has internet access to Azure endpoints
+- The current Go server does not emit Application Insights SDK telemetry; Container Apps console logs go to `ContainerAppConsoleLogs_CL` in `app_log_analytics_workspace_id`, which backs the `purchase-failed` and `scheduled-task-failed` alerts.
+- Platform metrics (Container App CPU/memory, PostgreSQL CPU/memory/connections) and availability tests work without SDK instrumentation.
 
 **Alerts not sending notifications:**
 
@@ -661,12 +524,10 @@ func setupAppInsights(connectionString string) appinsights.TelemetryClient {
 |----------|---------------------------|
 | CloudWatch Logs (5 GB ingestion) | $2.50 |
 | CloudWatch Logs (5 GB storage) | $0.25 |
-| CloudWatch Metrics (50 custom) | $15.00 |
-| CloudWatch Alarms (10 alarms) | $1.00 |
+| CloudWatch Alarms (~8-9 alarms) | ~$0.90 |
 | CloudWatch Dashboard | $3.00 |
-| X-Ray (1M traces, 10% sampling) | $5.00 |
 | SNS (1000 notifications) | $0.50 |
-| **Total** | **~$27.25** |
+| **Total (default config)** | **~$7.15** |
 
 **Cost savings tips:**
 

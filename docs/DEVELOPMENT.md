@@ -129,19 +129,19 @@ Configured in docker-compose.yml:
 
 ### Multi-Account Credential Encryption
 
-CUDly encrypts stored cloud account credentials with AES-256-GCM. The encryption key must be provided via one of:
+CUDly encrypts stored cloud account credentials with AES-256-GCM. Provide the encryption key via one of:
 
-- **Local dev** — set `CREDENTIAL_ENCRYPTION_KEY` to a 64-character hex string (32 bytes):
+- **Local dev:** set `CREDENTIAL_ENCRYPTION_KEY` to a 64-character hex string (32 bytes):
 
   ```bash
   export CREDENTIAL_ENCRYPTION_KEY=$(openssl rand -hex 32)
   ```
 
-  Add this to your `docker-compose.yml` or `.env` file for local use.
+  Add this to your `docker-compose.yml` or `.env` file for local use, or set `CREDENTIAL_ENCRYPTION_ALLOW_DEV_KEY=1` to opt into the all-zero dev key (already set in `docker-compose.yml`).
 
-- **Production (AWS Lambda)** — set `CREDENTIAL_ENCRYPTION_KEY_SECRET_ARN` to the ARN of an AWS Secrets Manager secret whose value is the 64-char hex key. Terraform creates this secret automatically when `create_credential_encryption_key = true` is set in `secrets.tf`. See [Deployment Guide](DEPLOYMENT.md#multi-account-credential-encryption) and `specs/multi-account-execution/iac.md` for details.
+- **Production (AWS Lambda / Fargate):** set `CREDENTIAL_ENCRYPTION_KEY_SECRET_ARN` to the ARN of an AWS Secrets Manager secret whose value is the 64-char hex key. Terraform creates this secret automatically when `create_credential_encryption_key = true` is set in `terraform/environments/aws/secrets.tf`. See [Deployment Guide](DEPLOYMENT.md#multi-account-credential-encryption) for details.
 
-If neither variable is set, the application falls back to an insecure dev key and logs a warning. **Never use the dev key in production.**
+If no key variable is set, startup fails unless `CREDENTIAL_ENCRYPTION_ALLOW_DEV_KEY=1` is explicitly set (which enables the insecure all-zero dev key and logs a warning). **Never set `CREDENTIAL_ENCRYPTION_ALLOW_DEV_KEY=1` in production.**
 
 ### Application
 
@@ -388,7 +388,7 @@ npx jest --coverage
 
 `npm run test:random` runs the order-independent test families under fixed `--randomize` seeds (CI runs it); add a family to `FAMILIES` in `scripts/frontend-test-random.sh` once its tests are order-independent.
 
-The frontend builds to `frontend/dist/` and is deployed to CDN (CloudFront/Azure CDN/Cloud CDN) as static files.
+The frontend builds to `frontend/dist/` and is bundled into the container image at `/app/static` (served directly by the application, with optional CDN fronting via `enable_cdn = true`).
 
 ---
 
@@ -433,6 +433,8 @@ docker-compose up --build -d
 
 ## Testing with Real AWS Credentials
 
+`Dockerfile.dev` runs as the non-root `devuser` account (home directory `/home/devuser`), so mount `~/.aws` into `/home/devuser/.aws`:
+
 ```bash
 # Option 1: Mount AWS credentials
 # In docker-compose.yml:
@@ -440,7 +442,7 @@ docker-compose up --build -d
 #     environment:
 #       SECRET_PROVIDER: aws
 #     volumes:
-#       - ~/.aws:/root/.aws:ro
+#       - ~/.aws:/home/devuser/.aws:ro
 
 # Option 2: Environment variables
 export AWS_ACCESS_KEY_ID=xxx
@@ -452,15 +454,29 @@ docker-compose restart app
 
 ## Production-Like Testing
 
+Start the local PostgreSQL container first (`docker-compose up -d postgres`), then run the production image on its Compose network with the required local-dev overrides (SSL disabled for local Postgres, env-backed admin secret, explicit dev encryption key opt-in, email disabled, and scheduled-task auth disabled):
+
 ```bash
 # Build production image
 docker build -t cudly:latest .
 
+# Find the Compose network name (typically <repo-dir>_cudly-network)
+NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' cudly-postgres)
+
 # Run with PostgreSQL
 docker run --rm \
-  --network cudly_cudly-network \
+  --network "$NETWORK" \
   -e DB_HOST=postgres \
   -e DB_PASSWORD=cudly_local_dev \
+  -e DB_SSL_MODE=disable \
+  -e DB_AUTO_MIGRATE=true \
+  -e SECRET_PROVIDER=env \
+  -e ADMIN_EMAIL=admin@cudly.local \
+  -e ADMIN_PASSWORD_SECRET=ADMIN_PASSWORD_DEV \
+  -e ADMIN_PASSWORD_DEV="LocalDev!Pass123" \
+  -e CREDENTIAL_ENCRYPTION_ALLOW_DEV_KEY=1 \
+  -e EMAIL_ENABLED=false \
+  -e SCHEDULED_TASK_AUTH_MODE=disabled \
   -e RUNTIME_MODE=http \
   -p 8080:8080 \
   cudly:latest
