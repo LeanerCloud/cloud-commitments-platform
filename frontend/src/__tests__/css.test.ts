@@ -9,6 +9,7 @@ describe('CSS Styles', () => {
   let css: string;
   let responsiveCss: string;
   let componentsCss: string;
+  let plansCss: string;
 
   beforeAll(() => {
     // Read all CSS files from the styles directory
@@ -19,6 +20,7 @@ describe('CSS Styles', () => {
     css = cssFiles.join('\n');
     responsiveCss = fs.readFileSync(path.join(stylesDir, 'responsive.css'), 'utf8');
     componentsCss = fs.readdirSync(stylesDir).filter((f) => /^components.*\.css$/.test(f)).sort().map((f) => fs.readFileSync(path.join(stylesDir, f), 'utf8')).join('\n');
+    plansCss = fs.readFileSync(path.join(stylesDir, 'plans.css'), 'utf8');
   });
 
   describe('Required CSS Rules', () => {
@@ -291,6 +293,14 @@ describe('CSS Styles', () => {
 
     test('has ramp-option styles', () => {
       expect(css).toMatch(/\.ramp-option\s*\{/);
+    });
+
+    test('gives the checked ramp-option a Highlight outline in forced-colors mode', () => {
+      const blocks = [...plansCss.matchAll(/@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}/g)].map(m => m[1] ?? '');
+      const rule = blocks.map(b => b.match(/\.ramp-option:has\(input:checked\)\s*\{([^}]*)\}/)?.[1]).find(Boolean);
+      expect(rule).toBeDefined();
+      expect(rule).toMatch(/outline:\s*3px\s+solid\s+Highlight\b/);
+      expect(rule).toMatch(/outline-offset:\s*2px\b/);
     });
   });
 
