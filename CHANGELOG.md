@@ -193,6 +193,11 @@ are the full record until the next release.
 
 ### Fixed
 
+- AWS recommendation collection now passes the configured
+  `recommendations_lookback_days` setting (defaulting to 7 days when unset) to
+  the AWS Cost Explorer recommendations client before each full sweep across
+  ambient and multi-account paths, instead of always sweeping with a 7-day
+  lookback and only applying the configured window on the empty-sweep fallback.
 - Account constraints on user API key permissions are now enforced across all
   account-scoped endpoints (including history, inventory, and plans). Account
   scope resolution now intersects the owning user's group account scope with the

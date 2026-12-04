@@ -7,20 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/provider"
-	awsprovider "github.com/LeanerCloud/cloud-commitments-go/providers/aws"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/database/postgres/testhelpers"
-	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -45,148 +40,6 @@ func (b *lockedBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.String()
-}
-
-type completenessHTTP struct {
-	resourceType string
-	spMode       string
-	spFallback   string
-	accounts     []any
-	details      []string
-	fallback     []string
-	requests     []completenessRequest
-	mu           sync.Mutex
-	rdsCalls     atomic.Int32
-	unexpected   atomic.Int32
-	failScope    bool
-}
-
-type completenessRequest struct {
-	Operation            string
-	Service              string
-	LookbackPeriodInDays string
-	TermInYears          string
-	PaymentOption        string
-	SavingsPlansType     string
-	NextPageToken        string
-	AccountScope         string
-}
-
-func (f *completenessHTTP) Do(req *http.Request) (*http.Response, error) {
-	var input completenessRequest
-	if err := json.NewDecoder(req.Body).Decode(&input); err != nil {
-		return nil, err
-	}
-	input.Operation = req.Header.Get("X-Amz-Target")
-	f.mu.Lock()
-	f.requests = append(f.requests, input)
-	f.mu.Unlock()
-	body := any(map[string]any{})
-	status := http.StatusOK
-	switch req.Header.Get("X-Amz-Target") {
-	case "AWSInsightsIndexService.GetReservationPurchaseRecommendation":
-		allowed := map[string]bool{
-			"Amazon Elastic Compute Cloud - Compute": true, "Amazon Relational Database Service": true,
-			"Amazon ElastiCache": true, "Amazon OpenSearch Service": true, "Amazon Redshift": true, "Amazon MemoryDB Service": true,
-		}
-		if !allowed[input.Service] {
-			f.unexpected.Add(1)
-			return nil, fmt.Errorf("invalid Cost Explorer Service %q", input.Service)
-		}
-		details := []any{}
-		if input.Service == "Amazon Relational Database Service" {
-			call := f.rdsCalls.Add(1)
-			quantities := f.details
-			if input.LookbackPeriodInDays == "THIRTY_DAYS" {
-				quantities = f.fallback
-			}
-			for i, quantity := range quantities {
-				detail := map[string]any{
-					"RecommendedNumberOfInstancesToPurchase": quantity,
-					"EstimatedMonthlySavingsAmount":          "10", "EstimatedMonthlyOnDemandCost": "30",
-					"InstanceDetails": map[string]any{"RDSInstanceDetails": map[string]any{
-						"InstanceType": f.resourceType, "Region": "us-east-1", "DeploymentOption": "Single-AZ",
-					}},
-				}
-				if i < len(f.accounts) {
-					detail["AccountId"] = f.accounts[i]
-				}
-				details = append(details, detail)
-			}
-			if f.failScope && call == 1 {
-				status = http.StatusBadRequest
-			}
-		}
-		body = map[string]any{"Recommendations": []any{map[string]any{"RecommendationDetails": details}}}
-	case "AWSInsightsIndexService.GetSavingsPlansPurchaseRecommendation":
-		body, status = f.savingsPlansResponse(input)
-	case "AWSInsightsIndexService.GetReservationCoverage":
-	default:
-		f.unexpected.Add(1)
-		return nil, fmt.Errorf("unexpected AWS operation %s", req.Header.Get("X-Amz-Target"))
-	}
-	if status != http.StatusOK {
-		body = map[string]any{"__type": "AccessDeniedException", "message": "synthetic scope failure"}
-	}
-	raw, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/x-amz-json-1.1"}},
-		Body: io.NopCloser(strings.NewReader(string(raw))), Request: req}, nil
-}
-
-func (f *completenessHTTP) savingsPlansResponse(input completenessRequest) (any, int) {
-	mode := f.spMode
-	if input.LookbackPeriodInDays == "THIRTY_DAYS" {
-		mode = f.spFallback
-	}
-	if mode == "failed type" && input.SavingsPlansType == "DATABASE_SP" ||
-		mode == "late page" && input.NextPageToken == "next" {
-		return nil, http.StatusBadRequest
-	}
-	details := []any{}
-	if mode != "" && mode != "empty" {
-		commitments := []string{"2"}
-		if mode == "invalid" {
-			commitments = []string{"invalid"}
-		} else if mode == "mixed" && input.SavingsPlansType == "COMPUTE_SP" {
-			commitments = append(commitments, "invalid")
-		}
-		for _, commitment := range commitments {
-			detail := map[string]any{"HourlyCommitmentToPurchase": commitment,
-				"EstimatedMonthlySavingsAmount": "10", "UpfrontCost": "3",
-				"CurrentAverageHourlyOnDemandSpend": "4", "EstimatedSavingsPercentage": "25"}
-			if input.SavingsPlansType == "EC2_INSTANCE_SP" {
-				detail["SavingsPlansDetails"] = map[string]any{"InstanceFamily": "m5", "Region": "us-east-1"}
-			}
-			details = append(details, detail)
-		}
-	}
-	body := map[string]any{"SavingsPlansPurchaseRecommendation": map[string]any{
-		"SavingsPlansPurchaseRecommendationDetails": details}}
-	if mode == "late page" && input.SavingsPlansType == "COMPUTE_SP" {
-		body["NextPageToken"] = "next"
-	}
-	return body, http.StatusOK
-}
-
-func completenessProvider(t *testing.T, fixture *completenessHTTP) *MockProvider {
-	t.Helper()
-	client := awsprovider.NewRecommendationsClient(aws.Config{
-		Region: "us-east-1", HTTPClient: spCoverageGuard{fixture}, Retryer: func() aws.Retryer { return aws.NopRetryer{} },
-		Credentials: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
-			return aws.Credentials{AccessKeyID: "synthetic", SecretAccessKey: "synthetic"}, nil
-		}),
-	})
-	prov := new(MockProvider)
-	prov.On("GetRecommendationsClient", mock.Anything).Return(client, nil).Once()
-	t.Cleanup(func() {
-		prov.AssertExpectations(t)
-		require.Zero(t, fixture.unexpected.Load())
-		require.Positive(t, fixture.rdsCalls.Load())
-	})
-	return prov
 }
 
 func TestAWSRecommendationCompletenessPersistence(t *testing.T) {
@@ -346,13 +199,23 @@ func TestAWSRecommendationCompletenessPersistence(t *testing.T) {
 					}
 				}
 			}
+			wantLookback := "SEVEN_DAYS"
+			if globalCfg != nil {
+				wantLookback = "THIRTY_DAYS"
+			}
 			fallbackServices := []string{}
+			seen := map[string]int{}
 			for _, request := range fixture.requests {
 				if request.Operation == "AWSInsightsIndexService.GetReservationCoverage" {
 					continue
 				}
-				require.Contains(t, []string{"SEVEN_DAYS", "THIRTY_DAYS"}, request.LookbackPeriodInDays)
-				if request.LookbackPeriodInDays == "SEVEN_DAYS" {
+				require.Equal(t, wantLookback, request.LookbackPeriodInDays)
+				if request.NextPageToken != "" {
+					continue
+				}
+				key := completenessRequestKey(request)
+				seen[key]++
+				if seen[key] == 1 {
 					continue
 				}
 				require.Equal(t, "ONE_YEAR", request.TermInYears)
@@ -464,18 +327,22 @@ func assertSavingsPlansRequests(t *testing.T, requests []completenessRequest, fa
 		require.Equal(t, "LINKED", request.AccountScope)
 		actual = append(actual, strings.Join([]string{request.SavingsPlansType, request.TermInYears, request.PaymentOption, request.LookbackPeriodInDays, request.NextPageToken}, "/"))
 	}
+	wantLookback := "SEVEN_DAYS"
+	if fallback {
+		wantLookback = "THIRTY_DAYS"
+	}
 	expected := []string{}
 	for _, plan := range []string{"COMPUTE_SP", "EC2_INSTANCE_SP", "SAGEMAKER_SP", "DATABASE_SP"} {
 		for _, term := range []string{"ONE_YEAR", "THREE_YEARS"} {
 			for _, payment := range []string{"NO_UPFRONT", "PARTIAL_UPFRONT", "ALL_UPFRONT"} {
-				expected = append(expected, strings.Join([]string{plan, term, payment, "SEVEN_DAYS", ""}, "/"))
+				expected = append(expected, strings.Join([]string{plan, term, payment, wantLookback, ""}, "/"))
 				if latePage && plan == "COMPUTE_SP" {
-					expected = append(expected, strings.Join([]string{plan, term, payment, "SEVEN_DAYS", "next"}, "/"))
+					expected = append(expected, strings.Join([]string{plan, term, payment, wantLookback, "next"}, "/"))
 				}
 			}
 		}
 		if fallback {
-			expected = append(expected, plan+"/ONE_YEAR/NO_UPFRONT/THIRTY_DAYS/")
+			expected = append(expected, plan+"/ONE_YEAR/NO_UPFRONT/"+wantLookback+"/")
 		}
 	}
 	require.ElementsMatch(t, expected, actual)

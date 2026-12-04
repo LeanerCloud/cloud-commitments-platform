@@ -12,7 +12,20 @@ import (
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
 )
 
-// fetchAndConvert is a convenience for the AWS ambient path.
+type lookbackSetter interface {
+	SetRecLookbackPeriod(period string)
+}
+
+func recommendationsLookbackPeriod(globalCfg *config.GlobalConfig) string {
+	lookbackDays := config.DefaultRecommendationsLookbackDays
+	if globalCfg != nil && globalCfg.RecommendationsLookbackDays != 0 {
+		lookbackDays = globalCfg.RecommendationsLookbackDays
+	}
+	return fmt.Sprintf("%dd", lookbackDays)
+}
+
+// fetchAndConvert collects and converts recommendations for an AWS provider
+// (ambient or per-account).
 //
 // The *sweepGap is nil when the sweep covered everything it was asked to; see
 // tolerateIncompleteSweep for why an incomplete one must not authorize
@@ -22,6 +35,10 @@ func (s *Scheduler) fetchAndConvert(ctx context.Context, prov provider.Provider,
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get %s recommendations client: %w", providerName, err)
 	}
+	lookbackPeriod := recommendationsLookbackPeriod(globalCfg)
+	if setter, ok := recClient.(lookbackSetter); ok {
+		setter.SetRecLookbackPeriod(lookbackPeriod)
+	}
 	recs, err := recClient.GetAllRecommendations(ctx)
 	gap, err := tolerateIncompleteSweep(providerName, err)
 	if err != nil {
@@ -29,17 +46,13 @@ func (s *Scheduler) fetchAndConvert(ctx context.Context, prov provider.Provider,
 	}
 	recs = dropForeignZonalEC2(recs, expectedAccount)
 	if len(recs) == 0 && globalCfg != nil {
-		lookbackDays := globalCfg.RecommendationsLookbackDays
-		if lookbackDays == 0 {
-			lookbackDays = config.DefaultRecommendationsLookbackDays
-		}
 		payment := awsRecommendationPayment(globalCfg.DefaultPayment)
 		for _, service := range []common.ServiceType{common.ServiceEC2, common.ServiceRDS, common.ServiceElastiCache, common.ServiceOpenSearch, common.ServiceRedshift, common.ServiceSavingsPlansAll} {
 			params := common.RecommendationParams{
 				Service:        service,
 				Term:           fmt.Sprintf("%dyr", globalCfg.DefaultTerm),
 				PaymentOption:  payment,
-				LookbackPeriod: fmt.Sprintf("%dd", lookbackDays),
+				LookbackPeriod: lookbackPeriod,
 			}
 			fallbackRecs, recErr := recClient.GetRecommendations(ctx, &params)
 			fallbackGap, recErr := tolerateIncompleteSweep(providerName, recErr)
