@@ -235,7 +235,7 @@ func assertFailureEmailBody(t *testing.T, data email.NotificationData, outcomeUn
 	assert.NotContains(t, strings.ToLower(body), "retry")
 	assert.NotContains(t, body, "Failed Purchases")
 	assert.Contains(t, body, "Purchase Outcome Unknown")
-	assert.Contains(t, body, "execution exec-w (plan plan-w)")
+	assert.Contains(t, body, "execution exec-w (ladder plan-w)")
 	assert.Contains(t, body, "Verify each one in the cloud provider's console before buying it again.")
 	assert.Contains(t, body, "Outcome unknown:\n\n- 1x Compute in eastus\n  Service: savingsplans\n")
 }
