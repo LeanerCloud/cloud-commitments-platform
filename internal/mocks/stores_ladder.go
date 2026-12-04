@@ -6,6 +6,7 @@ import (
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/ladder"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
+	"github.com/jackc/pgx/v5"
 )
 
 // GetLadderConfigs mocks the GetLadderConfigs operation.
@@ -59,6 +60,24 @@ func (m *MockConfigStore) UpsertLadderConfig(ctx context.Context, cfg *config.La
 	return v, args.Error(1)
 }
 
+// UpsertLadderConfigTx falls back to UpsertLadderConfig when no expectation is
+// registered so tests that stub UpsertLadderConfig keep observing the write.
+func (m *MockConfigStore) UpsertLadderConfigTx(ctx context.Context, tx pgx.Tx, cfg *config.LadderConfigDB) (*config.LadderConfigDB, error) {
+	m.record("UpsertLadderConfigTx", ctx, tx, cfg)
+	if !isExpected(&m.Mock, "UpsertLadderConfigTx") {
+		return m.UpsertLadderConfig(ctx, cfg)
+	}
+	args := m.Called(ctx, tx, cfg)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	v, ok := args.Get(0).(*config.LadderConfigDB)
+	if !ok {
+		m.reporter.wrongReturnType("UpsertLadderConfigTx", "*config.LadderConfigDB", args.Get(0))
+	}
+	return v, args.Error(1)
+}
+
 // GetLadderSweepCeiling mocks the GetLadderSweepCeiling operation.
 // Returns (nil, nil) when no expectation is registered.
 func (m *MockConfigStore) GetLadderSweepCeiling(ctx context.Context, configID string) (*int64, error) {
@@ -81,6 +100,16 @@ func (m *MockConfigStore) GetLadderSweepCeiling(ctx context.Context, configID st
 func (m *MockConfigStore) SetLadderSweepCeiling(ctx context.Context, configID string, usdPerHr *float64) error {
 	m.record("SetLadderSweepCeiling", ctx, configID, usdPerHr)
 	return m.Called(ctx, configID, usdPerHr).Error(0)
+}
+
+// SetLadderSweepCeilingTx falls back to SetLadderSweepCeiling when no
+// expectation is registered.
+func (m *MockConfigStore) SetLadderSweepCeilingTx(ctx context.Context, tx pgx.Tx, configID string, usdPerHr *float64) error {
+	m.record("SetLadderSweepCeilingTx", ctx, tx, configID, usdPerHr)
+	if !isExpected(&m.Mock, "SetLadderSweepCeilingTx") {
+		return m.SetLadderSweepCeiling(ctx, configID, usdPerHr)
+	}
+	return m.Called(ctx, tx, configID, usdPerHr).Error(0)
 }
 
 // SaveLadderRun mocks the SaveLadderRun operation.

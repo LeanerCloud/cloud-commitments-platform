@@ -168,18 +168,17 @@ func (h *Handler) writeLadderConfig(ctx context.Context, req *events.LambdaFunct
 		return nil, err
 	}
 	want := cfg.MaxHourlyCommitPerSweep
+	if ceilingPresent && (want != nil || storedCeiling != nil) {
+		return h.upsertLadderConfigWithCeiling(ctx, cfg, want)
+	}
 	result, err := h.config.UpsertLadderConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to upsert ladder config: %w", err)
 	}
 	if !ceilingPresent {
-		if err := h.fillLadderCeiling(ctx, result); err != nil {
-			return nil, err
+		if fillErr := h.fillLadderCeiling(ctx, result); fillErr != nil {
+			return nil, fillErr
 		}
-		return result, nil
-	}
-	if err := h.saveLadderCeiling(ctx, result, want, storedCeiling); err != nil {
-		return nil, err
 	}
 	return result, nil
 }

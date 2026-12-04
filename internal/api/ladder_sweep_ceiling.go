@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
+	"github.com/jackc/pgx/v5"
 )
 
 // The per-sweep ceiling lives outside the four ladder_configs queries (see
@@ -77,15 +78,24 @@ func (h *Handler) loadStoredLadderCeiling(ctx context.Context, before *config.La
 	return nil
 }
 
-// saveLadderCeiling persists the requested ceiling after the row upsert. A
-// null that clears nothing is skipped so it works before the migration.
-func (h *Handler) saveLadderCeiling(ctx context.Context, saved *config.LadderConfigDB, want, stored *float64) error {
-	if want == nil && stored == nil {
+// upsertLadderConfigWithCeiling persists the ladder config and its per-sweep
+// ceiling inside one transaction so a ceiling failure leaves the row unchanged.
+func (h *Handler) upsertLadderConfigWithCeiling(ctx context.Context, cfg *config.LadderConfigDB, want *float64) (*config.LadderConfigDB, error) {
+	var result *config.LadderConfigDB
+	err := h.config.WithTx(ctx, func(tx pgx.Tx) error {
+		saved, upsertErr := h.config.UpsertLadderConfigTx(ctx, tx, cfg)
+		if upsertErr != nil {
+			return fmt.Errorf("failed to upsert ladder config: %w", upsertErr)
+		}
+		if ceilErr := h.config.SetLadderSweepCeilingTx(ctx, tx, saved.ID, want); ceilErr != nil {
+			return ladderCeilingUnavailableError(fmt.Errorf("failed to save ladder sweep ceiling: %w", ceilErr))
+		}
+		saved.MaxHourlyCommitPerSweep = want
+		result = saved
 		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	if err := h.config.SetLadderSweepCeiling(ctx, saved.ID, want); err != nil {
-		return ladderCeilingUnavailableError(fmt.Errorf("ladder config saved but its sweep ceiling was not: %w", err))
-	}
-	saved.MaxHourlyCommitPerSweep = want
-	return nil
+	return result, nil
 }

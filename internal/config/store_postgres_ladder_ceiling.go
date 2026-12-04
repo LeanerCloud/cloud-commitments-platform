@@ -46,6 +46,15 @@ func (s *PostgresStore) GetLadderSweepCeiling(ctx context.Context, configID stri
 // clears it. The value must pass the same validation as the per-run cap and is
 // written as an exact decimal built from micro-dollars, never the float.
 func (s *PostgresStore) SetLadderSweepCeiling(ctx context.Context, configID string, usdPerHr *float64) error {
+	return setLadderSweepCeilingWith(ctx, s.db, configID, usdPerHr)
+}
+
+// SetLadderSweepCeilingTx stores the ceiling within the caller's transaction.
+func (s *PostgresStore) SetLadderSweepCeilingTx(ctx context.Context, tx pgx.Tx, configID string, usdPerHr *float64) error {
+	return setLadderSweepCeilingWith(ctx, tx, configID, usdPerHr)
+}
+
+func setLadderSweepCeilingWith(ctx context.Context, q globalConfigExecutor, configID string, usdPerHr *float64) error {
 	var arg *string
 	if usdPerHr != nil {
 		micros, err := ladderHourlyMicros("max_hourly_commit_per_sweep", *usdPerHr)
@@ -55,10 +64,10 @@ func (s *PostgresStore) SetLadderSweepCeiling(ctx context.Context, configID stri
 		exact := fmt.Sprintf("%d.%06d", micros/1_000_000, micros%1_000_000)
 		arg = &exact
 	}
-	if err := requireSweepCeilingSchema(ctx, s.db); err != nil {
+	if err := requireSweepCeilingSchema(ctx, q); err != nil {
 		return err
 	}
-	tag, err := s.db.Exec(ctx,
+	tag, err := q.Exec(ctx,
 		`UPDATE ladder_configs SET max_hourly_commit_per_sweep = $2::text::numeric WHERE id = $1`,
 		configID, arg)
 	if err != nil {

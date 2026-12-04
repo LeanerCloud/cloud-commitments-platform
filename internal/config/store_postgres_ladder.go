@@ -86,6 +86,16 @@ func (s *PostgresStore) GetLadderConfig(ctx context.Context, cloudAccountID, pro
 // Validate() must be called by the API handler before this method; the store
 // does not re-validate to avoid duplicating error messages.
 func (s *PostgresStore) UpsertLadderConfig(ctx context.Context, cfg *LadderConfigDB) (*LadderConfigDB, error) {
+	return upsertLadderConfigWith(ctx, s.db, cfg)
+}
+
+// UpsertLadderConfigTx inserts or updates the per-account ladder configuration
+// within the caller's transaction.
+func (s *PostgresStore) UpsertLadderConfigTx(ctx context.Context, tx pgx.Tx, cfg *LadderConfigDB) (*LadderConfigDB, error) {
+	return upsertLadderConfigWith(ctx, tx, cfg)
+}
+
+func upsertLadderConfigWith(ctx context.Context, q rowQuerier, cfg *LadderConfigDB) (*LadderConfigDB, error) {
 	if cfg.ID == "" {
 		cfg.ID = uuid.New().String()
 	}
@@ -123,7 +133,7 @@ func (s *PostgresStore) UpsertLadderConfig(ctx context.Context, cfg *LadderConfi
 		          ramp_schedule, created_at, updated_at
 	`
 
-	row := s.db.QueryRow(ctx, query,
+	row := q.QueryRow(ctx, query,
 		cfg.ID,
 		cfg.CloudAccountID,
 		cfg.Provider,

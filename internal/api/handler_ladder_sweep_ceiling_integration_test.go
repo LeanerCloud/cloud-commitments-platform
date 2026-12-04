@@ -108,3 +108,18 @@ func TestLadderSweepCeiling_Integration_UnmigratedSchema(t *testing.T) {
 	require.NoError(t, r.put(apgCaller{perms: apgAdminPlus}, ""), "config writes keep working without the key")
 	assert.Nil(t, r.listed(t), "unmigrated schema lists no ceiling")
 }
+
+func TestLadderSweepCeiling_Integration_UnmigratedNewRowRollsBack(t *testing.T) {
+	r := newLadderCeilingRig(t)
+	_, err := r.pg.DB.Pool().Exec(context.Background(), `UPDATE schema_migrations SET version = 164`)
+	require.NoError(t, err)
+
+	err = r.put(apgCaller{perms: apgAdminPlus}, "9")
+	ce, ok := IsClientError(err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, 503, ce.code)
+
+	cfgs, listErr := r.store.GetLadderConfigs(context.Background())
+	require.NoError(t, listErr)
+	assert.Empty(t, cfgs, "failed ceiling write on unmigrated schema must roll back the new ladder config")
+}

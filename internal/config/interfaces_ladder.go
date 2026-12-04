@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/ladder"
+	"github.com/jackc/pgx/v5"
 )
 
 // LadderStore holds the ladder methods of StoreInterface; StoreInterface embeds it.
@@ -15,14 +16,18 @@ type LadderStore interface {
 	// or (nil, nil) when no row exists.
 	// UpsertLadderConfig inserts or updates via the UNIQUE(cloud_account_id, provider)
 	// constraint and returns the persisted row with all DB-stamped fields populated.
+	// UpsertLadderConfigTx is the transactional counterpart for callers pairing
+	// the config write with another mutation in one WithTx block.
 	GetLadderConfigs(ctx context.Context) ([]LadderConfigDB, error)
 	GetLadderConfig(ctx context.Context, cloudAccountID, provider string) (*LadderConfigDB, error)
 	UpsertLadderConfig(ctx context.Context, cfg *LadderConfigDB) (*LadderConfigDB, error)
-	// GetLadderSweepCeiling and SetLadderSweepCeiling read and write the
-	// per-sweep ceiling (store_postgres_ladder_ceiling.go); both return
-	// ErrLadderCeilingUnavailable until the migration is applied.
+	UpsertLadderConfigTx(ctx context.Context, tx pgx.Tx, cfg *LadderConfigDB) (*LadderConfigDB, error)
+	// GetLadderSweepCeiling, SetLadderSweepCeiling and SetLadderSweepCeilingTx
+	// read and write the per-sweep ceiling (store_postgres_ladder_ceiling.go);
+	// all return ErrLadderCeilingUnavailable until the migration is applied.
 	GetLadderSweepCeiling(ctx context.Context, configID string) (*int64, error)
 	SetLadderSweepCeiling(ctx context.Context, configID string, usdPerHr *float64) error
+	SetLadderSweepCeilingTx(ctx context.Context, tx pgx.Tx, configID string, usdPerHr *float64) error
 
 	// Ladder run/tranche persistence (migration 000080/000081, PR-2).
 	//

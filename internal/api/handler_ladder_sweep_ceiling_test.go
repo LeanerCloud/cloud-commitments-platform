@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -249,4 +252,127 @@ func TestLadderSweepCeiling_ResponseReflectsStoredCeiling(t *testing.T) {
 
 	assert.Nil(t, call(lcBody(true, "null"), lcMicros(5_000_000)).MaxHourlyCommitPerSweep, "cleared")
 	assert.Nil(t, call(lcBody(true, ""), nil).MaxHourlyCommitPerSweep, "none stays omitted")
+}
+
+// atomicLadderStore snapshots ladder_configs and its sweep ceiling across
+// WithTx so a failing ceiling write proves whether the handler wrapped both
+// writes in one transaction.
+type atomicLadderStore struct {
+	setErr error
+	*MockConfigStore
+	stored  *config.LadderConfigDB
+	ceiling *int64
+	inTx    bool
+}
+
+func (s *atomicLadderStore) WithTx(_ context.Context, fn func(pgx.Tx) error) error {
+	prevCfg, prevCeiling := clonePtr(s.stored), clonePtr(s.ceiling)
+	s.inTx = true
+	defer func() { s.inTx = false }()
+	if err := fn(nil); err != nil {
+		s.stored, s.ceiling = prevCfg, prevCeiling
+		return err
+	}
+	return nil
+}
+
+func (s *atomicLadderStore) GetLadderConfig(_ context.Context, _, _ string) (*config.LadderConfigDB, error) {
+	return clonePtr(s.stored), nil
+}
+
+func (s *atomicLadderStore) GetLadderSweepCeiling(_ context.Context, _ string) (*int64, error) {
+	return clonePtr(s.ceiling), nil
+}
+
+func (s *atomicLadderStore) UpsertLadderConfig(_ context.Context, cfg *config.LadderConfigDB) (*config.LadderConfigDB, error) {
+	cp := *cfg
+	if cp.ID == "" {
+		cp.ID = "cfg-1"
+	}
+	s.stored = &cp
+	return clonePtr(s.stored), nil
+}
+
+func (s *atomicLadderStore) UpsertLadderConfigTx(ctx context.Context, _ pgx.Tx, cfg *config.LadderConfigDB) (*config.LadderConfigDB, error) {
+	if !s.inTx {
+		return nil, errors.New("UpsertLadderConfigTx called outside WithTx")
+	}
+	return s.UpsertLadderConfig(ctx, cfg)
+}
+
+func (s *atomicLadderStore) SetLadderSweepCeiling(_ context.Context, _ string, usdPerHr *float64) error {
+	if s.setErr != nil {
+		return s.setErr
+	}
+	if usdPerHr == nil {
+		s.ceiling = nil
+		return nil
+	}
+	v := int64(math.Round(*usdPerHr * 1e6))
+	s.ceiling = &v
+	return nil
+}
+
+func (s *atomicLadderStore) SetLadderSweepCeilingTx(ctx context.Context, _ pgx.Tx, id string, usdPerHr *float64) error {
+	if !s.inTx {
+		return errors.New("SetLadderSweepCeilingTx called outside WithTx")
+	}
+	return s.SetLadderSweepCeiling(ctx, id, usdPerHr)
+}
+
+func TestLadderSweepCeiling_AtomicRollbackOnCeilingFailure(t *testing.T) {
+	t.Parallel()
+	granted := apgCaller{perms: apgAdminPlus}
+	dbErr := errors.New("db write failed")
+	initial := lgStored(true, "auto_approve", apgCap(1))
+	initial.TargetCoverage = 50
+	body := func(cov int, ceilingJSON string) string {
+		return fmt.Sprintf(`{"cloud_account_id":"%s","provider":"aws","enabled":true,"mode":"auto_approve","cadence":"daily","target_coverage":%d,"max_hourly_commit_per_run":1,"max_hourly_commit_per_sweep":%s,%s}`,
+			lgAcct, cov, ceilingJSON, ladderValidRamp)
+	}
+	cases := []struct {
+		stored   *config.LadderConfigDB
+		ceiling  *int64
+		setErr   error
+		name     string
+		body     string
+		wantCode int
+	}{
+		{name: "set ceiling failure leaves existing config unchanged", stored: initial, ceiling: lcMicros(5_000_000), setErr: dbErr, body: body(85, "10")},
+		{name: "clear ceiling failure leaves existing config unchanged", stored: initial, ceiling: lcMicros(5_000_000), setErr: dbErr, body: body(75, "null")},
+		{name: "unmigrated schema on new row leaves no config", setErr: config.ErrLadderCeilingUnavailable, body: body(80, "10"), wantCode: 503},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			base := new(MockConfigStore)
+			base.GetCloudAccountFn = func(_ context.Context, id string) (*config.CloudAccount, error) {
+				return &config.CloudAccount{ID: id, Provider: "aws"}, nil
+			}
+			store := &atomicLadderStore{
+				MockConfigStore: base,
+				stored:          clonePtr(tc.stored),
+				ceiling:         clonePtr(tc.ceiling),
+				setErr:          tc.setErr,
+			}
+			h, req := granted.handlerAndReq(base, tc.body)
+			h.config = store
+
+			_, err := h.upsertLadderConfig(context.Background(), req)
+			require.Error(t, err)
+			if tc.wantCode != 0 {
+				ce, ok := IsClientError(err)
+				require.True(t, ok, "expected ClientError, got %v", err)
+				assert.Equal(t, tc.wantCode, ce.code)
+			}
+			if tc.stored == nil {
+				assert.Nil(t, store.stored, "failed ceiling write must not leave a new ladder config persisted")
+			} else {
+				require.NotNil(t, store.stored)
+				assert.Equal(t, tc.stored.TargetCoverage, store.stored.TargetCoverage)
+			}
+			assert.Equal(t, tc.ceiling, store.ceiling)
+		})
+	}
 }
