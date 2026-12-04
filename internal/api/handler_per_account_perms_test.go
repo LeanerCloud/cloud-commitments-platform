@@ -680,27 +680,38 @@ func TestPerAccountPerms_ExecutePurchase_UnattributedRecRejected400(t *testing.T
 
 	mockStore := new(MockConfigStore)
 	t.Cleanup(func() { mockStore.AssertExpectations(t) })
-	// The scope check refuses before the global config is read, so no
-	// GetGlobalConfig expectation.
 	mockStore.ListCloudAccountsFn = func(_ context.Context, _ config.CloudAccountFilter) ([]config.CloudAccount, error) {
 		return permsAccountList(), nil
 	}
+	// Stub downstream store calls with .Maybe() so removing the nil
+	// CloudAccountID guard lets the valid rec pass pricing and persist.
+	mockStore.On("ListStoredRecommendations", mock.Anything, config.RecommendationFilter{Provider: "aws"}).
+		Return([]config.RecommendationRecord{{
+			ID: "rec-no-account", Provider: "aws", Service: "ec2",
+			Count: 1, Term: 1, Payment: "all-upfront", UpfrontCost: 200, Savings: 20,
+		}}, nil).Maybe()
+	mockStore.On("GetGlobalConfig", mock.Anything).Return(&config.GlobalConfig{}, nil).Maybe()
+	mockStore.On("GetPendingExecutions", mock.Anything).Return([]config.PurchaseExecution{}, nil).Maybe()
+	mockStore.On("SavePurchaseExecution", mock.Anything, mock.AnythingOfType("*config.PurchaseExecution")).Return(nil).Maybe()
 
 	handler := &Handler{
 		auth:   scopedAuthMock(t, ctx),
 		config: mockStore,
 	}
 
-	// Recommendation has no cloud_account_id — cannot be attributed.
+	// Valid recommendation except cloud_account_id is absent, so every
+	// downstream check would pass if the scope guard did not reject it.
 	body, err := json.Marshal(map[string]interface{}{
 		"recommendations": []map[string]interface{}{
 			{
 				"id":           "rec-no-account",
 				"provider":     "aws",
 				"service":      "ec2",
+				"count":        1,
+				"term":         1,
+				"payment":      "all-upfront",
 				"upfront_cost": 200.0,
 				"savings":      20.0,
-				// cloud_account_id intentionally absent
 			},
 		},
 	})
@@ -716,8 +727,13 @@ func TestPerAccountPerms_ExecutePurchase_UnattributedRecRejected400(t *testing.T
 	require.True(t, ok, "expected ClientError, got %T: %v", err, err)
 	assert.Equal(t, 400, ce.code,
 		"unattributed recommendation must return 400 (not 403) for scoped users")
+	assert.Equal(t,
+		"recommendation 0 has no cloud_account_id; scoped users cannot execute unattributed recommendations",
+		ce.message,
+		"400 must come from validatePurchaseRecommendationScope's unattributed-rec guard")
 
-	mockStore.AssertNotCalled(t, "SavePurchaseExecution")
+	mockStore.AssertNotCalled(t, "ListStoredRecommendations", mock.Anything, mock.Anything)
+	mockStore.AssertNotCalled(t, "SavePurchaseExecution", mock.Anything, mock.Anything)
 }
 
 // TestPerAccountPerms_ExecutePurchase_AllowedAccountAccepted verifies that a
