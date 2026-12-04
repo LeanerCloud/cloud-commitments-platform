@@ -327,12 +327,12 @@ func TestGetAccountScope_UserAPIKeyEdgeCases(t *testing.T) {
 			apiKeyScopePerm(auth.ActionView, auth.ResourceConfig),
 		)}
 		for _, tc := range []struct {
-			name string
 			sess *Session
+			name string
 		}{
-			{"empty actions and resource", &Session{UserID: apiKeyScopeOwnerID, UserAPIKeyID: apiKeyScopeKeyID}},
-			{"empty resource", &Session{UserID: apiKeyScopeOwnerID, UserAPIKeyID: apiKeyScopeKeyID, UserAPIKeyActions: []string{auth.ActionView}}},
-			{"blank action entry", &Session{UserID: apiKeyScopeOwnerID, UserAPIKeyID: apiKeyScopeKeyID, UserAPIKeyActions: []string{""}, UserAPIKeyResource: auth.ResourcePlans}},
+			{&Session{UserID: apiKeyScopeOwnerID, UserAPIKeyID: apiKeyScopeKeyID}, "empty actions and resource"},
+			{&Session{UserID: apiKeyScopeOwnerID, UserAPIKeyID: apiKeyScopeKeyID, UserAPIKeyActions: []string{auth.ActionView}}, "empty resource"},
+			{&Session{UserID: apiKeyScopeOwnerID, UserAPIKeyID: apiKeyScopeKeyID, UserAPIKeyActions: []string{""}, UserAPIKeyResource: auth.ResourcePlans}, "blank action entry"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				scope, err := h.getAccountScope(ctx, tc.sess)

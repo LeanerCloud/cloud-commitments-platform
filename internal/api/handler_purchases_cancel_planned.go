@@ -251,7 +251,7 @@ func (h *Handler) requirePlanDisableBeforeCancel(ctx context.Context, req *event
 	if err != nil || planSession == nil {
 		return nil, err
 	}
-	if err = h.requirePlannedCancelPlanScope(ctx, planSession, executionID); err != nil {
+	if err := h.requirePlannedCancelPlanScope(ctx, planSession, executionID); err != nil {
 		return nil, err
 	}
 	return planSession, nil

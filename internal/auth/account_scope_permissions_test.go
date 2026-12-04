@@ -134,14 +134,14 @@ func TestAccountScopeForPermissions(t *testing.T) {
 		}
 		for _, tc := range []struct {
 			name     string
-			actions  []string
 			resource string
+			actions  []string
 		}{
-			{"nil actions", nil, ResourcePlans},
-			{"empty actions slice", []string{}, ResourcePlans},
-			{"blank action entry", []string{""}, ResourcePlans},
-			{"empty resource", []string{ActionView}, ""},
-			{"both empty", nil, ""},
+			{"nil actions", ResourcePlans, nil},
+			{"empty actions slice", ResourcePlans, []string{}},
+			{"blank action entry", ResourcePlans, []string{""}},
+			{"empty resource", "", []string{ActionView}},
+			{"both empty", "", nil},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				got := AccountScopeForPermissions(perms, tc.actions, tc.resource)
