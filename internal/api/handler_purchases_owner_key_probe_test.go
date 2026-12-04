@@ -61,6 +61,10 @@ func (a *okpAuth) HasAPIKeyPermissionForConstraintsAPI(ctx context.Context, keyI
 	return a.service.HasAPIKeyPermissionForConstraintsAPI(ctx, keyID, userID, action, resource, sets)
 }
 
+func (a *okpAuth) GetAPIKeyEffectivePermissionsAPI(ctx context.Context, keyID, userID string) ([]auth.APIPermission, error) {
+	return a.service.GetAPIKeyEffectivePermissionsAPI(ctx, keyID, userID)
+}
+
 func (a *okpAuth) HasPermissionAPI(ctx context.Context, userID, action, resource string) (bool, error) {
 	return a.service.HasPermissionAPI(ctx, userID, action, resource)
 }
@@ -211,6 +215,7 @@ func TestExecuteDirect_APIKeyFullScopeProbeErrorRefuses(t *testing.T) {
 	m.On("HasAPIKeyPermissionAPI", mock.Anything, okpRawKey, auth.ActionExecute, auth.ResourcePurchases).
 		Return(okpOwnerID, okpKeyID, true, nil)
 	m.On("GetAllowedAccountsAPI", mock.Anything, okpOwnerID).Return([]string{}, nil)
+	m.allowAPIKeyScope(okpKeyID, okpOwnerID, [2]string{auth.ActionExecute, auth.ResourcePurchases})
 	probe := []auth.PermissionConstraints{{}}
 	m.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, okpKeyID, okpOwnerID, auth.ActionExecuteAny, auth.ResourcePurchases, probe).
 		Return(false, boom)

@@ -198,6 +198,7 @@ func TestListRIExchangeDirectExecutions_UserAPIKeyIsNarrowerThanItsOwner(t *test
 	mockAuth := new(MockAuthService)
 	mockAuth.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "execute", "ri-exchange").Return("u2", "key-1", true, nil)
 	mockAuth.On("GetAllowedAccountsAPI", mock.Anything, "u2").Return([]string(nil), nil)
+	mockAuth.allowAPIKeyScope("key-1", "u2", [2]string{"execute", "ri-exchange"})
 	inRegion := func(region string) any {
 		return mock.MatchedBy(func(sets []auth.PermissionConstraints) bool {
 			return len(sets) == 1 && len(sets[0].Regions) == 1 && sets[0].Regions[0] == region

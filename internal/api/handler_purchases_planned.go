@@ -58,7 +58,7 @@ func (h *Handler) getPlannedPurchases(ctx context.Context, req *events.LambdaFun
 	if err != nil {
 		return nil, fmt.Errorf("failed to get allowed accounts: %w", err)
 	}
-	est, err := h.newStepEstimator(ctx, req)
+	est, err := h.newStepEstimator(ctx, req, scope)
 	if err != nil {
 		return nil, err
 	}

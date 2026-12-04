@@ -128,6 +128,9 @@ func requireRIExchangeAutoModeGrant(before, after riExchangeArmState, grant erro
 // #1034). Every scoped handler gets its scope here, so this is the one place
 // that has to load the account list.
 func (h *Handler) getAccountScope(ctx context.Context, session *Session) (auth.AccountScope, error) {
+	if session == nil {
+		return auth.AccountScope{}, fmt.Errorf("nil session: cannot establish account scope")
+	}
 	if session.UserID == apiKeyAdminUserID {
 		// Positively unrestricted: the stateless admin API key is an
 		// infrastructure credential with no user row. Expressed as a set flag,
@@ -147,7 +150,34 @@ func (h *Handler) getAccountScope(ctx context.Context, session *Session) (auth.A
 	// Safe here and only here: GetAllowedAccountsAPI has already failed closed
 	// on an unestablishable scope, so an empty list at this point genuinely
 	// means "no restriction configured".
-	return h.withRegisteredAccountNames(ctx, auth.ScopeFromLegacyList(resolved)), nil
+	scope := auth.ScopeFromLegacyList(resolved)
+	if session.UserAPIKeyID != "" {
+		// Fail closed if the caller did not thread the authorized route action
+		// and resource onto the key session: without them we cannot isolate
+		// this request's key constraints from unrelated permissions on the key.
+		if session.UserAPIKeyResource == "" || !hasNonEmptyAction(session.UserAPIKeyActions) {
+			return auth.AccountScope{}, fmt.Errorf("user API key session missing authorized action/resource: cannot establish account scope")
+		}
+		// Intersect the owner's group-derived scope with the key's effective
+		// account constraints. Fails closed on any lookup, revocation, expiry,
+		// or ownership error, and a disjoint intersection denies all accounts.
+		perms, keyErr := h.auth.GetAPIKeyEffectivePermissionsAPI(ctx, session.UserAPIKeyID, session.UserID)
+		if keyErr != nil {
+			return auth.AccountScope{}, fmt.Errorf("failed to resolve API key account scope: %w", keyErr)
+		}
+		keyScope := auth.AccountScopeForPermissions(perms, session.UserAPIKeyActions, session.UserAPIKeyResource)
+		scope = scope.Intersect(keyScope)
+	}
+	return h.withRegisteredAccountNames(ctx, scope), nil
+}
+
+func hasNonEmptyAction(actions []string) bool {
+	for _, a := range actions {
+		if a != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // withRegisteredAccountNames lets a restricted scope identify an account by

@@ -26,6 +26,7 @@ func TestGetRecommendations_MapsMissingAZConfigMigrationTo503(t *testing.T) {
 	// Account scoping resolves against the key's owning user.
 	mockAuth.On("GetAllowedAccountsAPI", ctx, "user-123").
 		Return([]string(nil), nil)
+	mockAuth.allowAPIKeyScope("key-abc", "user-123", [2]string{"view", "recommendations"})
 	// The unrestricted read probes whether it may kick a collection.
 	mockAuth.On("HasAPIKeyPermissionForConstraintsAPI", ctx, "key-abc", "user-123", "view", "recommendations", mock.Anything).
 		Return(true, nil)

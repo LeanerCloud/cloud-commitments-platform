@@ -103,7 +103,7 @@ func TestGetCurrentUserPermissions_UserAPIKey_ReportsOwnerScope(t *testing.T) {
 			m.On("ValidateUserAPIKeyAPI", mock.Anything, meScopeRawKey).
 				Return(&auth.UserAPIKey{ID: meScopeKeyID}, &auth.User{ID: meScopeKeyOwnerID}, nil).Once()
 			m.On("GetAPIKeyEffectivePermissionsAPI", mock.Anything, meScopeKeyID, meScopeKeyOwnerID).
-				Return([]auth.APIPermission{{Action: auth.ActionView, Resource: auth.ResourceRecommendations}}, nil).Once()
+				Return([]auth.APIPermission{{Action: auth.ActionView, Resource: auth.ResourceRecommendations}}, nil).Maybe()
 			m.On("GetAllowedAccountsAPI", mock.Anything, meScopeKeyOwnerID).Return(tc.accounts, nil).Once()
 			m.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, meScopeKeyID, meScopeKeyOwnerID,
 				auth.ActionView, auth.ResourceRecommendations, mock.Anything).Return(true, nil).Maybe()

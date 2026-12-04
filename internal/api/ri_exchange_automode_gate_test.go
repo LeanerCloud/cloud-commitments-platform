@@ -131,6 +131,22 @@ func autoGateKeyRouter(t *testing.T, keyPerms, userPerms []auth.Permission, stor
 
 	mockAuth.On("ValidateUserAPIKeyAPI", mock.Anything, autoGateAPIKey).
 		Return(&auth.UserAPIKey{ID: autoGateKeyID}, &auth.User{ID: autoGateUserID}, nil).Maybe()
+	apiKeyPerms := make([]auth.APIPermission, len(keyPerms))
+	for i, p := range keyPerms {
+		ap := auth.APIPermission{Action: p.Action, Resource: p.Resource}
+		if p.Constraints != nil {
+			ap.Constraints = &auth.APIPermissionConstraint{
+				Accounts:  p.Constraints.AccountIDs,
+				Providers: p.Constraints.Providers,
+				Services:  p.Constraints.Services,
+				Regions:   p.Constraints.Regions,
+				MaxAmount: p.Constraints.MaxPurchaseAmount,
+			}
+		}
+		apiKeyPerms[i] = ap
+	}
+	mockAuth.On("GetAPIKeyEffectivePermissionsAPI", mock.Anything, autoGateKeyID, autoGateUserID).
+		Return(apiKeyPerms, nil).Maybe()
 
 	// The mock's HasAPIKeyPermissionAPI reads its returns via args.String, which
 	// cannot take function values, so each verb is registered with literal

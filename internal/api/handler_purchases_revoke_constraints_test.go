@@ -187,10 +187,16 @@ func TestAuthorizeSessionRevoke_APIKeySessionUsesKeyConstraints(t *testing.T) {
 	mockAuth.On("HasAPIKeyPermissionForConstraintsAPI", ctx, "key-1", revokeConstraintsUser, auth.ActionRevokeAny, auth.ResourcePurchases, probe).Return(true, nil)
 	mockAuth.On("HasAPIKeyPermissionForConstraintsAPI", ctx, "key-1", revokeConstraintsUser, auth.ActionRevokeOwn, auth.ResourcePurchases, probe).Return(false, nil)
 	mockAuth.On("GetAllowedAccountsAPI", ctx, revokeConstraintsUser).Return([]string{}, nil)
+	mockAuth.allowAPIKeyScope("key-1", revokeConstraintsUser, [2]string{auth.ActionRevokeAny, auth.ResourcePurchases})
 	mockAuth.On("HasAPIKeyPermissionForConstraintsAPI", ctx, "key-1", revokeConstraintsUser, auth.ActionRevokeAny, auth.ResourcePurchases, mock.Anything).Return(false, nil)
 
 	h := &Handler{auth: mockAuth, config: &MockConfigStore{}}
-	err := h.authorizeSessionRevoke(ctx, &Session{UserID: revokeConstraintsUser, UserAPIKeyID: "key-1"}, revokeHistoryRecord())
+	err := h.authorizeSessionRevoke(ctx, &Session{
+		UserID:             revokeConstraintsUser,
+		UserAPIKeyID:       "key-1",
+		UserAPIKeyActions:  []string{auth.ActionRevokeAny},
+		UserAPIKeyResource: auth.ResourcePurchases,
+	}, revokeHistoryRecord())
 	requireRevokeForbidden(t, err, constraintDenied)
 }
 

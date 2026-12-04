@@ -62,6 +62,10 @@ func (a *keyScopeAuth) HasAPIKeyPermissionForConstraintsAPI(ctx context.Context,
 	return a.service.HasAPIKeyPermissionForConstraintsAPI(ctx, keyID, userID, action, resource, sets)
 }
 
+func (a *keyScopeAuth) GetAPIKeyEffectivePermissionsAPI(ctx context.Context, keyID, userID string) ([]auth.APIPermission, error) {
+	return a.service.GetAPIKeyEffectivePermissionsAPI(ctx, keyID, userID)
+}
+
 func (a *keyScopeAuth) HasPermissionAPI(ctx context.Context, userID, action, resource string) (bool, error) {
 	return a.service.HasPermissionAPI(ctx, userID, action, resource)
 }
@@ -260,6 +264,7 @@ func TestPlannedPurchaseRoutes_APIKeyFullScopeProbeErrorRefuses(t *testing.T) {
 			m.On("HasAPIKeyPermissionAPI", mock.Anything, keyScopeRawKey, tc.entryVerb, auth.ResourcePurchases).
 				Return(keyScopeOwnerID, keyScopeKeyID, true, nil)
 			m.On("GetAllowedAccountsAPI", mock.Anything, keyScopeOwnerID).Return([]string{}, nil)
+			m.allowAPIKeyScope(keyScopeKeyID, keyScopeOwnerID, [2]string{tc.entryVerb, auth.ResourcePurchases})
 			probe := func(verb string) *mock.Call {
 				return m.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, keyScopeKeyID, keyScopeOwnerID, verb,
 					auth.ResourcePurchases, []auth.PermissionConstraints{{}})

@@ -131,7 +131,14 @@ func (h *Handler) authorizeSessionRevoke(ctx context.Context, session *Session, 
 // authorizeRevokeVerb applies account access and permission Constraints for
 // one held verb. Values come from the stored record, never the request body.
 func (h *Handler) authorizeRevokeVerb(ctx context.Context, session *Session, record *config.PurchaseHistoryRecord, verb string) error {
-	if err := h.checkRevokeAccountAccess(ctx, session, record, verb == auth.ActionRevokeAny); err != nil {
+	scopeSession := session
+	if session != nil && session.UserAPIKeyID != "" {
+		scoped := *session
+		scoped.UserAPIKeyActions = []string{verb}
+		scoped.UserAPIKeyResource = auth.ResourcePurchases
+		scopeSession = &scoped
+	}
+	if err := h.checkRevokeAccountAccess(ctx, scopeSession, record, verb == auth.ActionRevokeAny); err != nil {
 		return err
 	}
 	return h.requirePermissionConstraints(ctx, session, verb, auth.ResourcePurchases, []auth.PermissionConstraints{

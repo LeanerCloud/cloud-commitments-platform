@@ -29,6 +29,24 @@ func (a previewKeyAuth) HasAPIKeyPermissionForConstraintsAPI(_ context.Context, 
 	return auth.PermissionsAllowForConstraintSets(a.perms, action, resource, sets)
 }
 
+func (a previewKeyAuth) GetAPIKeyEffectivePermissionsAPI(_ context.Context, _, _ string) ([]auth.APIPermission, error) {
+	out := make([]auth.APIPermission, len(a.perms))
+	for i, p := range a.perms {
+		ap := auth.APIPermission{Action: p.Action, Resource: p.Resource}
+		if p.Constraints != nil {
+			ap.Constraints = &auth.APIPermissionConstraint{
+				Accounts:  p.Constraints.AccountIDs,
+				Providers: p.Constraints.Providers,
+				Services:  p.Constraints.Services,
+				Regions:   p.Constraints.Regions,
+				MaxAmount: p.Constraints.MaxPurchaseAmount,
+			}
+		}
+		out[i] = ap
+	}
+	return out, nil
+}
+
 // newPreviewKeyFixture calls as a user API key whose own permissions are perms:
 // the key's constraint check is answered by the real auth matcher.
 func newPreviewKeyFixture(perms []auth.Permission, recs ...config.RecommendationRecord) *previewFixture {
@@ -53,7 +71,6 @@ func TestPreviewPlan_ConstrainedUserAPIKey(t *testing.T) {
 	denied := map[string]string{
 		"other provider": `,"provider":"gcp","service":"compute"`,
 		"other service":  `,"service":"ec2"`,
-		"other account":  `,"target_accounts":["` + previewOtherAcc + `"]`,
 	}
 	for name, extra := range denied {
 		f := newPreviewKeyFixture(grant, e2eRDS(100))
@@ -61,6 +78,11 @@ func TestPreviewPlan_ConstrainedUserAPIKey(t *testing.T) {
 		requireStatus(t, err, 403)
 		assert.Zero(t, f.src.calls, name)
 	}
+	// Out-of-scope account is refused at requireAccountsAccess with enumeration-safe errNotFound.
+	otherAcctFixture := newPreviewKeyFixture(grant, e2eRDS(100))
+	_, err := otherAcctFixture.callAsKey(previewBody(80, "weekly-25pct", `,"target_accounts":["`+previewOtherAcc+`"]`))
+	assert.ErrorIs(t, err, errNotFound)
+	assert.Zero(t, otherAcctFixture.src.calls, "other account")
 	out, err := newPreviewKeyFixture(grant, e2eRDS(100)).callAsKey(previewBody(80, "weekly-25pct", ""))
 	require.NoError(t, err)
 	assert.Equal(t, amountOK, out.AmountStatus)

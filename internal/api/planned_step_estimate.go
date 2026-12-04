@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
+	"github.com/LeanerCloud/cloud-commitments-platform/internal/auth"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/planstep"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/purchase"
@@ -21,6 +22,7 @@ import (
 type stepEstimator struct {
 	h     *Handler
 	plans map[string]planEstimate
+	scope auth.AccountScope
 }
 
 // planEstimate is one plan's next-step estimate, computed once per request.
@@ -30,15 +32,25 @@ type planEstimate struct {
 }
 
 // newStepEstimator returns nil (no estimates) for a caller without
-// view:recommendations; any other permission failure is returned.
-func (h *Handler) newStepEstimator(ctx context.Context, req *events.LambdaFunctionURLRequest) (*stepEstimator, error) {
-	if _, err := h.requirePermission(ctx, req, "view", "recommendations"); err != nil {
+// view:recommendations; any other permission failure is returned. For user API
+// keys it resolves the view:recommendations account scope so a key restricted
+// on recommendations cannot read pricing for out-of-scope plan accounts.
+func (h *Handler) newStepEstimator(ctx context.Context, req *events.LambdaFunctionURLRequest, fallbackScope auth.AccountScope) (*stepEstimator, error) {
+	recSession, err := h.requirePermission(ctx, req, "view", "recommendations")
+	if err != nil {
 		if isForbidden(err) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	return &stepEstimator{h: h, plans: map[string]planEstimate{}}, nil
+	recScope := fallbackScope
+	if recSession.UserAPIKeyID != "" {
+		recScope, err = h.getAccountScope(ctx, recSession)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get allowed accounts for recommendations: %w", err)
+		}
+	}
+	return &stepEstimator{h: h, plans: map[string]planEstimate{}, scope: recScope}, nil
 }
 
 // fill sets the estimate fields of a row with no attached recommendations.
@@ -84,6 +96,9 @@ func (e *stepEstimator) resolve(ctx context.Context, plan *config.PurchasePlan, 
 	if err != nil {
 		return e.unavailable(plan, err)
 	}
+	if !e.accountsInScope(accounts) {
+		return planEstimate{}
+	}
 	ids := make([]string, 0, len(accounts))
 	for i := range accounts {
 		ids = append(ids, accounts[i].ID)
@@ -123,6 +138,18 @@ func (e *stepEstimator) estimateErr(plan *config.PurchasePlan, err error) planEs
 		return planEstimate{note: err.Error()}
 	}
 	return e.unavailable(plan, err)
+}
+
+func (e *stepEstimator) accountsInScope(accounts []config.CloudAccount) bool {
+	if e.scope.AllowsAll() {
+		return true
+	}
+	for i := range accounts {
+		if !e.scope.Allows(accounts[i].ID, accounts[i].Name) {
+			return false
+		}
+	}
+	return true
 }
 
 func (e *stepEstimator) unavailable(plan *config.PurchasePlan, err error) planEstimate {

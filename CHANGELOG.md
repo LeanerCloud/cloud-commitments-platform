@@ -193,6 +193,12 @@ are the full record until the next release.
 
 ### Fixed
 
+- Account constraints on user API key permissions are now enforced across all
+  account-scoped endpoints (including history, inventory, and plans). Account
+  scope resolution now intersects the owning user's group account scope with the
+  API key's account constraints for the matched action and resource, failing
+  closed on disjoint intersections or key lookup errors instead of falling back
+  to unrestricted access.
 - Payback Period on Opportunities (and the API's `avg_payback_months`) no
   longer overstates the payback for AWS reservations and Azure. Their savings
   are already net of the amortised upfront, so the period is now

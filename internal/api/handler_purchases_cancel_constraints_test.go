@@ -378,6 +378,7 @@ func plannedKeyHandler(t *testing.T, keyCancelOwn, keyInScope bool) (*Handler, *
 	t.Cleanup(func() { m.AssertExpectations(t) })
 	m.On("HasAPIKeyPermissionAPI", ctx, "user-key-value", auth.ActionDelete, auth.ResourcePurchases).Return(owner, keyID, true, nil)
 	m.On("GetAllowedAccountsAPI", ctx, owner).Return([]string{}, nil)
+	m.allowAPIKeyScope(keyID, owner, [2]string{auth.ActionDelete, auth.ResourcePurchases})
 	m.On("HasPermissionAPI", ctx, owner, mock.Anything, auth.ResourcePurchases).Return(false, nil).Maybe()
 	m.On("HasPermissionAPI", ctx, owner, auth.ActionCancelOwn, auth.ResourcePurchases).Return(true, nil).Maybe()
 	// The key holds neither full-scope verb (#979: probed on the key).
@@ -450,6 +451,7 @@ func TestDeletePlannedPurchase_APIKeyVerbProbeErrorRefuses(t *testing.T) {
 	t.Cleanup(func() { m.AssertExpectations(t) })
 	m.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key-value", auth.ActionDelete, auth.ResourcePurchases).Return(owner, keyID, true, nil)
 	m.On("GetAllowedAccountsAPI", mock.Anything, owner).Return([]string{}, nil)
+	m.allowAPIKeyScope(keyID, owner, [2]string{auth.ActionDelete, auth.ResourcePurchases})
 	m.On("HasPermissionAPI", mock.Anything, owner, mock.Anything, auth.ResourcePurchases).Return(false, nil).Maybe()
 	m.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, keyID, owner, auth.ActionUpdateAny, auth.ResourcePurchases, []auth.PermissionConstraints{{}}).Return(false, nil)
 	m.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, keyID, owner, auth.ActionCancelAny, auth.ResourcePurchases, []auth.PermissionConstraints{{}}).Return(false, nil)

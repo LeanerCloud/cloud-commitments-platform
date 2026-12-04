@@ -100,7 +100,14 @@ func okpHelperHandler(a AuthServiceInterface) *Handler {
 	return &Handler{auth: a, config: store}
 }
 
-func okpKeySession() *Session { return &Session{UserID: okpOwnerID, UserAPIKeyID: okpKeyID} }
+func okpKeySession() *Session {
+	return &Session{
+		UserID:             okpOwnerID,
+		UserAPIKeyID:       okpKeyID,
+		UserAPIKeyActions:  []string{auth.ActionRevokeAny, auth.ActionRevokeOwn},
+		UserAPIKeyResource: auth.ResourcePurchases,
+	}
+}
 
 // TestPurchaseAuthzHelpers_FullScopeFollowsTheAPIKey: the owner holds every
 // *-any verb throughout, so a helper that probed the owner would let the

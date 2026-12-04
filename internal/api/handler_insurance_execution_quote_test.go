@@ -222,6 +222,7 @@ func TestExecutionQuote_ConstrainedAPIKeyGets404(t *testing.T) {
 	t.Cleanup(func() { m.AssertExpectations(t) })
 	m.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "view", "recommendations").Return("u2", "key-1", true, nil)
 	m.On("GetAllowedAccountsAPI", mock.Anything, "u2").Return([]string(nil), nil)
+	m.allowAPIKeyScope("key-1", "u2", [2]string{"view", "recommendations"})
 	m.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, "key-1", "u2", "view", "recommendations", mock.MatchedBy(isGlobalSet)).Return(false, nil)
 	r.h.auth = m
 	ctx := contextWithPrincipal(context.Background(), &Principal{Kind: PrincipalUserAPIKey, UserID: "u2", APIKeyID: "key-1"})

@@ -55,10 +55,16 @@ type Session struct {
 	Email  string `json:"email"`
 	// UserAPIKeyID is the database key ID when the request was authenticated via
 	// a user API key (not the admin infra key). Empty for bearer-token and
-	// admin-API-key sessions. Used by requirePermissionConstraints to evaluate
-	// constraints against the key's effective permissions rather than the owning
-	// user's full group permissions (adversarial-review F2).
+	// admin-API-key sessions. Used by requirePermissionConstraints and
+	// getAccountScope to evaluate constraints against the key's effective
+	// permissions rather than the owning user's full group permissions.
 	UserAPIKeyID string `json:"-"`
+	// UserAPIKeyResource and UserAPIKeyActions record the route's authorized
+	// resource and verb(s) for a user API key session so getAccountScope narrows
+	// to the key permissions matching this request instead of unioning across
+	// unrelated resources or verbs.
+	UserAPIKeyResource string   `json:"-"`
+	UserAPIKeyActions  []string `json:"-"`
 }
 
 // User is the full user record returned by the admin user-management endpoints.

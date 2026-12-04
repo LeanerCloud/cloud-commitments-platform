@@ -255,6 +255,12 @@ func (h *Handler) requireGlobalConfigScope(ctx context.Context, session *Session
 // with no constraints on any dimension, checked on the key and the owner for
 // user API keys. msg is the 403 text for a restricted account scope.
 func (h *Handler) requireGlobalScope(ctx context.Context, session *Session, action, resource, msg string) error {
+	if session != nil && session.UserAPIKeyID != "" {
+		scoped := *session
+		scoped.UserAPIKeyActions = []string{action}
+		scoped.UserAPIKeyResource = resource
+		session = &scoped
+	}
 	scope, err := h.getAccountScope(ctx, session)
 	if err != nil {
 		return err

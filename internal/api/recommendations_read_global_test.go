@@ -87,6 +87,7 @@ func TestRecommendationsRead_UserAPIKeyProbeUsesGlobalSetAndKeyID(t *testing.T) 
 		mockAuth := new(MockAuthService)
 		mockAuth.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "view", "recommendations").Return("u2", "key-1", true, nil)
 		mockAuth.On("GetAllowedAccountsAPI", mock.Anything, "u2").Return([]string(nil), nil)
+		mockAuth.allowAPIKeyScope("key-1", "u2", [2]string{"view", "recommendations"})
 		mockAuth.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, "key-1", "u2", "view", "recommendations",
 			mock.MatchedBy(isGlobalSet)).Return(keyAllowed, nil).Once()
 		var allowed []bool

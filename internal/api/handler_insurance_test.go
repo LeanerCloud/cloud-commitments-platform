@@ -108,6 +108,7 @@ func TestInsuranceStatus_ScopedUserAPIKeyGets404(t *testing.T) {
 	t.Cleanup(func() { m.AssertExpectations(t) })
 	m.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "view", "recommendations").Return("u2", "key-1", true, nil)
 	m.On("GetAllowedAccountsAPI", mock.Anything, "u2").Return([]string{"acct-1"}, nil)
+	m.allowAPIKeyScope("key-1", "u2", [2]string{"view", "recommendations"})
 	h := &Handler{auth: m, insurance: insuranceProvider(t, archera.Settings{})}
 	ctx := contextWithPrincipal(context.Background(), &Principal{Kind: PrincipalUserAPIKey, UserID: "u2", APIKeyID: "key-1"})
 	req := &events.LambdaFunctionURLRequest{Headers: map[string]string{"x-api-key": "user-key"}}

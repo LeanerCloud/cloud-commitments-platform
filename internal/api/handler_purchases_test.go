@@ -4755,6 +4755,7 @@ func TestHandler_executePurchase_UserAPIKeyConstraintsDenied(t *testing.T) {
 	// validatePurchaseRecommendationScope uses GetAllowedAccountsAPI to scope
 	// the request; return empty so no account filter is applied.
 	mockAuth.On("GetAllowedAccountsAPI", ctx, ownerUserID).Return([]string{}, nil)
+	mockAuth.allowAPIKeyScope(keyID, ownerUserID, [2]string{"execute", "purchases"})
 	// requirePermissionConstraints must call HasAPIKeyPermissionForConstraintsAPI
 	// (not HasPermissionForConstraintsAPI) when session.UserAPIKeyID != "".
 	// The key's cap blocks the $500 purchase.
@@ -5472,6 +5473,7 @@ func TestHandler_deletePlannedPurchase_UserAPIKey_Allowed(t *testing.T) {
 	mockAuth.On("HasAPIKeyPermissionAPI", ctx, "user-key-value", auth.ActionDelete, auth.ResourcePurchases).
 		Return(ownerUserID, keyID, true, nil)
 	mockAuth.On("GetAllowedAccountsAPI", ctx, ownerUserID).Return([]string{}, nil)
+	mockAuth.allowAPIKeyScope(keyID, ownerUserID, [2]string{auth.ActionDelete, auth.ResourcePurchases})
 	// authorizePlannedPurchaseCancel falls through to the ownership check
 	// since the key holds neither update-any nor cancel-any (issue #979: the
 	// full-scope verbs are probed on the key, not the owner).

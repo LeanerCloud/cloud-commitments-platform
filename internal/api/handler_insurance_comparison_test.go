@@ -278,6 +278,7 @@ func TestInsuranceComparison_DeniedAndScoped(t *testing.T) {
 	t.Cleanup(func() { m2.AssertExpectations(t) })
 	m2.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "view", "recommendations").Return("u2", "key-1", true, nil)
 	m2.On("GetAllowedAccountsAPI", mock.Anything, "u2").Return([]string{"acct-1"}, nil)
+	m2.allowAPIKeyScope("key-1", "u2", [2]string{"view", "recommendations"})
 	ctx := contextWithPrincipal(context.Background(), &Principal{Kind: PrincipalUserAPIKey, UserID: "u2", APIKeyID: "key-1"})
 	req := &events.LambdaFunctionURLRequest{Headers: map[string]string{"x-api-key": "user-key"}}
 	_, err = (&Handler{auth: m2, insurance: p}).getInsuranceComparison(ctx, req)

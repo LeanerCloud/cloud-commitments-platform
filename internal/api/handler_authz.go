@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/auth"
@@ -130,10 +131,15 @@ func (h *Handler) authorizeAPIKey(ctx context.Context, apiKey, action, resource 
 	if userID == "" || keyID == "" {
 		return nil, fmt.Errorf("API key permission check returned incomplete identity")
 	}
-	// Thread the key's database ID so requirePermissionConstraints can evaluate
-	// constraints against the key's effective permissions (not just the owning
-	// user's group permissions).
-	return &Session{UserID: userID, UserAPIKeyID: keyID}, nil
+	// Thread the key's database ID and matched route permission so
+	// requirePermissionConstraints and getAccountScope evaluate constraints
+	// against the key's effective permissions for this action and resource.
+	return &Session{
+		UserID:             userID,
+		UserAPIKeyID:       keyID,
+		UserAPIKeyActions:  []string{action},
+		UserAPIKeyResource: resource,
+	}, nil
 }
 
 // requireAnyPermission is the multi-verb counterpart to requirePermission: it
@@ -237,9 +243,15 @@ func (h *Handler) authorizeAPIKeyAny(ctx context.Context, apiKey string, verbs [
 		if userID == "" || keyID == "" {
 			return nil, fmt.Errorf("API key permission check returned incomplete identity")
 		}
-		// Thread the key's database ID so requirePermissionConstraints can
-		// evaluate constraints against the key's effective permissions.
-		return &Session{UserID: userID, UserAPIKeyID: keyID}, nil
+		// Thread the key's database ID and candidate route permissions so
+		// requirePermissionConstraints and getAccountScope evaluate constraints
+		// against the key's effective permissions for this resource and verb set.
+		return &Session{
+			UserID:             userID,
+			UserAPIKeyID:       keyID,
+			UserAPIKeyActions:  slices.Clone(verbs),
+			UserAPIKeyResource: resource,
+		}, nil
 	}
 	return nil, NewClientError(403, fmt.Sprintf("permission denied: requires one of %v on %s", verbs, resource))
 }

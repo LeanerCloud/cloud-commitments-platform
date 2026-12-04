@@ -180,9 +180,14 @@ func (h *Handler) getCurrentUserPermissions(ctx context.Context, req *events.Lam
 			return nil, keyErr
 		}
 		// Resolve the flag for the same session the refresh gate sees for
-		// this key: authorizeAPIKey puts the owner's ID and the key's ID on
-		// it, so the two stay in step if getAccountScope ever reads the key.
-		resp.UnrestrictedAccountAccess = h.unrestrictedAccountAccess(ctx, &Session{UserID: keyOwnerID, UserAPIKeyID: keyID})
+		// this key: authorizeAPIKey puts the owner's ID, the key's ID, and the
+		// view:recommendations route tag on it so both evaluate the same scope.
+		resp.UnrestrictedAccountAccess = h.unrestrictedAccountAccess(ctx, &Session{
+			UserID:             keyOwnerID,
+			UserAPIKeyID:       keyID,
+			UserAPIKeyActions:  []string{auth.ActionView},
+			UserAPIKeyResource: auth.ResourceRecommendations,
+		})
 		return resp, nil
 	}
 

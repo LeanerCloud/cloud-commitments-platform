@@ -181,12 +181,7 @@ func (h *Handler) deletePlannedPurchase(ctx context.Context, req *events.LambdaF
 	if err != nil {
 		return nil, err
 	}
-	err = h.requirePlannedCancelPlanScope(ctx, session, executionID)
-	if err != nil {
-		return nil, err
-	}
-
-	err = h.requirePlanUpdateIfPlanBearing(ctx, req, executionID)
+	planSession, err := h.requirePlanDisableBeforeCancel(ctx, req, executionID)
 	if err != nil {
 		return nil, err
 	}
@@ -201,12 +196,8 @@ func (h *Handler) deletePlannedPurchase(ctx context.Context, req *events.LambdaF
 	// execution was canceled but plan.enabled was left true, causing
 	// inconsistent state between the Scheduled Purchases and Plans views.
 	resp := &DeletePlannedPurchaseResponse{Status: "canceled"}
-	if canceled.PlanID != "" {
-		if err := h.disablePlanAfterCancel(ctx, session, canceled.PlanID); err != nil {
-			return nil, err
-		}
-		disabled := true
-		resp.PlanDisabled = &disabled
+	if err := h.disableCanceledExecutionPlan(ctx, req, planSession, canceled.PlanID, resp); err != nil {
+		return nil, err
 	}
 
 	return resp, nil
@@ -252,18 +243,53 @@ func (h *Handler) requirePlannedCancelPlanScope(ctx context.Context, session *Se
 	return err
 }
 
-// requirePlanUpdateIfPlanBearing requires update:plans when the execution has a
-// plan, because canceling it also disables that plan. Call before any write.
-func (h *Handler) requirePlanUpdateIfPlanBearing(ctx context.Context, req *events.LambdaFunctionURLRequest, executionID string) error {
-	execution, err := h.loadPlannedExecution(ctx, executionID)
-	if err != nil {
-		return err
+// requirePlanDisableBeforeCancel verifies update:plans permission and plan
+// account scope before canceling a plan-bearing execution. Returns nil when
+// the execution has no plan.
+func (h *Handler) requirePlanDisableBeforeCancel(ctx context.Context, req *events.LambdaFunctionURLRequest, executionID string) (*Session, error) {
+	planSession, err := h.requirePlanUpdateIfPlanBearing(ctx, req, executionID)
+	if err != nil || planSession == nil {
+		return nil, err
 	}
-	if execution.PlanID == "" {
+	if err = h.requirePlannedCancelPlanScope(ctx, planSession, executionID); err != nil {
+		return nil, err
+	}
+	return planSession, nil
+}
+
+// disableCanceledExecutionPlan disables the execution's plan when present,
+// resolving an update:plans session if one was not already obtained pre-cancel.
+func (h *Handler) disableCanceledExecutionPlan(ctx context.Context, req *events.LambdaFunctionURLRequest, planSession *Session, planID string, resp *DeletePlannedPurchaseResponse) error {
+	if planID == "" {
 		return nil
 	}
-	_, err = h.requirePermission(ctx, req, auth.ActionUpdate, auth.ResourcePlans)
-	return err
+	if planSession == nil {
+		var err error
+		if planSession, err = h.requirePermission(ctx, req, auth.ActionUpdate, auth.ResourcePlans); err != nil {
+			return err
+		}
+	}
+	if err := h.disablePlanAfterCancel(ctx, planSession, planID); err != nil {
+		return err
+	}
+	disabled := true
+	resp.PlanDisabled = &disabled
+	return nil
+}
+
+// requirePlanUpdateIfPlanBearing requires update:plans when the execution has a
+// plan, because canceling it also disables that plan. Returns the update:plans
+// session so downstream plan-scope checks evaluate against update:plans rather
+// than the purchases session. Call before any write.
+func (h *Handler) requirePlanUpdateIfPlanBearing(ctx context.Context, req *events.LambdaFunctionURLRequest, executionID string) (*Session, error) {
+	execution, err := h.loadPlannedExecution(ctx, executionID)
+	if err != nil {
+		return nil, err
+	}
+	if execution.PlanID == "" {
+		return nil, nil
+	}
+	return h.requirePermission(ctx, req, auth.ActionUpdate, auth.ResourcePlans)
 }
 
 // disablePlanAfterCancel re-runs the every-account check and disables the

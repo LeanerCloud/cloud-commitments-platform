@@ -61,6 +61,7 @@ func TestRefreshRecommendations_UserAPIKeyUsesGlobalSetAndKeyID(t *testing.T) {
 		mockAuth.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "view", "recommendations").
 			Return("u2", "key-1", true, nil)
 		mockAuth.On("GetAllowedAccountsAPI", mock.Anything, "u2").Return([]string(nil), nil)
+		mockAuth.allowAPIKeyScope("key-1", "u2", [2]string{"view", "recommendations"})
 		mockAuth.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, "key-1", "u2", "view", "recommendations",
 			mock.MatchedBy(isGlobalSet)).Return(allowed, nil).Once()
 		f := newRefreshFixtureWithAuth(t, mockAuth)
@@ -148,6 +149,7 @@ func TestUpdateConfig_UserAPIKeyUsesGlobalSetAndKeyID(t *testing.T) {
 	mockAuth := new(MockAuthService)
 	mockAuth.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "update", "config").Return("u2", "key-1", true, nil)
 	mockAuth.On("GetAllowedAccountsAPI", mock.Anything, "u2").Return([]string(nil), nil)
+	mockAuth.allowAPIKeyScope("key-1", "u2", [2]string{"update", "config"})
 	mockAuth.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, "key-1", "u2", "update", "config",
 		mock.MatchedBy(isGlobalSet)).Return(false, nil).Once()
 	store := new(MockConfigStore)

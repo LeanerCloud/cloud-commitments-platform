@@ -61,6 +61,9 @@ func (a *marketplaceAuthFixture) HasPermissionForConstraintsAPI(ctx context.Cont
 func (a *marketplaceAuthFixture) HasAPIKeyPermissionForConstraintsAPI(ctx context.Context, key, user, action, resource string, sets []auth.PermissionConstraints) (bool, error) {
 	return a.service.HasAPIKeyPermissionForConstraintsAPI(ctx, key, user, action, resource, sets)
 }
+func (a *marketplaceAuthFixture) GetAPIKeyEffectivePermissionsAPI(ctx context.Context, key, user string) ([]auth.APIPermission, error) {
+	return a.service.GetAPIKeyEffectivePermissionsAPI(ctx, key, user)
+}
 
 func marketplaceSession(t *testing.T, store *auth.PostgresStore, permissions []auth.Permission, allowed []string, csrfKey []byte) (string, string, string) {
 	t.Helper()

@@ -449,6 +449,16 @@ func (m *MockAuthService) GetAPIKeyEffectivePermissionsAPI(ctx context.Context, 
 	return perms, args.Error(1)
 }
 
+// allowAPIKeyScope stubs GetAPIKeyEffectivePermissionsAPI for tests that mock
+// a user API key holding unconstrained permissions on the listed action/resource pairs.
+func (m *MockAuthService) allowAPIKeyScope(keyID, userID string, pairs ...[2]string) {
+	perms := make([]auth.APIPermission, len(pairs))
+	for i, p := range pairs {
+		perms[i] = auth.APIPermission{Action: p[0], Resource: p[1]}
+	}
+	m.On("GetAPIKeyEffectivePermissionsAPI", mock.Anything, keyID, userID).Return(perms, nil).Maybe()
+}
+
 // allowConstraintChecks stubs the SEC-01 execution-time permission
 // constraint check (HasPermissionForConstraintsAPI and the user-API-key
 // variant HasAPIKeyPermissionForConstraintsAPI) to succeed for any request,

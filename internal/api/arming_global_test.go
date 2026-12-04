@@ -75,6 +75,7 @@ func TestArmingSwitches_UserAPIKeyUsesGlobalSetAndKeyID(t *testing.T) {
 	mockAuth.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "update", "config").Return("u2", "key-1", true, nil)
 	mockAuth.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "execute", "purchases").Return("u2", "key-1", true, nil)
 	mockAuth.On("GetAllowedAccountsAPI", mock.Anything, "u2").Return([]string(nil), nil)
+	mockAuth.allowAPIKeyScope("key-1", "u2", [2]string{"update", "config"}, [2]string{"execute", "purchases"}, [2]string{"execute", "ri-exchange"})
 	// The config save also resolves the RI exchange grant ahead of the transaction.
 	mockAuth.On("HasAPIKeyPermissionAPI", mock.Anything, "user-key", "execute", "ri-exchange").Return("u2", "key-1", true, nil)
 	mockAuth.On("HasAPIKeyPermissionForConstraintsAPI", mock.Anything, "key-1", "u2", "execute", "ri-exchange",
