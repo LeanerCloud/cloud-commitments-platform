@@ -2,7 +2,10 @@ package api
 
 import (
 	"context"
+	"crypto"
 	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/oidc"
@@ -150,4 +153,115 @@ func TestResolveIssuerURLFallsBackToRequestDomain(t *testing.T) {
 	if got, want := h.resolveIssuerURL(req), "https://lambda.aws"+OIDCBasePath; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
+}
+
+type failingOIDCSigner struct {
+	err error
+}
+
+func (s *failingOIDCSigner) Sign(context.Context, []byte) ([]byte, error) {
+	return nil, s.err
+}
+
+func (s *failingOIDCSigner) PublicKey(context.Context) (crypto.PublicKey, error) {
+	return nil, s.err
+}
+
+func (s *failingOIDCSigner) KeyID(context.Context) (string, error) {
+	return "", s.err
+}
+
+func TestHandleOIDCJWKS_RedactsSignerErrorAndDisablesCaching(t *testing.T) {
+	t.Parallel()
+	signerErr := errors.New("AccessDeniedException: arn:aws:sts::123456789012:assumed-role/cudly-prod-lambda/fn cannot call kms:GetPublicKey on key/signing-prod-key")
+	h := &Handler{
+		dashboardURL: "https://cudly.example.com",
+		signer:       &failingOIDCSigner{err: signerErr},
+	}
+
+	resp, handled := h.HandleOIDC(context.Background(), newOIDCRequest(oidcJWKSPath))
+	if !handled {
+		t.Fatal("expected JWKS path to be handled")
+	}
+	if resp.StatusCode != 500 {
+		t.Fatalf("status=%d want 500", resp.StatusCode)
+	}
+	if got := resp.Headers["Cache-Control"]; got != "no-store" {
+		t.Errorf("Cache-Control=%q want %q", got, "no-store")
+	}
+
+	var body map[string]string
+	if err := json.Unmarshal([]byte(resp.Body), &body); err != nil {
+		t.Fatalf("unmarshal error body: %v", err)
+	}
+	if body["error"] != "jwks unavailable" {
+		t.Errorf("error=%q want %q", body["error"], "jwks unavailable")
+	}
+	for _, sensitive := range []string{"arn:aws", "assumed-role", "kms:GetPublicKey", "signing-prod-key"} {
+		if strings.Contains(resp.Body, sensitive) {
+			t.Errorf("response body leaked sensitive token %q: %s", sensitive, resp.Body)
+		}
+	}
+}
+
+func TestHandleOIDC_CacheControlByStatus(t *testing.T) {
+	t.Parallel()
+	signer, err := oidc.NewLocalSigner()
+	if err != nil {
+		t.Fatalf("local signer: %v", err)
+	}
+
+	t.Run("200 discovery and jwks are publicly cacheable", func(t *testing.T) {
+		t.Parallel()
+		h := &Handler{dashboardURL: "https://cudly.example.com", signer: signer}
+		for _, path := range []string{oidcDiscoveryPath, oidcJWKSPath} {
+			resp, handled := h.HandleOIDC(context.Background(), newOIDCRequest(path))
+			if !handled || resp.StatusCode != 200 {
+				t.Fatalf("path %s: handled=%v status=%d", path, handled, resp.StatusCode)
+			}
+			if got := resp.Headers["Cache-Control"]; got != "public, max-age=300" {
+				t.Errorf("path %s: Cache-Control=%q want %q", path, got, "public, max-age=300")
+			}
+		}
+	})
+
+	t.Run("404 when signer is missing is not cacheable", func(t *testing.T) {
+		t.Parallel()
+		h := &Handler{dashboardURL: "https://cudly.example.com"}
+		for _, path := range []string{oidcDiscoveryPath, oidcJWKSPath} {
+			resp, handled := h.HandleOIDC(context.Background(), newOIDCRequest(path))
+			if !handled || resp.StatusCode != 404 {
+				t.Fatalf("path %s: handled=%v status=%d", path, handled, resp.StatusCode)
+			}
+			if got := resp.Headers["Cache-Control"]; got != "no-store" {
+				t.Errorf("path %s: Cache-Control=%q want %q", path, got, "no-store")
+			}
+		}
+	})
+
+	t.Run("500 when issuer URL is unavailable is not cacheable", func(t *testing.T) {
+		t.Parallel()
+		h := &Handler{signer: signer}
+		for _, path := range []string{oidcDiscoveryPath, oidcJWKSPath} {
+			resp, handled := h.HandleOIDC(context.Background(), newOIDCRequest(path))
+			if !handled || resp.StatusCode != 500 {
+				t.Fatalf("path %s: handled=%v status=%d", path, handled, resp.StatusCode)
+			}
+			if got := resp.Headers["Cache-Control"]; got != "no-store" {
+				t.Errorf("path %s: Cache-Control=%q want %q", path, got, "no-store")
+			}
+		}
+	})
+
+	t.Run("500 on marshal failure is not cacheable", func(t *testing.T) {
+		t.Parallel()
+		h := &Handler{}
+		resp := h.oidcResponse(200, make(chan int))
+		if resp.StatusCode != 500 {
+			t.Fatalf("status=%d want 500", resp.StatusCode)
+		}
+		if got := resp.Headers["Cache-Control"]; got != "no-store" {
+			t.Errorf("Cache-Control=%q want %q", got, "no-store")
+		}
+	})
 }

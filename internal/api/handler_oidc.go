@@ -69,7 +69,8 @@ func (h *Handler) HandleOIDC(ctx context.Context, req *events.LambdaFunctionURLR
 	case oidcJWKSPath:
 		jwks, err := oidc.BuildJWKS(ctx, h.signer)
 		if err != nil {
-			return h.oidcResponse(500, map[string]string{"error": err.Error()}), true
+			logging.Errorf("oidc: failed to build JWKS: %v", err)
+			return h.oidcResponse(500, map[string]string{"error": "jwks unavailable"}), true
 		}
 		return h.oidcResponse(200, jwks), true
 	}
@@ -83,13 +84,18 @@ func (h *Handler) oidcResponse(statusCode int, body any) *events.LambdaFunctionU
 		statusCode = 500
 	}
 	headers := map[string]string{
-		"Content-Type":  "application/json",
-		"Cache-Control": "public, max-age=300", // 5 min — matches Azure AD JWKS refresh
+		"Content-Type": "application/json",
 	}
 	// Reuse the standard security headers so responses look consistent
 	// with the main API. CORS is intentionally *not* set: OIDC consumers
 	// fetch these server-to-server and don't need CORS headers.
 	setSecurityHeaders(headers)
+	// Set Cache-Control after setSecurityHeaders, which defaults to no-store.
+	if statusCode == 200 {
+		headers["Cache-Control"] = "public, max-age=300" // 5 min, matches Azure AD JWKS refresh
+	} else {
+		headers["Cache-Control"] = "no-store"
+	}
 	return &events.LambdaFunctionURLResponse{
 		StatusCode: statusCode,
 		Headers:    headers,
