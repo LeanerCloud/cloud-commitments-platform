@@ -111,6 +111,7 @@ export async function handlePurchaseDeeplink(): Promise<boolean> {
     confirmLabel,
     hideCancelButton: true,
     destructive: dl.action !== 'approve',
+    initialFocus: 'cancel',
   });
   if (!ok) {
     window.history.replaceState({}, '', '/purchases');

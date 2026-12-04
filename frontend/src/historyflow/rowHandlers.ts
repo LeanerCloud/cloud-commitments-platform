@@ -55,6 +55,7 @@ export function wireRowActionHandlers(container: HTMLElement): void {
           body: detailsBody,
           confirmLabel: 'Approve purchase',
           destructive: false,
+          initialFocus: 'cancel',
         });
       } finally {
         disposeQuotes();

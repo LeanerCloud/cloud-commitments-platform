@@ -96,6 +96,31 @@ describe('handlePurchaseDeeplink approve (issue #247)', () => {
     expect(apiRequest).toHaveBeenCalledWith(`/purchases/approve/${EXEC_ID}`, expect.objectContaining({ method: 'POST' }));
   });
 
+  it('focuses the safe dismiss control on open, not Approve purchase', async () => {
+    (api.getApprovalDetails as jest.Mock).mockResolvedValue({
+      execution_id: EXEC_ID, status: 'pending', total_upfront_cost: 1200, estimated_savings: 10,
+      recommendations: [{ id: 'r1', provider: 'aws', service: 'ec2', region: 'us-east-1', resource_type: 'm5.large',
+        count: 1, term: 1, payment: 'all-upfront', upfront_cost: 1200, monthly_cost: 0, savings: 10, selected: true, purchased: false }],
+    });
+
+    const done = handlePurchaseDeeplink();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const closeBtn = document.querySelector<HTMLButtonElement>('.modal-confirm-close');
+    const approveBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('.modal-confirm-actions button'))
+      .find(b => b.textContent === 'Approve purchase');
+    try {
+      expect(closeBtn).not.toBeNull();
+      expect(approveBtn).toBeDefined();
+      expect(document.activeElement).toBe(closeBtn);
+      expect(document.activeElement).not.toBe(approveBtn);
+    } finally {
+      closeBtn?.click();
+      await expect(done).resolves.toBe(true);
+    }
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+
   it.each(['approved', 'cancelled', 'completed'])('does not offer Approve when the purchase is already %s', async (status) => {
     (api.getApprovalDetails as jest.Mock).mockResolvedValue({
       execution_id: EXEC_ID, status, total_upfront_cost: 1200, estimated_savings: 10,

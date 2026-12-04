@@ -169,7 +169,7 @@ test('canceling an independent row does not steal focus from another confirmatio
   await expect(page.locator('.modal-confirm-backdrop')).toHaveCount(2);
   await page.locator('.modal-confirm-close').last().click();
   await expect(page.locator('.modal-confirm-backdrop')).toHaveCount(1);
-  await expect(page.locator('.modal-confirm-actions .btn-primary')).toBeFocused();
+  await expect(page.locator('.modal-confirm-actions .btn-secondary')).toBeFocused();
   await page.locator('.modal-confirm-close').click();
   await expect(page.locator('.modal-confirm-backdrop')).toHaveCount(0);
   expect(fixture.posts).toHaveLength(0);

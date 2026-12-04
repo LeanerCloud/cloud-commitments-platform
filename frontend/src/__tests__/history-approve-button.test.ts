@@ -153,6 +153,33 @@ describe('History inline Approve button (issue #286)', () => {
     expect(api.approvePurchase).not.toHaveBeenCalled();
   });
 
+  test('approve confirmation focuses Cancel on open, not Approve purchase', async () => {
+    const actualConfirmDialog = jest.requireActual<typeof import('../confirmDialog')>('../confirmDialog').confirmDialog;
+    (getCurrentUser as jest.Mock).mockReturnValue(ADMIN_USER);
+    (confirmDialog as jest.Mock).mockImplementationOnce(actualConfirmDialog);
+    (api.getHistory as jest.Mock).mockResolvedValue({
+      summary: {},
+      purchases: [makeRow({ purchase_id: 'exec-1', created_by_user_id: ADMIN_USER.id })],
+    });
+
+    await loadHistory();
+    document.querySelector<HTMLButtonElement>('.history-approve-btn')?.click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const cancelBtn = document.querySelector<HTMLButtonElement>('.modal-confirm-actions .btn-secondary');
+    const approveBtn = document.querySelector<HTMLButtonElement>('.modal-confirm-actions .btn-primary');
+    try {
+      expect(cancelBtn?.textContent).toBe('Cancel');
+      expect(approveBtn?.textContent).toBe('Approve purchase');
+      expect(document.activeElement).toBe(cancelBtn);
+      expect(document.activeElement).not.toBe(approveBtn);
+    } finally {
+      cancelBtn?.click();
+      await flushPromises();
+    }
+    expect(api.approvePurchase).not.toHaveBeenCalled();
+  });
+
   test('accepted confirm posts approve + reloads + toasts', async () => {
     (getCurrentUser as jest.Mock).mockReturnValue(ADMIN_USER);
     (confirmDialog as jest.Mock).mockResolvedValue(true);
