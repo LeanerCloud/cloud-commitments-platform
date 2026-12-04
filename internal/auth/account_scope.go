@@ -255,3 +255,120 @@ func (s AccountScope) String() string {
 	}
 	return strings.Join(s.Accounts, ", ")
 }
+
+// Intersect returns the accounts allowed by both s and other.
+//
+// An unrestricted scope is the identity element: intersecting with it returns
+// the other scope unchanged (preserving a fail-closed empty scope). Intersecting
+// two restricted scopes returns only the non-empty account IDs present in both;
+// a disjoint intersection produces a restricted scope with an empty list, which
+// denies all accounts and never becomes unrestricted.
+//
+// Registered-account display-name maps (WithRegisteredAccounts) are not carried
+// across a narrowed intersection; callers needing name resolution should apply
+// WithRegisteredAccounts to the final scope.
+func (s AccountScope) Intersect(other AccountScope) AccountScope {
+	if s.Unrestricted {
+		return other
+	}
+	if other.Unrestricted {
+		return s
+	}
+	otherSet := make(map[string]struct{}, len(other.Accounts))
+	for _, id := range other.Accounts {
+		if id != "" {
+			otherSet[id] = struct{}{}
+		}
+	}
+	seen := make(map[string]struct{}, len(s.Accounts))
+	out := make([]string, 0, len(s.Accounts))
+	for _, id := range s.Accounts {
+		if id == "" {
+			continue
+		}
+		if _, ok := otherSet[id]; !ok {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return ScopeForAccounts(out)
+}
+
+// AccountScopeForPermissions derives the fail-closed AccountScope permitted by
+// an effective API permission set (such as a user API key's effective
+// permissions returned by GetAPIKeyEffectivePermissionsAPI).
+//
+// Only permissions that match at least one non-empty (action, resource) pair
+// contribute (using the same wildcard and admin carve-out rules as
+// permissionsAllow), so a broader or unconstrained grant on another resource
+// or verb cannot widen this request's account scope. Empty actions or an empty
+// resource fail closed (returning AccountScope{}, which denies all accounts).
+//
+// Among matching permissions:
+//   - Zero matching permissions -> AccountScope{} (denies all accounts).
+//   - Any matching permission without an account constraint -> UnrestrictedScope()
+//     (no account restriction from these permissions; callers still intersect
+//     with the owner's group-derived AccountScope).
+//   - Otherwise -> ScopeForAccounts(union of non-empty AccountIDs). AccountIDs
+//     are literal identifiers ("*" is never treated as a wildcard here).
+func AccountScopeForPermissions(perms []APIPermission, actions []string, resource string) AccountScope {
+	if len(actions) == 0 || resource == "" {
+		return AccountScope{}
+	}
+	var (
+		matched bool
+		ids     []string
+	)
+	seen := make(map[string]struct{})
+	for _, ap := range perms {
+		perm := apiPermissionToPermission(ap)
+		if !permissionMatchesAnyAction(perm, actions, resource) {
+			continue
+		}
+		matched = true
+		if perm.Constraints == nil || len(perm.Constraints.AccountIDs) == 0 {
+			return UnrestrictedScope()
+		}
+		ids = appendUniqueNonEmpty(ids, seen, perm.Constraints.AccountIDs)
+	}
+	if !matched {
+		return AccountScope{}
+	}
+	return ScopeForAccounts(ids)
+}
+
+func appendUniqueNonEmpty(dst []string, seen map[string]struct{}, values []string) []string {
+	for _, id := range values {
+		if id == "" {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		dst = append(dst, id)
+	}
+	return dst
+}
+
+func permissionMatchesAnyAction(perm Permission, actions []string, resource string) bool {
+	for _, action := range actions {
+		if action == "" {
+			continue
+		}
+		if checkAdminPermission(perm) {
+			if !coversCarvedOut(Permission{Action: action, Resource: resource}) && adminGrantSatisfies(perm, action, resource) {
+				return true
+			}
+			continue
+		}
+		if checkPermissionMatch(perm, action, resource) {
+			return true
+		}
+	}
+	return false
+}
