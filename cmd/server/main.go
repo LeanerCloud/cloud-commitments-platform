@@ -7,7 +7,9 @@ import (
 	"errors"
 	"flag"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
@@ -84,14 +86,31 @@ func flagErrorCode(err error) int {
 	return 2
 }
 
+type taskApp interface {
+	HandleScheduledTask(ctx context.Context, taskType server.ScheduledTaskType, params server.ScheduledTaskParams) (any, error)
+	Close() error
+}
+
 func runTaskMode(c cliFlags) int {
-	ctx := context.Background()
-	app, err := server.NewApplication(ctx, Version)
+	return runTaskModeWith(c, func(ctx context.Context, version string) (taskApp, error) {
+		return server.NewApplication(ctx, version)
+	})
+}
+
+func runTaskModeWith(c cliFlags, newApp func(context.Context, string) (taskApp, error)) int {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	app, err := newApp(ctx, Version)
 	if err != nil {
 		logging.Errorf("Failed to initialize application: %v", err)
 		return 1
 	}
-	defer app.Close()
+	defer func() {
+		if closeErr := app.Close(); closeErr != nil {
+			logging.Errorf("Failed to close application: %v", closeErr)
+		}
+	}()
 
 	timeout := getTaskTimeout()
 	taskCtx, cancel := context.WithTimeout(ctx, timeout)

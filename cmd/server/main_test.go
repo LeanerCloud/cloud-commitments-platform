@@ -1,14 +1,20 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
 	"os"
+	"os/signal"
 	"slices"
+	"strings"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/server"
 )
 
@@ -186,6 +192,106 @@ func TestDispatch_Order(t *testing.T) {
 			wantCode := map[string]int{"migrate": 7, "task": 8, "serve": 9}[tc.want[0]]
 			if code != wantCode {
 				t.Errorf("code = %d, want %d", code, wantCode)
+			}
+		})
+	}
+}
+
+type fakeTaskApp struct {
+	run     func(context.Context, server.ScheduledTaskType, server.ScheduledTaskParams) (any, error)
+	closeFn func() error
+}
+
+func (f *fakeTaskApp) HandleScheduledTask(ctx context.Context, taskType server.ScheduledTaskType, params server.ScheduledTaskParams) (any, error) {
+	return f.run(ctx, taskType, params)
+}
+
+func (f *fakeTaskApp) Close() error {
+	return f.closeFn()
+}
+
+func TestRunTaskMode_CancelsOnSignal(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		sig  syscall.Signal
+	}{
+		{name: "SIGTERM", sig: syscall.SIGTERM},
+		{name: "SIGINT", sig: syscall.SIGINT},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Keep the test process alive if signal wiring is absent so the
+			// test fails cleanly instead of terminating the test binary.
+			guard := make(chan os.Signal, 1)
+			signal.Notify(guard, tc.sig)
+			defer signal.Stop(guard)
+
+			var logs bytes.Buffer
+			prevOut := logging.SetOutput(&logs)
+			t.Cleanup(func() { logging.SetOutput(prevOut) })
+
+			started := make(chan struct{})
+			var ctxErr atomic.Value
+			var closed atomic.Bool
+			var closedBeforeReturn atomic.Bool
+
+			fake := &fakeTaskApp{
+				run: func(ctx context.Context, _ server.ScheduledTaskType, _ server.ScheduledTaskParams) (any, error) {
+					close(started)
+					select {
+					case <-ctx.Done():
+						closedBeforeReturn.Store(closed.Load())
+						ctxErr.Store(ctx.Err())
+						return nil, ctx.Err()
+					case <-time.After(500 * time.Millisecond):
+						return "done", nil
+					}
+				},
+				closeFn: func() error {
+					closed.Store(true)
+					return nil
+				},
+			}
+
+			exitCh := make(chan int, 1)
+			go func() {
+				exitCh <- runTaskModeWith(cliFlags{task: "collect_recommendations"}, func(context.Context, string) (taskApp, error) {
+					return fake, nil
+				})
+			}()
+
+			select {
+			case <-started:
+			case <-time.After(2 * time.Second):
+				t.Fatal("timed out waiting for HandleScheduledTask to start")
+			}
+
+			if err := syscall.Kill(os.Getpid(), tc.sig); err != nil {
+				t.Fatalf("send %s: %v", tc.name, err)
+			}
+
+			var code int
+			select {
+			case code = <-exitCh:
+			case <-time.After(2 * time.Second):
+				t.Fatal("timed out waiting for runTaskModeWith to return")
+			}
+
+			if code != 1 {
+				t.Errorf("exit code = %d, want 1", code)
+			}
+			gotErr, _ := ctxErr.Load().(error)
+			if !errors.Is(gotErr, context.Canceled) {
+				t.Errorf("taskCtx.Err() = %v, want context.Canceled", gotErr)
+			}
+			if closedBeforeReturn.Load() {
+				t.Error("app.Close() ran before HandleScheduledTask returned")
+			}
+			if !closed.Load() {
+				t.Error("app.Close() was not called")
+			}
+			wantLog := `Scheduled task "collect_recommendations" failed: context canceled`
+			if !strings.Contains(logs.String(), wantLog) {
+				t.Errorf("logs = %q, want substring %q", logs.String(), wantLog)
 			}
 		})
 	}
