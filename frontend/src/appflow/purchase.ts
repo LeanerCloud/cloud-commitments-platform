@@ -9,16 +9,9 @@ import { buildCommitmentSummary, commitmentLine, commitmentTotals, executeButton
 import { openArcheraOfferModal } from '../archera';
 import { describeDuplicateSubmit, setExecutePurchaseSubmitting } from './shared';
 import { handleFanOutExecute } from './fanout';
+import { parseCapacityPercent, readCapacityPercent } from '../recsflow/bulkPrefs';
 
-/** Strict Capacity % parse: a whole number 1-100, never coerced. */
-export function parseCapacityPercent(raw: string): number | { error: string } {
-  const text = raw.trim();
-  const n = Number(text);
-  if (text === '' || !Number.isInteger(n) || n < 1 || n > 100) {
-    return { error: 'Capacity % must be a whole number from 1 to 100.' };
-  }
-  return n;
-}
+export { parseCapacityPercent };
 /**
  * Handle execute purchase button click. Routes to the single-bucket
  * path when getPurchaseModalRecommendations has content, or to the
@@ -67,9 +60,8 @@ export async function handleExecutePurchase(): Promise<void> {
   // Read the sticky toolbar Capacity % so the execution record carries the
   // user's intent. Parsed strictly and before the confirm dialog: 0, blank or
   // fractional input used to coerce to 100 or truncate, submitting something
-  // other than what was typed. Absent toolbar (test harness) means 100.
-  const capacityInput = document.getElementById('bulk-purchase-capacity') as HTMLInputElement | null;
-  const capacity = capacityInput ? parseCapacityPercent(capacityInput.value) : 100;
+  // other than what was typed. Absent toolbar falls back to the stored value.
+  const capacity = readCapacityPercent();
   if (typeof capacity !== 'number') {
     showToast({ message: capacity.error, kind: 'error' });
     return;

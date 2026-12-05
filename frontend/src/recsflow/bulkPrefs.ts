@@ -113,3 +113,20 @@ export function saveBulkPurchaseState(s: BulkPurchaseToolbarState): void {
     // sticky choice. The bottom box still works in-session.
   }
 }
+
+/** Strict Capacity % parse: a whole number 1-100, never coerced. */
+export function parseCapacityPercent(raw: string): number | { error: string } {
+  const text = raw.trim();
+  const n = Number(text);
+  if (text === '' || !Number.isInteger(n) || n < 1 || n > 100) {
+    return { error: 'Capacity % must be a whole number from 1 to 100.' };
+  }
+  return n;
+}
+
+// The one reader of Capacity %: the toolbar input the user sees, parsed
+// strictly. Storage is only the fallback when the toolbar is not mounted.
+export function readCapacityPercent(): number | { error: string } {
+  const input = document.getElementById('bulk-purchase-capacity') as HTMLInputElement | null;
+  return input ? parseCapacityPercent(input.value) : loadBulkPurchaseState().capacity;
+}

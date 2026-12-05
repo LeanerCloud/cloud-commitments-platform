@@ -5,7 +5,7 @@ import {
 } from '../lib/purchase-compatibility';
 import type { LocalRecommendation } from '../types';
 import { getAccountName } from './shared';
-import { normalizeBulkPayment, isBucketPaymentCompatible, loadBulkPurchaseState } from './bulkPrefs';
+import { normalizeBulkPayment, isBucketPaymentCompatible, loadBulkPurchaseState, readCapacityPercent } from './bulkPrefs';
 import { scaleRecForCapacity } from './groups';
 import { openFanOutModal } from './fanOutModal';
 import { openPurchaseModal } from './purchaseModal';
@@ -34,11 +34,17 @@ function warnDroppedSavingsPlans(dropped: LocalRecommendation[], capacity: numbe
 }
 
 export function handleBulkPurchaseClick(recommendations: LocalRecommendation[]): void {
-  const tb = loadBulkPurchaseState();
   if (recommendations.length === 0) {
     showToast({ message: 'No recommendations to purchase.', kind: 'warning' });
     return;
   }
+
+  const capacityPercent = readCapacityPercent();
+  if (typeof capacityPercent !== 'number') {
+    showToast({ message: capacityPercent.error, kind: 'error' });
+    return;
+  }
+  const tb = { ...loadBulkPurchaseState(), capacity: capacityPercent };
 
   spDropToast?.dismiss();
   spDropToast = null;
