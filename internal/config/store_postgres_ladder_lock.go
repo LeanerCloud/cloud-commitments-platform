@@ -122,7 +122,7 @@ func ladderSettleAnchor(asOf time.Time) time.Time { return asOf.Add(-ladderSettl
 func (s *PostgresStore) PlanAndSaveLadderRun(ctx context.Context, configID string, asOf time.Time, build LadderPlanBuilder) (*LadderRunDB, error) {
 	var result LadderRunDB
 	err := s.withLadderConfigLock(ctx, configID, func(tx pgx.Tx) error {
-		rows, err := lockedLadderCommit(ctx, tx, configID, asOf)
+		rows, err := s.lockedLadderCommit(ctx, tx, configID, asOf)
 		if err != nil {
 			return err
 		}
@@ -144,7 +144,7 @@ func (s *PostgresStore) PlanAndSaveLadderRun(ctx context.Context, configID strin
 		if run.ID == "" {
 			run.ID = uuid.New().String()
 		}
-		saved, err := insertLadderRunWithTranchesTx(ctx, tx, run, tranches)
+		saved, err := s.insertLadderRunWithTranchesTx(ctx, tx, run, tranches)
 		if err != nil {
 			return err
 		}
@@ -166,12 +166,12 @@ func (s *PostgresStore) PlanAndSaveLadderRun(ctx context.Context, configID strin
 // a fresh READ COMMITTED snapshot, so a tranche fired at the first and
 // completed before the second is counted by both (safe); the reverse order
 // could miss one completing between the two.
-func lockedLadderCommit(ctx context.Context, q dbConn, configID string, asOf time.Time) ([]LadderInFlightRow, error) {
-	inFlight, err := inFlightLadderRows(ctx, q, false, configID, asOf)
+func (s *PostgresStore) lockedLadderCommit(ctx context.Context, q dbConn, configID string, asOf time.Time) ([]LadderInFlightRow, error) {
+	inFlight, err := s.inFlightLadderRows(ctx, q, false, configID, asOf)
 	if err != nil {
 		return nil, err
 	}
-	settled, err := settledLadderRows(ctx, q, false, configID, ladderSettleAnchor(asOf))
+	settled, err := s.settledLadderRows(ctx, q, false, configID, ladderSettleAnchor(asOf))
 	if err != nil {
 		return nil, err
 	}
@@ -181,13 +181,17 @@ func lockedLadderCommit(ctx context.Context, q dbConn, configID string, asOf tim
 // inFlightLadderRows are the config's tranches that count as committed but
 // unsettled: fired (resolved only by completed or failed) and scheduled rows
 // still within the grace window. assumeOD is for the amend path only.
-func inFlightLadderRows(ctx context.Context, q dbConn, assumeOD bool, configID string, asOf time.Time) ([]LadderInFlightRow, error) {
-	return ladderNettingRows(ctx, q, assumeOD, "status = $2 OR (status = $3 AND scheduled_date > $4)",
+func (s *PostgresStore) inFlightLadderRows(ctx context.Context, q dbConn, assumeOD bool, configID string, asOf time.Time) ([]LadderInFlightRow, error) {
+	return s.ladderNettingRows(ctx, q, assumeOD, "status = $2 OR (status = $3 AND scheduled_date > $4)",
 		configID, string(ladder.TrancheStatusFired), string(ladder.TrancheStatusScheduled), ladderGraceCutoff(asOf))
 }
 
-func ladderNettingRows(ctx context.Context, q dbConn, assumeOD bool, predicate string, args ...any) ([]LadderInFlightRow, error) {
-	rows, err := q.Query(ctx, "SELECT id,layer_type,amount_usd_hr::text,amount_basis,commitment_rate,family FROM ladder_tranches WHERE config_id=$1 AND ("+predicate+")", args...)
+func (s *PostgresStore) ladderNettingRows(ctx context.Context, q dbConn, assumeOD bool, predicate string, args ...any) ([]LadderInFlightRow, error) {
+	family, err := s.familyColumn(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.Query(ctx, "SELECT id,layer_type,amount_usd_hr::text,amount_basis,commitment_rate,"+family+" FROM ladder_tranches WHERE config_id=$1 AND ("+predicate+")", args...)
 	if err != nil {
 		return nil, fmt.Errorf("read ladder netting rows: %w", err)
 	}

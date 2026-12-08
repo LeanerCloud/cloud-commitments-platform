@@ -38,6 +38,12 @@ const readoptMigrationVersion = 164
 // 000165_ladder_configs_sweep_ceiling in internal/database/postgres/migrations.
 const sweepCeilingMigrationVersion = 165
 
+// familyMigrationVersion adds ladder_tranches.family.
+const familyMigrationVersion = 177
+
+// terminalAtMigrationVersion adds the marketplace listing terminal_at columns.
+const terminalAtMigrationVersion = 179
+
 // ReadoptMaxExpiredAge bounds how long after expiry an unapproved plan-step
 // root may be re-armed. updated_at is the expiry time because nothing writes an
 // expired row afterwards; a future writer that bumps it only widens the window.
@@ -134,6 +140,21 @@ func (s *PostgresStore) amountBasisColumnOn(ctx context.Context, q rowQuerier) (
 		return amountBasisNotMigrated, nil
 	}
 	return "amount_basis", nil
+}
+
+// familyNotMigrated stands in for the column's own default.
+const familyNotMigrated = "'' AS family"
+
+// familyColumn returns the ladder_tranches.family select expression.
+func (s *PostgresStore) familyColumn(ctx context.Context, q rowQuerier) (string, error) {
+	ready, err := s.migrationApplied(ctx, q, familyMigrationVersion)
+	if err != nil {
+		return "", err
+	}
+	if !ready {
+		return familyNotMigrated, nil
+	}
+	return "family", nil
 }
 
 // directResolveSchemaReady reports whether the direct-exchange resolution

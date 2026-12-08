@@ -77,7 +77,7 @@ func (f *ceilingFixture) amend(id string, amount float64) error {
 
 func (f *ceilingFixture) inFlight() float64 {
 	f.t.Helper()
-	rows, err := inFlightLadderRows(f.ctx, f.store.db, true, f.cfgID, time.Now())
+	rows, err := f.store.inFlightLadderRows(f.ctx, f.store.db, true, f.cfgID, time.Now())
 	require.NoError(f.t, err)
 	return mustOnDemand(f.t, rows)
 }

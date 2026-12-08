@@ -36,7 +36,7 @@ func toLadderMicros(v float64) int64 { return int64(math.Round(v * ladderMicros)
 // value and therefore impose a stricter ceiling until the next run. A run
 // without a full snapshot refuses a raise. Must run inside
 // withLadderConfigLock so the sums cannot move under it.
-func checkLadderConfigCeiling(ctx context.Context, tx pgx.Tx, configID string, amended lockedLadderTranche, newAmount string) error {
+func (s *PostgresStore) checkLadderConfigCeiling(ctx context.Context, tx pgx.Tx, configID string, amended lockedLadderTranche, newAmount string) error {
 	var raise bool
 	if err := tx.QueryRow(ctx, `SELECT $1::numeric>$2::numeric`, newAmount, amended.amount).Scan(&raise); err != nil {
 		return err
@@ -56,7 +56,7 @@ func checkLadderConfigCeiling(ctx context.Context, tx pgx.Tx, configID string, a
 	if err != nil {
 		return err
 	}
-	committed, err := ladderCommittedWithAmend(ctx, tx, configID, now, ladderSettleAnchor(snap.anchor), amended, newAmount)
+	committed, err := s.ladderCommittedWithAmend(ctx, tx, configID, now, ladderSettleAnchor(snap.anchor), amended, newAmount)
 	if err != nil {
 		return err
 	}
@@ -72,12 +72,12 @@ func checkLadderConfigCeiling(ctx context.Context, tx pgx.Tx, configID string, a
 // ladderCommittedWithAmend is the on-demand-equivalent committed total with the
 // amended row swapped from its old to its new amount, each converted by that
 // row's own basis and rate. The rows still hold the old amount.
-func ladderCommittedWithAmend(ctx context.Context, tx pgx.Tx, configID string, now, anchor time.Time, amended lockedLadderTranche, newAmount string) (*big.Rat, error) {
-	inFlightRows, err := inFlightLadderRows(ctx, tx, true, configID, now)
+func (s *PostgresStore) ladderCommittedWithAmend(ctx context.Context, tx pgx.Tx, configID string, now, anchor time.Time, amended lockedLadderTranche, newAmount string) (*big.Rat, error) {
+	inFlightRows, err := s.inFlightLadderRows(ctx, tx, true, configID, now)
 	if err != nil {
 		return nil, err
 	}
-	settledRows, err := settledLadderRows(ctx, tx, true, configID, anchor)
+	settledRows, err := s.settledLadderRows(ctx, tx, true, configID, anchor)
 	if err != nil {
 		return nil, err
 	}

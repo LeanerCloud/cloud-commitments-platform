@@ -142,7 +142,7 @@ func TestLadderAmend_CommitmentRowKeepsNativeAmountAfterReload(t *testing.T) {
 	require.Equal(t, 4.0, amount, "the amend stores the native commitment amount, not an on-demand conversion")
 	require.Equal(t, "commitment", basis)
 	require.Equal(t, "1/2", rate)
-	rows, err := inFlightLadderRows(f.ctx, f.store.db, true, f.cfgID, time.Now())
+	rows, err := f.store.inFlightLadderRows(f.ctx, f.store.db, true, f.cfgID, time.Now())
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	require.Equal(t, 4.0, rows[0].CommitmentUSDPerHour)

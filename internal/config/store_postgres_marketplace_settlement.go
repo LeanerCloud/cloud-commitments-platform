@@ -105,7 +105,16 @@ const marketplaceListingsToPollSQL = `
 // ListingID and ListingState. One row is returned per (purchase_id,
 // listing_id), the earliest, so legacy duplicate rows cost one AWS call.
 func (s *PostgresStore) ListMarketplaceListingsToPoll(ctx context.Context) ([]PurchaseHistoryRecord, error) {
-	rows, err := s.db.Query(ctx, marketplaceListingsToPollSQL, ListingStateActive, ListingStateClosed, ListingStateCancelled, ListingStatePending, MarketplaceTerminalPollCutoffDays)
+	query := marketplaceListingsToPollSQL
+	ready, err := s.migrationApplied(ctx, s.db, terminalAtMigrationVersion)
+	if err != nil {
+		return nil, err
+	}
+	if !ready {
+		// NULL terminal_at is never cut off.
+		query = strings.NewReplacer("s.terminal_at", "NULL::timestamptz", "terminal_at", "NULL::timestamptz").Replace(query)
+	}
+	rows, err := s.db.Query(ctx, query, ListingStateActive, ListingStateClosed, ListingStateCancelled, ListingStatePending, MarketplaceTerminalPollCutoffDays)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list marketplace listings to poll: %w", err)
 	}

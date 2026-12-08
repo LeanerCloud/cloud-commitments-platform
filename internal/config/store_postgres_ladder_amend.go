@@ -37,7 +37,7 @@ func (s *PostgresStore) AmendLadderTranche(ctx context.Context, id, accountID, p
 	// The ladder lock is taken first, row locks after (see withLadderConfigLock),
 	// so the ceiling sum below is read against the planner's committed state.
 	err = s.withLadderConfigLock(ctx, configID, func(tx pgx.Tx) error {
-		return amendLadderTrancheTx(ctx, tx, configID, id, accountID, provider, actor, amendment, result)
+		return s.amendLadderTrancheTx(ctx, tx, configID, id, accountID, provider, actor, amendment, result)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("amend ladder tranche: %w", err)
@@ -79,7 +79,7 @@ func (s *PostgresStore) ladderTrancheConfigID(ctx context.Context, id, accountID
 	return configID, err
 }
 
-func amendLadderTrancheTx(ctx context.Context, tx pgx.Tx, configID, id, accountID, provider, actor string, amendment LadderAmendment, result *LadderAmendmentResult) error {
+func (s *PostgresStore) amendLadderTrancheTx(ctx context.Context, tx pgx.Tx, configID, id, accountID, provider, actor string, amendment LadderAmendment, result *LadderAmendmentResult) error {
 	run, err := lockLadderRun(ctx, tx, id, accountID, provider)
 	if err != nil {
 		return err
@@ -98,7 +98,7 @@ func amendLadderTrancheTx(ctx context.Context, tx pgx.Tx, configID, id, accountI
 	if err != nil {
 		return err
 	}
-	err = checkLadderConfigCeiling(ctx, tx, run.configID, tranche, amendment.AmountUSDHr)
+	err = s.checkLadderConfigCeiling(ctx, tx, run.configID, tranche, amendment.AmountUSDHr)
 	if err != nil {
 		return err
 	}

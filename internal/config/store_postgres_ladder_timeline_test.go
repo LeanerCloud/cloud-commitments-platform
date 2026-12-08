@@ -23,6 +23,7 @@ func TestLadderTimelineReturnsWholeScopeFromOneStatement(t *testing.T) {
 	require.NoError(t, err)
 	defer pool.Close()
 	store := &PostgresStore{db: pool}
+	store.cleanVersion.Store(familyMigrationVersion)
 	stamp := time.Now().UTC()
 	events := make([]LadderTimelineEvent, ladderTimelineWholeScope)
 	for i := range events {
@@ -53,6 +54,7 @@ func TestLadderTimelineQueryFailureIsNotEmpty(t *testing.T) {
 	require.NoError(t, err)
 	defer pool.Close()
 	store := &PostgresStore{db: pool}
+	store.cleanVersion.Store(familyMigrationVersion)
 	pool.ExpectQuery(regexp.QuoteMeta(ladderTimelineQuery)).
 		WithArgs("account", "aws", nil, nil).
 		WillReturnError(errors.New("database unavailable"))
@@ -101,6 +103,7 @@ func TestLadderTimelineOnDemandFromOneStatement(t *testing.T) {
 	require.NoError(t, err)
 	defer pool.Close()
 	store := &PostgresStore{db: pool}
+	store.cleanVersion.Store(familyMigrationVersion)
 	commit := LadderAmountCommitment
 	rate := "2/3"
 	page := []LadderTimelineEvent{
@@ -137,6 +140,7 @@ func TestLadderTimelineMalformedRateFailsLoud(t *testing.T) {
 			require.NoError(t, err)
 			defer pool.Close()
 			store := &PostgresStore{db: pool}
+			store.cleanVersion.Store(familyMigrationVersion)
 			pool.ExpectQuery(regexp.QuoteMeta(ladderTimelineQuery)).
 				WithArgs("account", "aws", nil, nil).
 				WillReturnRows(pgxmock.NewRows([]string{"count", "sum", "page", "scope"}).AddRow(int64(1), "1.000000", []byte(`[]`), []byte(scope)))

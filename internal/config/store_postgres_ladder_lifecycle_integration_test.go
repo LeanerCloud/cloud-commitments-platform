@@ -78,7 +78,7 @@ func newExecCreator(ctx context.Context, t *testing.T, store *PostgresStore, cal
 
 func inFlight(ctx context.Context, t *testing.T, store *PostgresStore, cfgID string, asOf time.Time) float64 {
 	t.Helper()
-	rows, err := inFlightLadderRows(ctx, store.db, true, cfgID, asOf)
+	rows, err := store.inFlightLadderRows(ctx, store.db, true, cfgID, asOf)
 	require.NoError(t, err)
 	return mustOnDemand(t, rows)
 }

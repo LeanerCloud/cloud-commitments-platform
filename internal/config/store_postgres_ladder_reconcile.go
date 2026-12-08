@@ -57,9 +57,13 @@ func (s *PostgresStore) ListFiredLadderTranches(ctx context.Context, after *Ladd
 	if after != nil {
 		afterDate, afterID = &after.ScheduledDate, &after.ID
 	}
+	family, err := s.familyColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.Query(ctx, `
 		SELECT id, config_id, run_id, execution_id, layer_type, amount_usd_hr, term,
-		       payment_option, scheduled_date, status, settled_at, created_at, amount_basis, commitment_rate, family
+		       payment_option, scheduled_date, status, settled_at, created_at, amount_basis, commitment_rate, `+family+`
 		FROM ladder_tranches
 		WHERE status = 'fired' AND execution_id IS NOT NULL
 		  AND ($2::timestamptz IS NULL OR (scheduled_date, id) > ($2::timestamptz, $3::uuid))

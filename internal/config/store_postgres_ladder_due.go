@@ -37,9 +37,13 @@ func (s *PostgresStore) ListDueLadderTranches(ctx context.Context, configID stri
 			return nil, fmt.Errorf("ListDueLadderTranches layer allowlist: %w", err)
 		}
 	}
+	family, err := s.familyColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.Query(ctx, `
 		SELECT id, config_id, run_id, layer_type, amount_usd_hr, term,
-		       payment_option, scheduled_date, status, settled_at, created_at, amount_basis, commitment_rate, family,
+		       payment_option, scheduled_date, status, settled_at, created_at, amount_basis, commitment_rate, `+family+`,
 		       COALESCE(`+ladderClaimablePredicateSQL+`, false)
 		FROM ladder_tranches
 		WHERE config_id = $1

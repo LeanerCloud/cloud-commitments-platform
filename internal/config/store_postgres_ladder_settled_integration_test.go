@@ -95,7 +95,7 @@ func TestPostgresStoreDB_LadderSettledAt(t *testing.T) {
 		}
 		before, equal, after := anchor.Add(-time.Microsecond), anchor, anchor.Add(time.Microsecond)
 		sum := func() float64 {
-			rows, err := settledLadderRows(ctx, pool, true, otherCfg, anchor)
+			rows, err := store.settledLadderRows(ctx, pool, true, otherCfg, anchor)
 			require.NoError(t, err)
 			return mustOnDemand(t, rows)
 		}
@@ -114,7 +114,7 @@ func TestPostgresStoreDB_LadderSettledAt(t *testing.T) {
 		mine.SettledAt = &after
 		require.NoError(t, store.SaveLadderTranches(ctx, []LadderTrancheDB{mine}))
 		assert.InDelta(t, 4, sum(), 1e-9, "another config's completed rows are not counted")
-		assert.InDelta(t, 128, mustSettled(ctx, t, pool, cfgID, anchor), 1e-9, "scoped to its own config")
+		assert.InDelta(t, 128, mustSettled(ctx, t, store, cfgID, anchor), 1e-9, "scoped to its own config")
 	})
 }
 
@@ -136,9 +136,9 @@ func settledTestStore(ctx context.Context, t *testing.T) (*PostgresStore, *pgxpo
 	return store, store.db.(interface{ Pool() *pgxpool.Pool }).Pool()
 }
 
-func mustSettled(ctx context.Context, t *testing.T, pool *pgxpool.Pool, cfgID string, anchor time.Time) float64 {
+func mustSettled(ctx context.Context, t *testing.T, store *PostgresStore, cfgID string, anchor time.Time) float64 {
 	t.Helper()
-	rows, err := settledLadderRows(ctx, pool, true, cfgID, anchor)
+	rows, err := store.settledLadderRows(ctx, store.db, true, cfgID, anchor)
 	require.NoError(t, err)
 	return mustOnDemand(t, rows)
 }

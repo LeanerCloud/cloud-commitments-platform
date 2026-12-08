@@ -201,32 +201,58 @@ func scanLadderConfig(row scannable) (LadderConfigDB, error) {
 // Each tranche must carry a non-empty ID; duplicate IDs are rejected at the DB
 // PRIMARY KEY constraint. Shared by SaveLadderTranches and
 // SaveLadderRunWithTranches so both go through identical insert logic.
-func insertLadderTranchesTx(ctx context.Context, tx pgx.Tx, tranches []LadderTrancheDB) error {
+type preparedLadderTranche struct {
+	tr     *LadderTrancheDB
+	rate   *string
+	amount string
+}
+
+func prepareLadderTranches(tranches []LadderTrancheDB) ([]preparedLadderTranche, error) {
+	prepared := make([]preparedLadderTranche, len(tranches))
 	for i := range tranches {
 		tr := &tranches[i]
 		if tr.ID == "" {
-			return fmt.Errorf("ladder_tranche at index %d has an empty ID; every tranche must carry a unique non-empty ID", i)
+			return nil, fmt.Errorf("ladder_tranche at index %d has an empty ID; every tranche must carry a unique non-empty ID", i)
 		}
 		rate, err := trancheCommitmentRate(tr)
 		if err != nil {
-			return fmt.Errorf("ladder_tranche %s: %w", tr.ID, err)
+			return nil, fmt.Errorf("ladder_tranche %s: %w", tr.ID, err)
 		}
 		amount, err := ladderAmountText(tr.AmountUSDHr)
 		if err != nil {
-			return fmt.Errorf("ladder_tranche %s: %w", tr.ID, err)
+			return nil, fmt.Errorf("ladder_tranche %s: %w", tr.ID, err)
 		}
-		_, err = tx.Exec(ctx, `
-			INSERT INTO ladder_tranches (
-				id, config_id, run_id, layer_type, amount_usd_hr,
-				term, payment_option, scheduled_date, status, execution_id,
-				settled_at, amount_basis, commitment_rate, family, created_at
-			) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW())
-		`,
+		prepared[i] = preparedLadderTranche{tr: tr, rate: rate, amount: amount}
+	}
+	return prepared, nil
+}
+
+func (s *PostgresStore) insertLadderTranchesTx(ctx context.Context, tx pgx.Tx, tranches []LadderTrancheDB) error {
+	if len(tranches) == 0 {
+		return nil
+	}
+	prepared, err := prepareLadderTranches(tranches)
+	if err != nil {
+		return err
+	}
+	hasFamily, err := s.migrationApplied(ctx, tx, familyMigrationVersion)
+	if err != nil {
+		return err
+	}
+	for _, p := range prepared {
+		if !hasFamily && p.tr.Family != "" {
+			return fmt.Errorf("ladder_tranche %s: family %q cannot be stored until migration %d is applied", p.tr.ID, p.tr.Family, familyMigrationVersion)
+		}
+	}
+	for _, p := range prepared {
+		tr := p.tr
+		column, value := "", ""
+		args := []any{
 			tr.ID,
 			tr.ConfigID,
 			tr.RunID,
 			string(tr.LayerType),
-			amount,
+			p.amount,
 			string(tr.Term),
 			string(tr.PaymentOption),
 			tr.ScheduledDate,
@@ -234,9 +260,18 @@ func insertLadderTranchesTx(ctx context.Context, tx pgx.Tx, tranches []LadderTra
 			tr.ExecutionID,
 			tr.SettledAt,
 			tr.AmountBasis,
-			rate,
-			tr.Family,
-		)
+			p.rate,
+		}
+		if hasFamily {
+			column, value, args = ", family", ", $14", append(args, tr.Family)
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO ladder_tranches (
+				id, config_id, run_id, layer_type, amount_usd_hr,
+				term, payment_option, scheduled_date, status, execution_id,
+				settled_at, amount_basis, commitment_rate`+column+`, created_at
+			) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8, $9, $10, $11, $12, $13`+value+`, NOW())
+		`, args...)
 		if err != nil {
 			return fmt.Errorf("failed to insert ladder_tranche id=%s run_id=%v: %w", tr.ID, tr.RunID, err)
 		}
@@ -279,7 +314,7 @@ func (s *PostgresStore) SaveLadderTranches(ctx context.Context, tranches []Ladde
 		return nil
 	}
 	return s.WithTx(ctx, func(tx pgx.Tx) error {
-		return insertLadderTranchesTx(ctx, tx, tranches)
+		return s.insertLadderTranchesTx(ctx, tx, tranches)
 	})
 }
 
@@ -298,7 +333,7 @@ func (s *PostgresStore) SaveLadderRunWithTranches(ctx context.Context, run *Ladd
 	}
 	var result LadderRunDB
 	err := s.WithTx(ctx, func(tx pgx.Tx) error {
-		saved, err := insertLadderRunWithTranchesTx(ctx, tx, run, tranches)
+		saved, err := s.insertLadderRunWithTranchesTx(ctx, tx, run, tranches)
 		if err != nil {
 			return err
 		}
@@ -314,7 +349,7 @@ func (s *PostgresStore) SaveLadderRunWithTranches(ctx context.Context, run *Ladd
 // insertLadderRunWithTranchesTx is the shared write half of
 // SaveLadderRunWithTranches and PlanAndSaveLadderRun: run row, overdue sweep,
 // then the new tranches. run.ID must be set.
-func insertLadderRunWithTranchesTx(ctx context.Context, tx pgx.Tx, run *LadderRunDB, tranches []LadderTrancheDB) (*LadderRunDB, error) {
+func (s *PostgresStore) insertLadderRunWithTranchesTx(ctx context.Context, tx pgx.Tx, run *LadderRunDB, tranches []LadderTrancheDB) (*LadderRunDB, error) {
 	row := tx.QueryRow(ctx, ladderRunInsertQuery, ladderRunInsertArgs(run, ladderRunPlanJSON(run))...)
 	scanned, err := scanLadderRun(row)
 	if err != nil {
@@ -323,7 +358,7 @@ func insertLadderRunWithTranchesTx(ctx context.Context, tx pgx.Tx, run *LadderRu
 	if err := cancelOverdueLadderTranchesTx(ctx, tx, run.ConfigID, run.StartedAt); err != nil {
 		return nil, err
 	}
-	if err := insertLadderTranchesTx(ctx, tx, tranches); err != nil {
+	if err := s.insertLadderTranchesTx(ctx, tx, tranches); err != nil {
 		return nil, err
 	}
 	return &scanned, nil

@@ -209,7 +209,7 @@ func (s *PostgresStore) ClaimDueLadderTranches(
 	}
 	var claimed []LadderTrancheDB
 	err := s.withLadderConfigLock(ctx, configID, func(tx pgx.Tx) error {
-		due, err := claimableLadderTranchesTx(ctx, tx, configID, asOf, limit, filter)
+		due, err := s.claimableLadderTranchesTx(ctx, tx, configID, asOf, limit, filter)
 		if err != nil {
 			return err
 		}
@@ -241,10 +241,14 @@ func (s *PostgresStore) ClaimDueLadderTranches(
 
 // selectDueLadderTranchesTx returns the locked due rows and, in the same order,
 // each row's amount in exact micro-dollars.
-func selectDueLadderTranchesTx(ctx context.Context, tx pgx.Tx, configID string, asOf time.Time, limit int, filter LadderClaimFilter) ([]LadderTrancheDB, []int64, error) {
+func (s *PostgresStore) selectDueLadderTranchesTx(ctx context.Context, tx pgx.Tx, configID string, asOf time.Time, limit int, filter LadderClaimFilter) ([]LadderTrancheDB, []int64, error) {
+	family, err := s.familyColumn(ctx, tx)
+	if err != nil {
+		return nil, nil, err
+	}
 	rows, err := tx.Query(ctx, `
 		SELECT id, config_id, run_id, layer_type, amount_usd_hr, term,
-		       payment_option, scheduled_date, status, settled_at, created_at, amount_basis, commitment_rate, family,
+		       payment_option, scheduled_date, status, settled_at, created_at, amount_basis, commitment_rate, `+family+`,
 		       (amount_usd_hr * 1000000)::bigint
 		FROM ladder_tranches
 		WHERE config_id = $1

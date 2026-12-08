@@ -599,7 +599,7 @@ func TestPostgresStore_InFlightLadderRows(t *testing.T) {
 	}
 	inFlightOD := func(t *testing.T, cID string) float64 {
 		t.Helper()
-		rows, err := inFlightLadderRows(ctx, store.db, true, cID, asOf)
+		rows, err := store.inFlightLadderRows(ctx, store.db, true, cID, asOf)
 		require.NoError(t, err)
 		return mustOnDemand(t, rows)
 	}
@@ -691,7 +691,7 @@ func TestPostgresStore_SaveLadderRunWithTranches_AppendOnly(t *testing.T) {
 
 	// In-flight sum reflects BOTH generations (append-only accumulation until
 	// tranches fire); netting will cap future runs, not the store.
-	inFlight, err := inFlightLadderRows(ctx, store.db, true, cfgID, time.Now().UTC())
+	inFlight, err := store.inFlightLadderRows(ctx, store.db, true, cfgID, time.Now().UTC())
 	require.NoError(t, err)
 	assert.InDelta(t, 5.5, mustOnDemand(t, inFlight), 1e-6, "in-flight must sum both live scheduled generations (3.0 + 2.5)")
 }

@@ -12,8 +12,8 @@ import (
 // the sweep ceiling. The caller holds the config's ladder lock, so no other
 // claim of this config can add to the in-flight sum between the read and the
 // claim.
-func claimableLadderTranchesTx(ctx context.Context, tx pgx.Tx, configID string, asOf time.Time, limit int, filter LadderClaimFilter) ([]LadderTrancheDB, error) {
-	due, micros, err := selectDueLadderTranchesTx(ctx, tx, configID, asOf, limit, filter)
+func (s *PostgresStore) claimableLadderTranchesTx(ctx context.Context, tx pgx.Tx, configID string, asOf time.Time, limit int, filter LadderClaimFilter) ([]LadderTrancheDB, error) {
+	due, micros, err := s.selectDueLadderTranchesTx(ctx, tx, configID, asOf, limit, filter)
 	if err != nil || len(due) == 0 {
 		return nil, err
 	}

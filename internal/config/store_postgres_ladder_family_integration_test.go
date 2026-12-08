@@ -84,8 +84,8 @@ func TestLadderTrancheFamily_NettingRowsAndTimelineCarryFamily(t *testing.T) {
 		return out
 	}
 	asOf := time.Now().UTC()
-	require.Equal(t, []string{"", "m5"}, families(inFlightLadderRows(ctx, store.db, false, cfgID, asOf)), "in-flight netting rows carry family")
-	require.Equal(t, []string{"c6g"}, families(settledLadderRows(ctx, store.db, false, cfgID, asOf.Add(-time.Hour))), "settled netting rows carry family")
+	require.Equal(t, []string{"", "m5"}, families(store.inFlightLadderRows(ctx, store.db, false, cfgID, asOf)), "in-flight netting rows carry family")
+	require.Equal(t, []string{"c6g"}, families(store.settledLadderRows(ctx, store.db, false, cfgID, asOf.Add(-time.Hour))), "settled netting rows carry family")
 
 	page, err := store.ListLadderTimeline(ctx, accountID, "aws", nil)
 	require.NoError(t, err)

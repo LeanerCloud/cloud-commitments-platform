@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -78,9 +79,17 @@ func ladderTimelineArgs(accountID, provider string, cursor *LadderTimelineCursor
 }
 
 func (s *PostgresStore) ListLadderTimeline(ctx context.Context, accountID, provider string, cursor *LadderTimelineCursor) (*LadderTimelinePage, error) {
+	ready, err := s.migrationApplied(ctx, s.db, familyMigrationVersion)
+	if err != nil {
+		return nil, err
+	}
+	query := ladderTimelineQuery
+	if !ready {
+		query = strings.Replace(query, "t.family", familyNotMigrated, 1)
+	}
 	page := &LadderTimelinePage{}
 	var raw, scopeRaw []byte
-	if err := s.db.QueryRow(ctx, ladderTimelineQuery, ladderTimelineArgs(accountID, provider, cursor)...).
+	if err := s.db.QueryRow(ctx, query, ladderTimelineArgs(accountID, provider, cursor)...).
 		Scan(&page.TotalCount, &page.TotalUSDHr, &raw, &scopeRaw); err != nil {
 		return nil, fmt.Errorf("list ladder timeline: %w", err)
 	}
