@@ -214,7 +214,7 @@ func LadderTrancheSettled(status ladder.TrancheStatus) bool {
 // GetGlobalConfigTx reads the global config inside the caller's transaction,
 // so the value is as fresh as the statement and not a snapshot taken earlier.
 func (s *PostgresStore) GetGlobalConfigTx(ctx context.Context, tx pgx.Tx) (*GlobalConfig, error) {
-	return getGlobalConfigFrom(ctx, tx)
+	return s.getGlobalConfigFrom(ctx, tx)
 }
 
 // DisableLadderConfigTx sets ladder_configs.enabled to false inside the

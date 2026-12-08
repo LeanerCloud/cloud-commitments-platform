@@ -8,13 +8,13 @@ import (
 
 // saveGlobalConfigWith upserts the global_config singleton via q (the pool or a
 // transaction).
-func saveGlobalConfigWith(ctx context.Context, q globalConfigExecutor, config *GlobalConfig) error {
+func (s *PostgresStore) saveGlobalConfigWith(ctx context.Context, q globalConfigExecutor, config *GlobalConfig) error {
 	// Ensure EnabledProviders is never nil (empty slice is ok, nil is not)
 	if config.EnabledProviders == nil {
 		config.EnabledProviders = []string{}
 	}
 
-	planTerm, err := planTermUpsertFragments(ctx, q, config.ExperimentalGCPPlanTerm)
+	planTerm, err := s.planTermUpsertFragments(ctx, q, config.ExperimentalGCPPlanTerm)
 	if err != nil {
 		return err
 	}
@@ -157,8 +157,8 @@ type planTermFragments struct {
 // deploys before prod migrations are applied: below 000173 the column does not
 // exist, so it is left out of the upsert and the setting is not persisted
 // until the migration lands.
-func planTermUpsertFragments(ctx context.Context, q rowQuerier, enabled bool) (planTermFragments, error) {
-	ready, err := migrationApplied(ctx, q, planTermMigrationVersion)
+func (s *PostgresStore) planTermUpsertFragments(ctx context.Context, q rowQuerier, enabled bool) (planTermFragments, error) {
+	ready, err := s.migrationApplied(ctx, q, planTermMigrationVersion)
 	if err != nil || !ready {
 		return planTermFragments{}, err
 	}

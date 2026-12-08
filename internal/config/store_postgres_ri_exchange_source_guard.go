@@ -46,11 +46,11 @@ func refuseRIExchangeSourceInFlight(ctx context.Context, tx pgx.Tx, excludeID *s
 
 // refuseRIExchangeSourcesInFlight runs both source-RI guards: the processing
 // history rows and the in-flight direct executes (#1829).
-func refuseRIExchangeSourcesInFlight(ctx context.Context, tx pgx.Tx, excludeID *string, sources []string) error {
+func (s *PostgresStore) refuseRIExchangeSourcesInFlight(ctx context.Context, tx pgx.Tx, excludeID *string, sources []string) error {
 	if err := refuseRIExchangeSourceInFlight(ctx, tx, excludeID, sources); err != nil {
 		return err
 	}
-	return refuseRIExchangeSourceInFlightDirect(ctx, tx, sources)
+	return s.refuseRIExchangeSourceInFlightDirect(ctx, tx, sources)
 }
 
 // normaliseRIExchangeSourceIDs lowercases and trims ids, dropping empty and
@@ -78,13 +78,13 @@ func normaliseRIExchangeSourceIDs(sources []string) []string {
 // Like refuseRIExchangeSourceInFlight it runs under the daily-spend advisory
 // lock, fails closed on a lookup error, and logs the blocking row's id rather
 // than returning it (#1428).
-func refuseRIExchangeSourceInFlightDirect(ctx context.Context, tx pgx.Tx, sources []string) error {
+func (s *PostgresStore) refuseRIExchangeSourceInFlightDirect(ctx context.Context, tx pgx.Tx, sources []string) error {
 	normalised := normaliseRIExchangeSourceIDs(sources)
 	if len(normalised) == 0 {
 		return nil
 	}
 	resolvedFilter := " AND resolved_at IS NULL"
-	if ready, err := directResolveSchemaReady(ctx, tx); err != nil {
+	if ready, err := s.directResolveSchemaReady(ctx, tx); err != nil {
 		logging.Errorf("RI exchange reservation: schema version check failed: %v", err)
 		return errors.New("failed to check RI exchange source RIs held by a direct execute")
 	} else if !ready {

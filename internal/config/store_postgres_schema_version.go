@@ -75,13 +75,31 @@ func readSchemaVersion(ctx context.Context, q rowQuerier) (version int, dirty, f
 // refused (ErrExecutionSettleNotReady). A later version means the columns
 // exist even if that later migration is dirty; at exactly this version a
 // dirty flag means it may not have finished.
-func settlementSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
-	return migrationApplied(ctx, q, settlementMigrationVersion)
+func (s *PostgresStore) settlementSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
+	return s.migrationApplied(ctx, q, settlementMigrationVersion)
+}
+
+// readAndLatchSchemaVersion latches clean versions monotonically for the store's
+// life; errors, an empty table, and dirty versions are never remembered.
+func (s *PostgresStore) readAndLatchSchemaVersion(ctx context.Context, q rowQuerier) (version int, dirty, found bool, err error) {
+	version, dirty, found, err = readSchemaVersion(ctx, q)
+	if err == nil && found && !dirty {
+		for {
+			cur := s.cleanVersion.Load()
+			if int64(version) <= cur || s.cleanVersion.CompareAndSwap(cur, int64(version)) {
+				break
+			}
+		}
+	}
+	return version, dirty, found, err
 }
 
 // migrationApplied reports whether migration v is applied and finished.
-func migrationApplied(ctx context.Context, q rowQuerier, v int) (bool, error) {
-	version, dirty, found, err := readSchemaVersion(ctx, q)
+func (s *PostgresStore) migrationApplied(ctx context.Context, q rowQuerier, v int) (bool, error) {
+	if s.cleanVersion.Load() >= int64(v) {
+		return true, nil
+	}
+	version, dirty, found, err := s.readAndLatchSchemaVersion(ctx, q)
 	if err != nil || !found {
 		return false, err
 	}
@@ -91,7 +109,7 @@ func migrationApplied(ctx context.Context, q rowQuerier, v int) (bool, error) {
 // AmountBasisSchemaReady reports whether purchase_history.amount_basis exists,
 // for readers outside this package that run their own purchase_history SQL.
 func AmountBasisSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
-	return migrationApplied(ctx, q, amountBasisMigrationVersion)
+	return new(PostgresStore).migrationApplied(ctx, q, amountBasisMigrationVersion)
 }
 
 // amountBasisNotMigrated selects NULL in place of the column on a schema
@@ -100,9 +118,7 @@ const amountBasisNotMigrated = "NULL::text AS amount_basis"
 
 // amountBasisColumn returns the amount_basis select expression. main deploys
 // before prod migrations are applied, so below amountBasisMigrationVersion
-// the column reads as NULL. A true answer is latched for the store's life
-// (migrations never go backward under a running deploy); false and errors are
-// never cached, so the gate opens as soon as the migration lands.
+// the column reads as NULL.
 func (s *PostgresStore) amountBasisColumn(ctx context.Context) (string, error) {
 	return s.amountBasisColumnOn(ctx, s.db)
 }
@@ -110,17 +126,13 @@ func (s *PostgresStore) amountBasisColumn(ctx context.Context) (string, error) {
 // amountBasisColumnOn is amountBasisColumn on the caller's connection or
 // transaction.
 func (s *PostgresStore) amountBasisColumnOn(ctx context.Context, q rowQuerier) (string, error) {
-	if s.amountBasisReady.Load() {
-		return "amount_basis", nil
-	}
-	ready, err := migrationApplied(ctx, q, amountBasisMigrationVersion)
+	ready, err := s.migrationApplied(ctx, q, amountBasisMigrationVersion)
 	if err != nil {
 		return "", err
 	}
 	if !ready {
 		return amountBasisNotMigrated, nil
 	}
-	s.amountBasisReady.Store(true)
 	return "amount_basis", nil
 }
 
@@ -128,18 +140,14 @@ func (s *PostgresStore) amountBasisColumnOn(ctx context.Context, q rowQuerier) (
 // columns exist. Same N-1 rule as settlementSchemaReady: until migration 163 is
 // applied the guard and finalize drop their resolved_at references and the
 // list, get and resolve paths answer ErrRIExchangeDirectResolveNotReady.
-func directResolveSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
-	version, dirty, found, err := readSchemaVersion(ctx, q)
-	if err != nil || !found {
-		return false, err
-	}
-	return version > directResolveMigrationVersion || (version == directResolveMigrationVersion && !dirty), nil
+func (s *PostgresStore) directResolveSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
+	return s.migrationApplied(ctx, q, directResolveMigrationVersion)
 }
 
 // requireDirectResolveSchema fails with ErrRIExchangeDirectResolveNotReady
 // while the resolution columns are missing.
-func requireDirectResolveSchema(ctx context.Context, q rowQuerier) error {
-	ready, err := directResolveSchemaReady(ctx, q)
+func (s *PostgresStore) requireDirectResolveSchema(ctx context.Context, q rowQuerier) error {
+	ready, err := s.directResolveSchemaReady(ctx, q)
 	if err != nil {
 		return err
 	}
@@ -152,22 +160,14 @@ func requireDirectResolveSchema(ctx context.Context, q rowQuerier) error {
 // readoptSchemaReady reports whether approval_readopted_at exists. Same N-1
 // rule as settlementSchemaReady: until migration 164 is applied the list
 // returns nothing and the CAS answers ErrReadoptNotReady.
-func readoptSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
-	version, dirty, found, err := readSchemaVersion(ctx, q)
-	if err != nil || !found {
-		return false, err
-	}
-	return version > readoptMigrationVersion || (version == readoptMigrationVersion && !dirty), nil
+func (s *PostgresStore) readoptSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
+	return s.migrationApplied(ctx, q, readoptMigrationVersion)
 }
 
 // sweepCeilingSchemaReady reports whether max_hourly_commit_per_sweep exists.
 // Same N-1 rule as settlementSchemaReady. A plain read is used instead of
 // catching SQLSTATE 42703 because a failed statement would abort the caller's
 // transaction.
-func sweepCeilingSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
-	version, dirty, found, err := readSchemaVersion(ctx, q)
-	if err != nil || !found {
-		return false, err
-	}
-	return version > sweepCeilingMigrationVersion || (version == sweepCeilingMigrationVersion && !dirty), nil
+func (s *PostgresStore) sweepCeilingSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
+	return s.migrationApplied(ctx, q, sweepCeilingMigrationVersion)
 }

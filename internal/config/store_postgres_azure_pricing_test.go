@@ -24,6 +24,7 @@ func TestListStoredRecommendationsAzurePricingReadiness(t *testing.T) {
 		{name: "query error", err: queryErr},
 		{name: "ready", version: 106, ready: true},
 		{name: "later", version: 107, ready: true},
+		{name: "later dirty", version: 107, dirty: true, ready: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

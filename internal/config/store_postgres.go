@@ -23,9 +23,8 @@ type dbConn interface {
 // PostgresStore implements StoreInterface using PostgreSQL.
 type PostgresStore struct {
 	db dbConn
-	// amountBasisReady latches true once purchase_history.amount_basis is
-	// known to exist (amountBasisColumn).
-	amountBasisReady atomic.Bool
+	// cleanVersion is the last clean schema version read (migrationApplied).
+	cleanVersion atomic.Int64
 }
 
 // NewPostgresStore creates a new PostgreSQL-backed config store.

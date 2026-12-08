@@ -50,12 +50,8 @@ func anyArgsCfg(n int) []interface{} {
 }
 
 // storeWith creates a real PostgresStore backed by mock.
-// The amount_basis gate is latched open so these tests need no schema-version
-// query; TestAmountBasisColumn_Latches covers the gate itself.
 func storeWith(mock pgxmock.PgxPoolIface) *PostgresStore {
-	s := &PostgresStore{db: mock}
-	s.amountBasisReady.Store(true)
-	return s
+	return &PostgresStore{db: mock}
 }
 
 func f64Ptr(f float64) *float64 { return &f }
@@ -288,7 +284,6 @@ func TestPGXMock_UpdateGlobalConfigAtomic_LockedReadModifyWrite(t *testing.T) {
 		WillReturnResult(pgxmock.NewResult("SELECT", 1))
 	expectDirectResolveVersion(mock, planTermMigrationVersion)
 	mock.ExpectQuery("FROM global_config").WillReturnRows(seeded)
-	expectDirectResolveVersion(mock, planTermMigrationVersion)
 	mock.ExpectExec("INSERT INTO global_config").WithArgs(anyArgsCfg(32)...).
 		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	mock.ExpectCommit()
@@ -400,7 +395,6 @@ func TestPGXMock_UpdateGlobalConfigAtomic_PropagatesOnlyChangedDefaults(t *testi
 			WillReturnResult(pgxmock.NewResult("SELECT", 1))
 		expectDirectResolveVersion(mock, planTermMigrationVersion)
 		mock.ExpectQuery("FROM global_config").WillReturnRows(seeded())
-		expectDirectResolveVersion(mock, planTermMigrationVersion)
 		mock.ExpectExec("INSERT INTO global_config").WithArgs(anyArgsCfg(32)...).
 			WillReturnResult(pgxmock.NewResult("INSERT", 1))
 		mock.ExpectExec("UPDATE service_configs").
@@ -421,7 +415,6 @@ func TestPGXMock_UpdateGlobalConfigAtomic_PropagatesOnlyChangedDefaults(t *testi
 			WillReturnResult(pgxmock.NewResult("SELECT", 1))
 		expectDirectResolveVersion(mock, planTermMigrationVersion)
 		mock.ExpectQuery("FROM global_config").WillReturnRows(seeded())
-		expectDirectResolveVersion(mock, planTermMigrationVersion)
 		mock.ExpectExec("INSERT INTO global_config").WithArgs(anyArgsCfg(32)...).
 			WillReturnResult(pgxmock.NewResult("INSERT", 1))
 		dbErr := errors.New("service_configs update failed")
@@ -1038,6 +1031,7 @@ func TestPGXMock_GetPurchaseHistory_Success(t *testing.T) {
 			sql.NullString{}, sql.NullString{}, 0, sql.NullString{},
 			nil, nil, sql.NullString{}, sql.NullString{},
 			sql.NullString{}, sql.NullString{}, sql.NullString{}, sql.NullString{})
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery("SELECT").WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg()).WillReturnRows(rows)
 
 	records, err := store.GetPurchaseHistory(ctx, "acc-1", 10)
@@ -1102,6 +1096,7 @@ func TestPGXMock_GetPurchaseHistoryByPurchaseID_Success(t *testing.T) {
 			// return_posted_at (migration 000148, issue #1522)
 			&posted,
 			sql.NullString{Valid: true, String: "legacy_window"})
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery("SELECT").WithArgs(pgxmock.AnyArg()).WillReturnRows(rows)
 
 	record, err := store.GetPurchaseHistoryByPurchaseID(ctx, "pur-1")
@@ -1135,6 +1130,7 @@ func TestPGXMock_GetPurchaseHistoryByPurchaseID_NotFound(t *testing.T) {
 	ctx := context.Background()
 
 	rows := pgxmock.NewRows([]string{"account_id"}) // no rows added
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery("SELECT").WithArgs(pgxmock.AnyArg()).WillReturnRows(rows)
 
 	record, err := store.GetPurchaseHistoryByPurchaseID(ctx, "missing")
@@ -1196,6 +1192,7 @@ func TestPGXMock_GetPurchaseHistoryFiltered_AllFilters(t *testing.T) {
 	end := now
 
 	rows := pgxmock.NewRows(purchaseHistoryCols).AddRow(purchaseHistoryRow(now, "aws", "acct-1")...)
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery(
 		`SELECT account_id, purchase_id, timestamp, provider, service, region.*FROM purchase_history WHERE provider = \$1 AND \(cloud_account_id = ANY\(\$2\) OR \(\(provider = '' OR LOWER\(provider\) = LOWER\(\$3\)\) AND account_id = ANY\(\$4\)\)\) AND timestamp >= \$5 AND timestamp <= \$6.*ORDER BY timestamp DESC.*LIMIT \$7`,
 	).WithArgs("aws", []string{"acct-uuid-1"}, "aws", []string{"111122223333"}, start, end, 50).WillReturnRows(rows)
@@ -1232,6 +1229,7 @@ func TestPGXMock_GetPurchaseHistoryFiltered_ExternalIDOnly(t *testing.T) {
 	// The matched row has account_id="999988887777" and cloud_account_id NULL
 	// (purchaseHistoryRow already writes a NULL cloud_account_id).
 	rows := pgxmock.NewRows(purchaseHistoryCols).AddRow(purchaseHistoryRow(now, "aws", "999988887777")...)
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery(
 		`FROM purchase_history WHERE \(cloud_account_id = ANY\(\$1\) OR \(\(provider = '' OR LOWER\(provider\) = LOWER\(\$2\)\) AND account_id = ANY\(\$3\)\)\).*ORDER BY timestamp DESC.*LIMIT \$4`,
 	).WithArgs([]string{"acct-uuid-B"}, "aws", []string{"999988887777"}, 100).WillReturnRows(rows)
@@ -1261,6 +1259,7 @@ func TestPGXMock_GetPurchaseHistoryFiltered_MultiProviderExternalIDs(t *testing.
 
 	now := time.Now().Truncate(time.Second)
 	rows := pgxmock.NewRows(purchaseHistoryCols).AddRow(purchaseHistoryRow(now, "aws", "123")...)
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery(
 		`FROM purchase_history WHERE \(\(\(provider = '' OR LOWER\(provider\) = LOWER\(\$1\)\) AND account_id = ANY\(\$2\)\) OR \(\(provider = '' OR LOWER\(provider\) = LOWER\(\$3\)\) AND account_id = ANY\(\$4\)\)\).*ORDER BY timestamp DESC.*LIMIT \$5`,
 	).WithArgs("aws", []string{"123"}, "azure", []string{"123"}, 100).WillReturnRows(rows)
@@ -1285,6 +1284,7 @@ func TestPGXMock_GetPurchaseHistoryFiltered_UUIDOnly(t *testing.T) {
 
 	now := time.Now().Truncate(time.Second)
 	rows := pgxmock.NewRows(purchaseHistoryCols).AddRow(purchaseHistoryRow(now, "aws", "acct-1")...)
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery(
 		`FROM purchase_history WHERE \(cloud_account_id = ANY\(\$1\)\).*ORDER BY timestamp DESC.*LIMIT \$2`,
 	).WithArgs([]string{"acct-uuid-1"}, 100).WillReturnRows(rows)
@@ -1311,6 +1311,7 @@ func TestPGXMock_GetPurchaseHistoryFiltered_NoFilters(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
 	rows := pgxmock.NewRows(purchaseHistoryCols).AddRow(purchaseHistoryRow(now, "aws", "acct-1")...)
 	// No WHERE clause; the only argument bound is the LIMIT.
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery(`SELECT.*FROM purchase_history\s+ORDER BY timestamp DESC.*LIMIT \$1`).
 		WithArgs(100).WillReturnRows(rows)
 
@@ -1342,6 +1343,7 @@ func TestPGXMock_GetActivePurchaseHistory_Unscoped(t *testing.T) {
 
 	now := time.Now().Truncate(time.Second)
 	rows := pgxmock.NewRows(purchaseHistoryCols).AddRow(purchaseHistoryRow(now, "aws", "acct-1")...)
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery(
 		`SELECT account_id, purchase_id, .*revocation_window_closes_at, revoked_at, revoked_via, support_case_id, offering_class, listing_id, listing_state, amount_basis FROM purchase_history WHERE term > 0 AND \(extract\(epoch FROM \(timestamp AT TIME ZONE 'UTC'\)\) \+ term::numeric \* 31536000\) >= extract\(epoch FROM \(\$1::timestamptz AT TIME ZONE 'UTC'\)\) AND revoked_at IS NULL ORDER BY timestamp DESC$`,
 	).WithArgs(now).WillReturnRows(rows)
@@ -1367,6 +1369,7 @@ func TestPGXMock_GetActivePurchaseHistory_AccountScoped(t *testing.T) {
 
 	now := time.Now().Truncate(time.Second)
 	rows := pgxmock.NewRows(purchaseHistoryCols).AddRow(purchaseHistoryRow(now, "aws", "111122223333")...)
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery(
 		`FROM purchase_history WHERE term > 0 AND \(extract\(epoch FROM \(timestamp AT TIME ZONE 'UTC'\)\) \+ term::numeric \* 31536000\) >= extract\(epoch FROM \(\$1::timestamptz AT TIME ZONE 'UTC'\)\) AND revoked_at IS NULL AND \(cloud_account_id = ANY\(\$2\) OR \(\(provider = '' OR LOWER\(provider\) = LOWER\(\$3\)\) AND account_id = ANY\(\$4\)\)\) ORDER BY timestamp DESC$`,
 	).WithArgs(now, []string{"acct-uuid-1"}, "aws", []string{"111122223333"}).WillReturnRows(rows)
@@ -1393,6 +1396,7 @@ func TestPGXMock_GetPurchaseHistoryFiltered_PartialFilters(t *testing.T) {
 	start := now.Add(-7 * 24 * time.Hour)
 
 	rows := pgxmock.NewRows(purchaseHistoryCols)
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery(
 		`FROM purchase_history WHERE provider = \$1 AND timestamp >= \$2.*ORDER BY timestamp DESC.*LIMIT \$3`,
 	).WithArgs("azure", start, 25).WillReturnRows(rows)
@@ -1418,6 +1422,7 @@ func TestPGXMock_GetPurchaseHistoryFiltered_LimitClamp(t *testing.T) {
 
 	rows := pgxmock.NewRows(purchaseHistoryCols)
 	// Negative limit must be replaced with DefaultListLimit.
+	expectDirectResolveVersion(mock, amountBasisMigrationVersion)
 	mock.ExpectQuery(`FROM purchase_history\s+ORDER BY timestamp DESC.*LIMIT \$1`).
 		WithArgs(DefaultListLimit).WillReturnRows(rows)
 
@@ -1429,6 +1434,7 @@ func TestPGXMock_GetPurchaseHistoryFiltered_LimitClamp(t *testing.T) {
 	mock2 := newMock(t)
 	store2 := storeWith(mock2)
 	rows2 := pgxmock.NewRows(purchaseHistoryCols)
+	expectDirectResolveVersion(mock2, amountBasisMigrationVersion)
 	mock2.ExpectQuery(`FROM purchase_history\s+ORDER BY timestamp DESC.*LIMIT \$1`).
 		WithArgs(MaxListLimit).WillReturnRows(rows2)
 
@@ -3864,7 +3870,6 @@ func TestPGXMock_UpdateGlobalConfigAtomic_PreservesAutoPurchaseStamps(t *testing
 		WillReturnResult(pgxmock.NewResult("SELECT", 1))
 	expectDirectResolveVersion(mock, planTermMigrationVersion)
 	mock.ExpectQuery("FROM global_config").WillReturnRows(seeded)
-	expectDirectResolveVersion(mock, planTermMigrationVersion)
 	mock.ExpectExec("INSERT INTO global_config").WithArgs(args...).
 		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	mock.ExpectCommit()

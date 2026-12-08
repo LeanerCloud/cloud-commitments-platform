@@ -40,7 +40,7 @@ func (s *PostgresStore) LinkUnsentRetryExecutionAtomic(ctx context.Context, tx p
 func (s *PostgresStore) linkRetryExecution(ctx context.Context, tx pgx.Tx, executionID, retryExecutionID, extraPredicate string) (bool, error) {
 	// Before the settlement migration no row can be settled (#999).
 	notSettled := ""
-	if ready, readyErr := settlementSchemaReady(ctx, tx); readyErr != nil {
+	if ready, readyErr := s.settlementSchemaReady(ctx, tx); readyErr != nil {
 		return false, readyErr
 	} else if ready {
 		notSettled = "AND outcome_settled_at IS NULL"

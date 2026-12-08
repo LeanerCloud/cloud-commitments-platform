@@ -23,7 +23,7 @@ func (s *PostgresStore) ReserveRIExchange(ctx context.Context, record *RIExchang
 		if reserveErr != nil {
 			return reserveErr
 		}
-		if guardErr := refuseRIExchangeSourcesInFlight(ctx, tx, nil, record.SourceRIIDs); guardErr != nil {
+		if guardErr := s.refuseRIExchangeSourcesInFlight(ctx, tx, nil, record.SourceRIIDs); guardErr != nil {
 			return guardErr
 		}
 		candidate.PaymentDue = ceiling
@@ -74,7 +74,7 @@ func (s *PostgresStore) ReserveApprovedRIExchange(ctx context.Context, id, daily
 		if reserveErr != nil {
 			return reserveErr
 		}
-		if guardErr := refuseRIExchangeSourcesInFlight(ctx, tx, &id, sources); guardErr != nil {
+		if guardErr := s.refuseRIExchangeSourcesInFlight(ctx, tx, &id, sources); guardErr != nil {
 			return guardErr
 		}
 		_, updErr := tx.Exec(ctx,

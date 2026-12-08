@@ -100,6 +100,7 @@ func TestLadderSweepCeiling_Integration_UnmigratedSchema(t *testing.T) {
 	require.NoError(t, r.put(apgCaller{perms: apgAdminPlus}, "5"))
 	_, err := r.pg.DB.Pool().Exec(context.Background(), `UPDATE schema_migrations SET version = 164`)
 	require.NoError(t, err)
+	r.store = config.NewPostgresStore(r.pg.DB)
 
 	err = r.put(apgCaller{perms: apgAdminPlus}, "9")
 	ce, ok := IsClientError(err)
@@ -113,6 +114,7 @@ func TestLadderSweepCeiling_Integration_UnmigratedNewRowRollsBack(t *testing.T) 
 	r := newLadderCeilingRig(t)
 	_, err := r.pg.DB.Pool().Exec(context.Background(), `UPDATE schema_migrations SET version = 164`)
 	require.NoError(t, err)
+	r.store = config.NewPostgresStore(r.pg.DB)
 
 	err = r.put(apgCaller{perms: apgAdminPlus}, "9")
 	ce, ok := IsClientError(err)

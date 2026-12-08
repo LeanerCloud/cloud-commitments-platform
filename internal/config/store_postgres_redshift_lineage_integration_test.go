@@ -575,7 +575,8 @@ func TestFindOpenRedshiftLineageConflicts_FailedRows(t *testing.T) {
 		})
 		_, err := store.db.Exec(ctx, `UPDATE schema_migrations SET version = $1, dirty = false`, settlementMigrationVersion-1)
 		require.NoError(t, err)
-		got := findLineageConflictsAt(ctx, t, store, self.ExecutionID, "fam-f0", pastWindow())
+		unmigratedStore := &PostgresStore{db: store.db}
+		got := findLineageConflictsAt(ctx, t, unmigratedStore, self.ExecutionID, "fam-f0", pastWindow())
 		assert.Equal(t, []string{failed.ExecutionID}, conflictIDs(got))
 		assert.False(t, got[0].RecentBuy, "the row comes from the failed clause")
 	})

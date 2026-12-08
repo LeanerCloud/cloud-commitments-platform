@@ -75,7 +75,7 @@ func (s *PostgresStore) SettleFailedExecution(ctx context.Context, req Execution
 	}
 	var res *ExecutionSettlement
 	err := s.WithTx(ctx, func(tx pgx.Tx) error {
-		if ready, err := settlementSchemaReady(ctx, tx); err != nil || !ready {
+		if ready, err := s.settlementSchemaReady(ctx, tx); err != nil || !ready {
 			if err != nil {
 				return err
 			}

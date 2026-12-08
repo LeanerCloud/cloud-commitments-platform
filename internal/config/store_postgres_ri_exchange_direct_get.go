@@ -13,7 +13,7 @@ import (
 // authorization service about each pair once. The unresolved partial index
 // serves it.
 func (s *PostgresStore) ListUnresolvedRIExchangeDirectAccountRegions(ctx context.Context) ([]RIExchangeDirectAccountRegion, error) {
-	if err := requireDirectResolveSchema(ctx, s.db); err != nil {
+	if err := s.requireDirectResolveSchema(ctx, s.db); err != nil {
 		return nil, err
 	}
 	rows, err := s.db.Query(ctx, `
@@ -39,7 +39,7 @@ func (s *PostgresStore) ListUnresolvedRIExchangeDirectAccountRegions(ctx context
 // GetRIExchangeDirectExecution returns one AWS direct row of any status, or
 // ErrRIExchangeResolveNotFound for a missing or non-AWS row.
 func (s *PostgresStore) GetRIExchangeDirectExecution(ctx context.Context, id string) (*RIExchangeDirectRow, error) {
-	if err := requireDirectResolveSchema(ctx, s.db); err != nil {
+	if err := s.requireDirectResolveSchema(ctx, s.db); err != nil {
 		return nil, err
 	}
 	r, err := scanRIExchangeDirectRow(s.db.QueryRow(ctx, `

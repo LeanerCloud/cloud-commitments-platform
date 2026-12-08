@@ -27,7 +27,7 @@ func (s *PostgresStore) UpdateGlobalConfigAtomic(ctx context.Context, apply func
 		if _, lockErr := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", globalConfigLockKey); lockErr != nil {
 			return fmt.Errorf("failed to acquire global_config advisory lock: %w", lockErr)
 		}
-		cfg, readErr := getGlobalConfigFrom(ctx, tx)
+		cfg, readErr := s.getGlobalConfigFrom(ctx, tx)
 		if readErr != nil {
 			return readErr
 		}
@@ -35,7 +35,7 @@ func (s *PostgresStore) UpdateGlobalConfigAtomic(ctx context.Context, apply func
 		if applyErr := apply(cfg); applyErr != nil {
 			return applyErr
 		}
-		if saveErr := saveGlobalConfigWith(ctx, tx, cfg); saveErr != nil {
+		if saveErr := s.saveGlobalConfigWith(ctx, tx, cfg); saveErr != nil {
 			return saveErr
 		}
 		if propErr := propagateChangedDefaults(ctx, tx, &before, cfg); propErr != nil {

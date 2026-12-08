@@ -39,7 +39,7 @@ func (s *PostgresStore) ListUnresolvedRIExchangeDirectExecutions(ctx context.Con
 	if err != nil {
 		return nil, err
 	}
-	if schemaErr := requireDirectResolveSchema(ctx, s.db); schemaErr != nil {
+	if schemaErr := s.requireDirectResolveSchema(ctx, s.db); schemaErr != nil {
 		return nil, schemaErr
 	}
 	page := &RIExchangeDirectListPage{}

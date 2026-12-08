@@ -109,7 +109,7 @@ func (s *PostgresStore) DeletePurchasePlan(ctx context.Context, planID string) e
 			return fmt.Errorf("purchase plan not found: %s", planID)
 		}
 		if plan.RampSchedule.DatesManaged {
-			if err := requireManagedDeleteTx(ctx, tx, planID); err != nil {
+			if err := s.requireManagedDeleteTx(ctx, tx, planID); err != nil {
 				return err
 			}
 		}

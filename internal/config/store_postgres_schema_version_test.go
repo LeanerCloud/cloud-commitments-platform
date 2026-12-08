@@ -52,7 +52,7 @@ func TestSettlementSchemaReady(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := settlementSchemaReady(context.Background(), fakeVersionQuerier{tc.row})
+			got, err := new(PostgresStore).settlementSchemaReady(context.Background(), fakeVersionQuerier{tc.row})
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
@@ -77,7 +77,7 @@ func TestDirectResolveSchemaReady(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := directResolveSchemaReady(context.Background(), fakeVersionQuerier{tc.row})
+			got, err := new(PostgresStore).directResolveSchemaReady(context.Background(), fakeVersionQuerier{tc.row})
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
@@ -103,7 +103,7 @@ func TestReadoptSchemaReady(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := readoptSchemaReady(context.Background(), fakeVersionQuerier{tc.row})
+			got, err := new(PostgresStore).readoptSchemaReady(context.Background(), fakeVersionQuerier{tc.row})
 			if errors.Is(tc.row.err, assert.AnError) {
 				require.ErrorIs(t, err, assert.AnError)
 			} else {
@@ -142,7 +142,7 @@ func TestSweepCeilingSchemaReady(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := sweepCeilingSchemaReady(context.Background(), fakeVersionQuerier{tc.row})
+			got, err := new(PostgresStore).sweepCeilingSchemaReady(context.Background(), fakeVersionQuerier{tc.row})
 			if errors.Is(tc.row.err, assert.AnError) {
 				require.ErrorIs(t, err, assert.AnError)
 			} else {
@@ -155,10 +155,10 @@ func TestSweepCeilingSchemaReady(t *testing.T) {
 
 func TestRequireSweepCeilingSchema(t *testing.T) {
 	t.Parallel()
-	err := requireSweepCeilingSchema(context.Background(), fakeVersionQuerier{fakeVersionRow{version: sweepCeilingMigrationVersion - 1}})
+	err := new(PostgresStore).requireSweepCeilingSchema(context.Background(), fakeVersionQuerier{fakeVersionRow{version: sweepCeilingMigrationVersion - 1}})
 	require.ErrorIs(t, err, ErrLadderCeilingUnavailable)
-	require.NoError(t, requireSweepCeilingSchema(context.Background(), fakeVersionQuerier{fakeVersionRow{version: sweepCeilingMigrationVersion}}))
-	require.ErrorIs(t, requireSweepCeilingSchema(context.Background(), fakeVersionQuerier{fakeVersionRow{err: assert.AnError}}), assert.AnError)
+	require.NoError(t, new(PostgresStore).requireSweepCeilingSchema(context.Background(), fakeVersionQuerier{fakeVersionRow{version: sweepCeilingMigrationVersion}}))
+	require.ErrorIs(t, new(PostgresStore).requireSweepCeilingSchema(context.Background(), fakeVersionQuerier{fakeVersionRow{err: assert.AnError}}), assert.AnError)
 }
 
 // The constant must name this change's migration file, so a renumbering that
@@ -189,7 +189,7 @@ func TestAmountBasisMigrationApplied(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := migrationApplied(context.Background(), fakeVersionQuerier{tc.row}, amountBasisMigrationVersion)
+			got, err := new(PostgresStore).migrationApplied(context.Background(), fakeVersionQuerier{tc.row}, amountBasisMigrationVersion)
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
@@ -247,4 +247,42 @@ func TestAmountBasisMigrationVersionNamesTheMigrationFile(t *testing.T) {
 	name := fmt.Sprintf("%06d_purchase_history_amount_basis.up.sql", amountBasisMigrationVersion)
 	_, err := os.Stat(filepath.Join("..", "database", "postgres", "migrations", name))
 	require.NoError(t, err, "amountBasisMigrationVersion no longer matches the migration file")
+}
+
+func TestSchemaVersionLatch_MonotonicAndDirtyRules(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	store := new(PostgresStore)
+
+	got, err := store.migrationApplied(ctx, fakeVersionQuerier{fakeVersionRow{err: pgx.ErrNoRows}}, 155)
+	require.NoError(t, err)
+	assert.False(t, got)
+	assert.Zero(t, store.cleanVersion.Load())
+
+	_, err = store.migrationApplied(ctx, fakeVersionQuerier{fakeVersionRow{err: assert.AnError}}, 155)
+	require.ErrorIs(t, err, assert.AnError)
+	assert.Zero(t, store.cleanVersion.Load())
+
+	got, err = store.migrationApplied(ctx, fakeVersionQuerier{fakeVersionRow{version: 165, dirty: true}}, 155)
+	require.NoError(t, err)
+	assert.True(t, got)
+	assert.Zero(t, store.cleanVersion.Load())
+
+	require.NoError(t, store.checkAZConfigSchema(ctx, fakeVersionQuerier{fakeVersionRow{version: azConfigExpandMigrationVersion + 1, dirty: true}}))
+	assert.Zero(t, store.cleanVersion.Load())
+	require.ErrorIs(t, store.checkAZConfigSchema(ctx, fakeVersionQuerier{fakeVersionRow{version: azConfigExpandMigrationVersion, dirty: true}}), ErrAZConfigMigrationNotReady)
+
+	got, err = store.migrationApplied(ctx, fakeVersionQuerier{fakeVersionRow{version: 165}}, 155)
+	require.NoError(t, err)
+	assert.True(t, got)
+	assert.Equal(t, int64(165), store.cleanVersion.Load())
+
+	// Lower clean read cannot regress cleanVersion; higher gate still re-queries.
+	store.readAndLatchSchemaVersion(ctx, fakeVersionQuerier{fakeVersionRow{version: 160}})
+	assert.Equal(t, int64(165), store.cleanVersion.Load())
+	got, err = store.migrationApplied(ctx, fakeVersionQuerier{fakeVersionRow{err: assert.AnError}}, 165)
+	require.NoError(t, err)
+	assert.True(t, got)
+	_, err = store.migrationApplied(ctx, fakeVersionQuerier{fakeVersionRow{err: assert.AnError}}, 172)
+	require.ErrorIs(t, err, assert.AnError)
 }

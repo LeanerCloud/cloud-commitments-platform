@@ -43,7 +43,7 @@ func (s *PostgresStore) SaveRIExchangeDirectExecution(ctx context.Context, recor
 			if err := lockRIExchangeSpend(ctx, tx); err != nil {
 				return err
 			}
-			if err := refuseRIExchangeSourcesInFlight(ctx, tx, nil, riExchangeHistoryGuardIDs(record.SourceIDs)); err != nil {
+			if err := s.refuseRIExchangeSourcesInFlight(ctx, tx, nil, riExchangeHistoryGuardIDs(record.SourceIDs)); err != nil {
 				return err
 			}
 		}
@@ -104,7 +104,7 @@ func (s *PostgresStore) FinalizeRIExchangeDirectExecution(ctx context.Context, i
 	if err := outcome.Validate(); err != nil {
 		return err
 	}
-	ready, err := directResolveSchemaReady(ctx, s.db)
+	ready, err := s.directResolveSchemaReady(ctx, s.db)
 	if err != nil {
 		// The provider outcome must not be lost over a version read: the plain UPDATE is right on either schema.
 		logging.Errorf("ri-exchange direct execute %s: schema version unreadable, finalizing without the resolution check: %v", id, err)

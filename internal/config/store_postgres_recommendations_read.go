@@ -12,11 +12,11 @@ func (s *PostgresStore) checkAzurePricingMigration(ctx context.Context, required
 	if !required {
 		return nil
 	}
-	version, dirty, found, err := readSchemaVersion(ctx, s.db)
+	ready, err := s.migrationApplied(ctx, s.db, azurePricingMigrationVersion)
 	if err != nil {
 		return fmt.Errorf("check Azure pricing migration: %w", err)
 	}
-	if !found || version < azurePricingMigrationVersion || dirty {
+	if !ready {
 		return ErrAzurePricingNotReady
 	}
 	return nil
@@ -25,24 +25,27 @@ func (s *PostgresStore) checkAzurePricingMigration(ctx context.Context, required
 // CheckAZConfigMigration returns ErrAZConfigMigrationNotReady (wrapped, with
 // the schema version found) until both az_config expand migrations are applied.
 func (s *PostgresStore) CheckAZConfigMigration(ctx context.Context) error {
-	return checkAZConfigSchema(ctx, s.db)
+	return s.checkAZConfigSchema(ctx, s.db)
 }
 
 // checkAZConfigMigrationTx is CheckAZConfigMigration on the caller's open
 // transaction, so a write inside a tx does not take a second pool connection.
-func checkAZConfigMigrationTx(ctx context.Context, tx pgx.Tx) error {
-	return checkAZConfigSchema(ctx, tx)
+func (s *PostgresStore) checkAZConfigMigrationTx(ctx context.Context, tx pgx.Tx) error {
+	return s.checkAZConfigSchema(ctx, tx)
 }
 
-func checkAZConfigSchema(ctx context.Context, q rowQuerier) error {
-	version, dirty, found, err := readSchemaVersion(ctx, q)
+func (s *PostgresStore) checkAZConfigSchema(ctx context.Context, q rowQuerier) error {
+	if s.cleanVersion.Load() >= azConfigExpandMigrationVersion {
+		return nil
+	}
+	version, dirty, found, err := s.readAndLatchSchemaVersion(ctx, q)
 	if err != nil {
 		return fmt.Errorf("check az_config migration: %w", err)
 	}
 	if !found {
 		return ErrAZConfigMigrationNotReady
 	}
-	if version < azConfigExpandMigrationVersion || dirty {
+	if version < azConfigExpandMigrationVersion || (version == azConfigExpandMigrationVersion && dirty) {
 		return fmt.Errorf("%w: schema version %d (dirty=%t), need >= %d", ErrAZConfigMigrationNotReady, version, dirty, azConfigExpandMigrationVersion)
 	}
 	return nil

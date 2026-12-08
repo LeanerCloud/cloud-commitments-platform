@@ -123,7 +123,7 @@ func (s *PostgresStore) FindOpenRedshiftLineageConflictsTx(ctx context.Context, 
 		return nil, fmt.Errorf("marshal redshift tuples: %w", err)
 	}
 	// Before the settlement migration no row can be settled (#999).
-	settleReady, err := settlementSchemaReady(ctx, tx)
+	settleReady, err := s.settlementSchemaReady(ctx, tx)
 	if err != nil {
 		return nil, err
 	}

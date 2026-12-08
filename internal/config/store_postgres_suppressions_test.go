@@ -216,7 +216,6 @@ func TestPGXMock_Suppression_AZConfigRoundTrip(t *testing.T) {
 	rows := pgxmock.NewRows(cols).
 		AddRow("a", "e", "acct-1", "aws", "relational-db", "us-east-1", "db.r5.large", "mysql", 2, now, now, &az, &platform, &tenancy, nil).
 		AddRow("b", "e", "acct-1", "aws", "relational-db", "us-east-1", "db.r5.large", "mysql", 2, now, now, &az, &platform, &tenancy, &azConfig)
-	expectAZConfigReady(mock)
 	mock.ExpectQuery(`SELECT .* FROM purchase_suppressions`).WillReturnRows(rows)
 	sups, err := store.ListActiveSuppressions(ctx)
 	require.NoError(t, err)

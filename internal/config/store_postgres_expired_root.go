@@ -58,7 +58,7 @@ const readoptableExpiredRootQuery = `
 // tick: the claim re-derives every condition under the plan and provider
 // locks. It returns an empty set until migration 164 is applied.
 func (s *PostgresStore) ListPlansWithReadoptableExpiredRoot(ctx context.Context, now time.Time, requireDifferentApprover bool) (map[string]struct{}, error) {
-	ready, err := readoptSchemaReady(ctx, s.db)
+	ready, err := s.readoptSchemaReady(ctx, s.db)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check the re-adoption schema: %w", err)
 	}

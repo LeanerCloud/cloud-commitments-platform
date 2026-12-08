@@ -34,7 +34,7 @@ const readoptExpiredRootQuery = `
 // migration 164, and ErrExecutionNotInExpectedStatus when the row no longer
 // qualifies (lost race, already re-armed, too old, shape changed).
 func (s *PostgresStore) ReadoptExpiredRootTx(ctx context.Context, tx pgx.Tx, executionID string, scheduledDate, now time.Time, requireDifferentApprover bool) (*PurchaseExecution, error) {
-	ready, err := readoptSchemaReady(ctx, tx)
+	ready, err := s.readoptSchemaReady(ctx, tx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check the re-adoption schema: %w", err)
 	}

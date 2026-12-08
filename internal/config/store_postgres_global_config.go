@@ -36,16 +36,16 @@ var globalConfigLockKey = func() int64 {
 
 // GetGlobalConfig retrieves the global configuration.
 func (s *PostgresStore) GetGlobalConfig(ctx context.Context) (*GlobalConfig, error) {
-	return getGlobalConfigFrom(ctx, s.db)
+	return s.getGlobalConfigFrom(ctx, s.db)
 }
 
 // getGlobalConfigFrom reads the global_config singleton via q (the pool or a
 // transaction), returning defaults when no row exists yet.
-func getGlobalConfigFrom(ctx context.Context, q globalConfigExecutor) (*GlobalConfig, error) {
+func (s *PostgresStore) getGlobalConfigFrom(ctx context.Context, q globalConfigExecutor) (*GlobalConfig, error) {
 	// main deploys before prod migrations are applied: below 000173 the column
 	// reads as false (the setting's default) instead of failing every read.
 	planTermCol := "false AS experimental_gcp_plan_term"
-	planTermReady, err := migrationApplied(ctx, q, planTermMigrationVersion)
+	planTermReady, err := s.migrationApplied(ctx, q, planTermMigrationVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -151,5 +151,5 @@ func getGlobalConfigFrom(ctx context.Context, q globalConfigExecutor) (*GlobalCo
 
 // SaveGlobalConfig saves the global configuration.
 func (s *PostgresStore) SaveGlobalConfig(ctx context.Context, config *GlobalConfig) error {
-	return saveGlobalConfigWith(ctx, s.db, config)
+	return s.saveGlobalConfigWith(ctx, s.db, config)
 }

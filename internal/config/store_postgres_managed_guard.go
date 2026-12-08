@@ -136,10 +136,10 @@ func sameAccountSet(a, b []string) bool {
 // and neither does a failed row with an unknown outcome that an operator
 // settled (SettleFailedExecution): it can no longer be retried and keeps its
 // failed status, so detaching it hides nothing.
-func requireManagedDeleteTx(ctx context.Context, tx pgx.Tx, planID string) error {
+func (s *PostgresStore) requireManagedDeleteTx(ctx context.Context, tx pgx.Tx, planID string) error {
 	// Before the settlement migration no row can be settled (#999).
 	settledCol := "false"
-	if ready, err := settlementSchemaReady(ctx, tx); err != nil {
+	if ready, err := s.settlementSchemaReady(ctx, tx); err != nil {
 		return err
 	} else if ready {
 		settledCol = "outcome_settled_at IS NOT NULL"

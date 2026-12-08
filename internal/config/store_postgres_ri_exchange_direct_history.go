@@ -11,7 +11,7 @@ var _ RIExchangeDirectHistoryStore = (*PostgresStore)(nil)
 // newest first, restricted by the filter's account set. Until migration 163
 // (resolved_* columns) is applied it returns ErrRIExchangeDirectResolveNotReady.
 func (s *PostgresStore) ListRIExchangeDirectHistory(ctx context.Context, f RIExchangeDirectHistoryFilter) ([]RIExchangeDirectHistoryRow, error) {
-	if err := requireDirectResolveSchema(ctx, s.db); err != nil {
+	if err := s.requireDirectResolveSchema(ctx, s.db); err != nil {
 		return nil, err
 	}
 	ids := f.AccountIDs
