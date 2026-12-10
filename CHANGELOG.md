@@ -193,6 +193,9 @@ are the full record until the next release.
 
 ### Fixed
 
+- The Home dashboard coverage tile is now labelled "Savings Coverage" with a
+  tooltip: it is committed savings over committed plus potential savings, not
+  Cost Explorer usage-hours coverage.
 - AWS recommendation collection now passes the configured
   `recommendations_lookback_days` setting (defaulting to 7 days when unset) to
   the AWS Cost Explorer recommendations client before each full sweep across

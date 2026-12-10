@@ -2,7 +2,7 @@ import { formatCurrency, NO_VALUE } from '../utils';
 import type { DashboardSummary, LocalRecommendation } from '../types';
 import { groupRecsByCell, pageLevelRange, formatSavingsRange } from '../recommendations';
 import { buildKpiTile } from '../lib/kpi-tile';
-import { SAVINGS_UNSCALED_NOTE } from './chartShared';
+import { SAVINGS_COVERAGE_NOTE, SAVINGS_UNSCALED_NOTE } from './chartShared';
 import { computeServiceStats } from './serviceStats';
 
 export function renderDashboardSummary(
@@ -73,7 +73,7 @@ export function renderDashboardSummary(
     // savings, not what they cost.
     { kpi: 'commitments', title: 'Active Commitments', value: data.active_commitments != null ? String(data.active_commitments) : NO_VALUE,
       detail: `${formatCurrency(data.committed_monthly)}/mo estimated savings` },
-    { kpi: 'coverage',    title: 'Current Coverage', value: coverageValue, detail: coverageDetail },
+    { kpi: 'coverage',    title: 'Savings Coverage', value: coverageValue, detail: coverageDetail },
     // #1686: monthly estimated savings times elapsed months, not recorded savings.
     { kpi: 'ytd',         title: 'YTD Savings', value: formatCurrency(data.ytd_savings), valueSavings: true,
       detail: 'Estimated from active commitments' },
@@ -84,6 +84,7 @@ export function renderDashboardSummary(
     const tile = buildKpiTile({ ...t, spark: true });
     // #1946: the range is not scaled by the coverage cap the by_service figure applies.
     if (t.kpi === 'savings') tile.title = SAVINGS_UNSCALED_NOTE;
+    if (t.kpi === 'coverage') tile.title = SAVINGS_COVERAGE_NOTE;
     summary.appendChild(tile);
   }
 }

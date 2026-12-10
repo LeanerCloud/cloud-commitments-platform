@@ -142,9 +142,9 @@ describe('Dashboard Module', () => {
       });
     });
 
-    // #978: Current Coverage KPI must render with exactly 1 decimal place so it
+    // #978: Savings Coverage KPI must render with exactly 1 decimal place so it
     // cannot overflow the tile box at narrower screen widths.
-    test('#978: Current Coverage KPI rounds to 1 decimal place', async () => {
+    test('#978: Savings Coverage KPI rounds to 1 decimal place', async () => {
       (api.getDashboardSummary as jest.Mock).mockResolvedValue({
         potential_monthly_savings: 0,
         total_recommendations: 3,
@@ -169,7 +169,7 @@ describe('Dashboard Module', () => {
     });
 
     // Integer coverage values must still format cleanly with one decimal place.
-    test('#978: integer Current Coverage KPI renders with one decimal place', async () => {
+    test('#978: integer Savings Coverage KPI renders with one decimal place', async () => {
       (api.getDashboardSummary as jest.Mock).mockResolvedValue({
         potential_monthly_savings: 0,
         total_recommendations: 1,
@@ -209,7 +209,7 @@ describe('Dashboard Module', () => {
       const summary = document.getElementById('summary');
       // Other cards must still render normally.
       expect(summary?.innerHTML).toContain('Active Commitments');
-      expect(summary?.innerHTML).toContain('Current Coverage');
+      expect(summary?.innerHTML).toContain('Savings Coverage');
       expect(summary?.innerHTML).toContain('YTD Savings');
       // Savings card must fall back to '—' (not throw, go blank, or fabricate $0).
       const savingsCard = summary?.querySelector('.card');
@@ -273,7 +273,7 @@ describe('Dashboard Module', () => {
       // The rest of the dashboard must still render.
       const summary = document.getElementById('summary');
       expect(summary?.innerHTML).toContain('Active Commitments');
-      expect(summary?.innerHTML).toContain('Current Coverage');
+      expect(summary?.innerHTML).toContain('Savings Coverage');
       expect(summary?.innerHTML).toContain('YTD Savings');
 
       // Savings card shows '—' when recs are absent (no fabricated $0).

@@ -149,8 +149,31 @@ describe('Dashboard Module', () => {
       const summary = document.getElementById('summary');
       expect(summary?.innerHTML).toContain('Potential Monthly Savings');
       expect(summary?.innerHTML).toContain('Active Commitments');
-      expect(summary?.innerHTML).toContain('Current Coverage');
+      expect(summary?.innerHTML).toContain('Savings Coverage');
       expect(summary?.innerHTML).toContain('YTD Savings');
+    });
+
+    test('savings coverage tile explains it is not usage-hours coverage', async () => {
+      (api.getDashboardSummary as jest.Mock).mockResolvedValue({
+        potential_monthly_savings: 1000,
+        total_recommendations: 5,
+        active_commitments: 3,
+        committed_monthly: 500,
+        current_coverage: 70,
+        target_coverage: 80,
+        ytd_savings: 5000,
+        by_service: {}
+      });
+      (api.getUpcomingPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
+
+      await loadDashboard();
+
+      const tile = Array.from(document.querySelectorAll<HTMLElement>('#summary .kpi-tile')).find(t =>
+        t.textContent?.includes('Savings Coverage')
+      );
+      expect(tile?.title).toBe(
+        'Committed savings as a share of committed plus potential savings; not Cost Explorer usage-hours coverage.'
+      );
     });
 
     test('formats fractional current_coverage with one decimal (not raw float)', async () => {

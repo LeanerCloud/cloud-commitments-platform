@@ -207,7 +207,7 @@ describe('Dashboard Module', () => {
       // Find the Coverage tile specifically to check its value
       const tiles = summaryEl?.querySelectorAll('.kpi-tile');
       const coverageTile = Array.from(tiles ?? []).find(t =>
-        t.textContent?.includes('Current Coverage')
+        t.textContent?.includes('Savings Coverage')
       );
       expect(coverageTile).toBeDefined();
       const valueEl = coverageTile?.querySelector('.kpi-tile-value');

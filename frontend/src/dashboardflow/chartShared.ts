@@ -26,6 +26,7 @@ export const SERVICE_CHART_CHROME_PX = 84;
 
 // Ids of the "View as table" text alternatives for the Home charts (#744).
 // #1946: shared caption for the Home savings range figures (headline and chart).
+export const SAVINGS_COVERAGE_NOTE = 'Committed savings as a share of committed plus potential savings; not Cost Explorer usage-hours coverage.';
 export const SAVINGS_UNSCALED_NOTE = 'Unscaled by the coverage cap: sums each cell\'s known-savings variants.';
 export const SAVINGS_BY_SERVICE_TABLE_ID = 'savings-by-service-table';
 export const SAVINGS_TREND_TABLE_ID = 'savings-trend-table';
