@@ -176,3 +176,23 @@ func TestUpdateGroup_ContradictoryMembersMaps400(t *testing.T) {
 	assert.Equal(t, 400, ce.code)
 	assert.Contains(t, err.Error(), "2 of its members")
 }
+
+func TestDeleteGroup_InUseMaps409(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	mockAuth := new(MockAuthService)
+	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
+
+	mockAuth.On("ValidateSession", ctx, "admin-token").Return(&Session{UserID: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}, nil)
+	mockAuth.grantAdmin()
+	mockAuth.On("DeleteGroup", ctx, ceilingGroupID).Return(fmt.Errorf("%w: reassign first", auth.ErrGroupInUse)).Once()
+
+	h := &Handler{auth: mockAuth}
+	req := &events.LambdaFunctionURLRequest{Headers: map[string]string{"Authorization": "Bearer admin-token"}}
+
+	_, err := h.deleteGroup(ctx, req, ceilingGroupID)
+
+	ce, ok := IsClientError(err)
+	require.True(t, ok)
+	assert.Equal(t, 409, ce.code)
+}

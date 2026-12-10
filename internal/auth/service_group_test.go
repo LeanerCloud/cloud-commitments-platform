@@ -254,6 +254,7 @@ func TestService_DeleteGroup(t *testing.T) {
 		// system-managed one (issue #1629).
 		mockStore.On("GetGroup", ctx, "group-123").
 			Return(&Group{ID: "group-123", Name: "Test Team"}, nil).Once()
+		mockStore.On("ListUsers", ctx).Return([]User{}, nil).Once()
 		mockStore.On("DeleteGroup", ctx, "group-123").Return(nil).Once()
 
 		err := service.DeleteGroup(ctx, "group-123")

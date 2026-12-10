@@ -94,4 +94,20 @@ func TestSystemManagedGroup_Immutable(t *testing.T) {
 
 		require.NoError(t, svc.DeleteGroup(ctx, ceilingTargetID))
 	})
+
+	t.Run("a group still referenced by a user is refused", func(t *testing.T) {
+		mockStore := new(MockStore)
+		t.Cleanup(func() { mockStore.AssertExpectations(t) })
+		svc := newCeilingService(t, mockStore)
+
+		mockStore.On("GetGroup", ctx, ceilingTargetID).Return(&Group{ID: ceilingTargetID, Name: "Team"}, nil)
+		mockStore.On("ListUsers", ctx).Return([]User{
+			{ID: "u1", GroupIDs: []string{"other", ceilingTargetID}},
+		}, nil).Once()
+
+		err := svc.DeleteGroup(ctx, ceilingTargetID)
+
+		assert.ErrorIs(t, err, ErrGroupInUse)
+		mockStore.AssertNotCalled(t, "DeleteGroup", mock.Anything, mock.Anything)
+	})
 }

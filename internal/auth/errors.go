@@ -71,6 +71,11 @@ var (
 	// tenant-wide. Mapped to 403 (issue #1629).
 	ErrSystemManagedGroup = errors.New("system-managed group cannot be modified")
 
+	// ErrGroupInUse is returned when deleting a group that users still
+	// reference: users.group_ids has no FK, so the id would dangle and, for a
+	// multi-group member, break account-scope resolution. Mapped to 409.
+	ErrGroupInUse = errors.New("group still has members")
+
 	// ErrEmptyPermissions is returned when a group update explicitly sends
 	// permissions as an empty list. APIUpdateGroupRequest.Permissions is a
 	// pointer so a nil value (field omitted) can be told apart from a

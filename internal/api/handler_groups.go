@@ -79,6 +79,8 @@ func mapGroupAuthError(err error) error {
 		// Malformed input, or an update that would contradict a member's
 		// group combination (issue #1409); not an authorization failure.
 		return NewClientError(400, err.Error())
+	case errors.Is(err, auth.ErrGroupInUse):
+		return NewClientError(409, err.Error())
 	case errors.Is(err, auth.ErrPermissionCeiling),
 		errors.Is(err, auth.ErrPermissionNotGrantable),
 		errors.Is(err, auth.ErrSystemManagedGroup):

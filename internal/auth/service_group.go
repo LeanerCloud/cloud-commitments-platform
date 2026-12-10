@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,6 +53,15 @@ func (s *Service) UpdateGroup(ctx context.Context, group *Group) error {
 func (s *Service) DeleteGroup(ctx context.Context, groupID string) error {
 	if err := s.refuseSystemManagedGroup(ctx, groupID); err != nil {
 		return err
+	}
+	users, err := s.store.ListUsers(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to check group membership: %w", err)
+	}
+	for i := range users {
+		if slices.Contains(users[i].GroupIDs, groupID) {
+			return fmt.Errorf("%w: reassign or remove its members first", ErrGroupInUse)
+		}
 	}
 	return s.store.DeleteGroup(ctx, groupID)
 }
