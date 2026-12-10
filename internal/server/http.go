@@ -71,10 +71,18 @@ func CreateHTTPServer(app *Application, port int) *http.Server {
 		Addr:         addr,
 		Handler:      securityHeaders(mux),
 		ReadTimeout:  30 * time.Second,
-		WriteTimeout: 30 * time.Second,
+		WriteTimeout: httpHandlerTimeout + httpWriteGrace,
 		IdleTimeout:  120 * time.Second,
 	}
 }
+
+// httpHandlerTimeout is the per-request deadline; httpWriteGrace is the extra
+// time http.Server.WriteTimeout allows past it so a request that hits the
+// deadline can still write its error response instead of a dropped connection.
+const (
+	httpHandlerTimeout = 30 * time.Second
+	httpWriteGrace     = 5 * time.Second
+)
 
 // backgroundInitRetryDelay is the pause between background ensureDB attempts.
 // Startup failures are usually a database that is not accepting connections
@@ -279,7 +287,7 @@ func securityHeaders(next http.Handler) http.Handler {
 // handleHTTPRequest converts standard HTTP requests to Lambda Function URL format.
 func (app *Application) handleHTTPRequest(w http.ResponseWriter, r *http.Request) {
 	// Add request timeout to prevent hanging requests
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), httpHandlerTimeout)
 	defer cancel()
 
 	// Ensure database connection is established (lazy initialization)

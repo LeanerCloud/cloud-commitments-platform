@@ -392,7 +392,10 @@ func TestCreateHTTPServer(t *testing.T) {
 
 		testutil.AssertEqual(t, ":8080", srv.Addr)
 		testutil.AssertEqual(t, 30*time.Second, srv.ReadTimeout)
-		testutil.AssertEqual(t, 30*time.Second, srv.WriteTimeout)
+		// The handler deadline is 30s; WriteTimeout must outlast it so a
+		// timed-out request can still write its error response (P8-12).
+		testutil.AssertEqual(t, 35*time.Second, srv.WriteTimeout)
+		testutil.AssertTrue(t, srv.WriteTimeout > 30*time.Second, "WriteTimeout must exceed the 30s handler deadline")
 		testutil.AssertEqual(t, 120*time.Second, srv.IdleTimeout)
 		testutil.AssertTrue(t, srv.Handler != nil, "Handler should not be nil")
 	})

@@ -29,7 +29,7 @@ const scheduledTaskHTTPTimeout = 300 * time.Second
 // allowed for writing the response.
 const scheduledResponseGrace = 30 * time.Second
 
-// extendScheduledWriteDeadline lifts the server-wide WriteTimeout (30s) for
+// extendScheduledWriteDeadline lifts the server-wide WriteTimeout (35s) for
 // this response, so a task that runs longer can still report its result to a
 // scheduler that is waiting for it instead of the connection being dropped.
 func extendScheduledWriteDeadline(w http.ResponseWriter) {
