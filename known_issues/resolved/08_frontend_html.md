@@ -128,6 +128,8 @@ See the implementation plan under `08_frontend_html.md#HIGH: aria-labelledby ref
 
 **Deferred:** Focus trap (+ESC-to-close) was listed in the plan but requires coordinated changes across every modal open/close call site and is safer as a dedicated follow-up. Screen readers still get the dialog role announcement; only the keyboard-trap-to-dialog behaviour is outstanding.
 
+Superseded: focus trap now implemented in modal.ts and confirmDialog.ts.
+
 ### Original implementation plan
 
 **Goal:** Every modal has correct ARIA dialog semantics, is labelled by its heading, and traps focus while open.

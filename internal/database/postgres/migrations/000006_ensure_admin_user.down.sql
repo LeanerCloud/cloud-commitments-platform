@@ -11,6 +11,6 @@
 -- if you need to remove the admin user, do it manually so you have to
 -- think about whether someone else has rotated the password since.
 --
--- Tracked in known_issues/20_database_migrations.md (LOW: rollback
+-- Tracked in known_issues/resolved/20_database_migrations.md (LOW: rollback
 -- asymmetry).
 SELECT 1;
