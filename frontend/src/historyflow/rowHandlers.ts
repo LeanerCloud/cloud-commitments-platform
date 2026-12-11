@@ -130,6 +130,7 @@ export function wireRowActionHandlers(container: HTMLElement): void {
           : 'This will create a new purchase execution from the same recommendations. The original failed row will be linked to the new attempt.'),
         confirmLabel: overThreshold ? 'Retry anyway' : 'Retry purchase',
         destructive: false,
+        initialFocus: 'cancel',
       });
       if (!ok) return;
       let retryResult: Awaited<ReturnType<typeof api.retryPurchase>>;
@@ -351,6 +352,7 @@ export function wireRowActionHandlers(container: HTMLElement): void {
           body: bodyEl,
           confirmLabel: 'Confirm listing',
           destructive: false,
+          initialFocus: 'cancel',
         });
         if (!ok) return;
 

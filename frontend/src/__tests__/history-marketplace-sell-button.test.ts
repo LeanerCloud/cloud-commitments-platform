@@ -207,6 +207,32 @@ describe('Marketplace consent modal residual proration (issue #808 follow-up)', 
     expect(text).not.toContain('$0');
   });
 
+  test('listing confirm defaults focus to Cancel (money-moving action)', async () => {
+    (api.getHistory as jest.Mock).mockResolvedValue({
+      summary: {},
+      purchases: [
+        makeRow({
+          purchase_id: 'ri-focus',
+          offering_class: 'standard',
+          term: 3,
+          timestamp: SIX_MONTHS_AGO,
+          upfront_cost: 3600,
+          monthly_cost: 0,
+        }),
+      ],
+    });
+
+    await loadHistory();
+    document
+      .getElementById('history-list')!
+      .querySelector<HTMLButtonElement>('.history-marketplace-sell-btn[data-marketplace-sell-id="ri-focus"]')!
+      .click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect((confirmDialog as jest.Mock).mock.calls[0][0].initialFocus).toBe('cancel');
+  });
+
   test('consent note prints the discount as an integer percent (closes #283)', async () => {
     (api.getHistory as jest.Mock).mockResolvedValue({
       summary: {},

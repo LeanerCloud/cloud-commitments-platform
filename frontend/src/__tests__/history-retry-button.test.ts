@@ -273,6 +273,21 @@ describe('History inline Retry button (issue #47)', () => {
     expect(api.retryPurchase).not.toHaveBeenCalled();
   });
 
+  test('retry confirm defaults focus to Cancel (money-moving action)', async () => {
+    (getCurrentUser as jest.Mock).mockReturnValue(ADMIN_USER);
+    (confirmDialog as jest.Mock).mockResolvedValue(false);
+    (api.getHistory as jest.Mock).mockResolvedValue({
+      summary: {},
+      purchases: [makeRow({ purchase_id: 'r-1', created_by_user_id: ADMIN_USER.id })],
+    });
+
+    await loadHistory();
+    document.querySelector<HTMLButtonElement>('.history-retry-btn')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect((confirmDialog as jest.Mock).mock.calls[0][0].initialFocus).toBe('cancel');
+  });
+
   test('confirm names the purchase being retried (issue #728)', async () => {
     (getCurrentUser as jest.Mock).mockReturnValue(ADMIN_USER);
     (confirmDialog as jest.Mock).mockResolvedValue(false);
