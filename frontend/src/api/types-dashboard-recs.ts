@@ -46,6 +46,9 @@ export interface UpcomingPurchasesResponse {
 }
 
 // Recommendation types
+/** Why an eligible Savings Plan rec has no net_savings. */
+export type NetSavingsReason = 'no_covered_figure' | 'zero_covered' | 'filtered_scope';
+
 export interface Recommendation {
   id: string;
   provider: string;
@@ -88,6 +91,13 @@ export interface Recommendation {
   // report it, including rows collected before the field existed. The
   // formula is unverified against live Cost Explorer.
   covered_on_demand_cost?: number | null;
+  // Derived per list response (never stored): savings net of the usage an EC2
+  // reservation in the same account already covers, set only on AWS Compute
+  // and EC2 Instance Savings Plan recs. Absent when not netted; the reason
+  // says why. `savings` stays gross. Estimate, unverified against live Cost
+  // Explorer.
+  net_savings?: number | null;
+  net_savings_reason?: NetSavingsReason;
   selected: boolean;
   purchased: boolean;
   purchase_id?: string;

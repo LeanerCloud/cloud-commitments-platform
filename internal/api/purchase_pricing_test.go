@@ -1199,7 +1199,7 @@ func TestAzureCommitmentUnitsRegression(t *testing.T) {
 	monthly := config.RecommendationRecord{Provider: "azure", Term: 3, Count: 1, MonthlyCost: float64Ptr(100)}
 	assert.Equal(t, recTotalCommitment(&upfront), recTotalCommitment(&monthly))
 	assert.Equal(t, 3600.0, recTotalCommitment(&monthly))
-	assert.Equal(t, 3600.0, buildRecommendationsResponse([]config.RecommendationRecord{upfront, monthly}).Summary.TotalUpfrontCost)
+	assert.Equal(t, 3600.0, buildRecommendationsResponse([]config.RecommendationRecord{upfront, monthly}, false).Summary.TotalUpfrontCost)
 	stored := upfront
 	stored.MonthlyCost = float64Ptr(10)
 	stored.OnDemandCost = float64Ptr(150)

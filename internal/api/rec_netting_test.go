@@ -36,7 +36,7 @@ func TestNetRecommendationsGolden(t *testing.T) {
 
 	for _, tc := range fixture.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			got := netRecommendations(tc.Recs)
+			got := netRecommendations(tc.Recs, false)
 			require.Len(t, got, len(tc.Recs))
 			for i := range tc.Recs {
 				want := tc.Want[tc.Recs[i].ID]
@@ -73,7 +73,7 @@ func TestNetRecommendationsRejectsOddFigures(t *testing.T) {
 		"net never above gross": {"", []config.RecommendationRecord{ri(f(50)), plan("sp", -10, f(100))}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := netRecommendations(tc.recs)
+			got := netRecommendations(tc.recs, false)
 			sp := got[len(got)-1]
 			assert.Equal(t, tc.wantReason, sp.Reason)
 			if tc.wantReason == "" {

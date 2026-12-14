@@ -40,7 +40,7 @@ func TestSummarizeRecommendations_AvgPaybackMonths(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := summarizeRecommendations(tt.recs, tt.recs).Summary.AvgPaybackMonths
+			got := summarizeRecommendations(tt.recs, tt.recs, false).Summary.AvgPaybackMonths
 			assert.InDelta(t, tt.want, got, 1e-9)
 		})
 	}

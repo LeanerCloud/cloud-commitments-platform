@@ -7742,6 +7742,27 @@ components:
             when the provider did not report it (including rows collected
             before the field existed). Formula unverified against live Cost
             Explorer.
+        net_savings:
+          type: number
+          format: double
+          nullable: true
+          description: >
+            Derived per response, never stored. For an AWS Compute or EC2
+            Instance Savings Plan rec, savings below the usage an EC2
+            reservation in the same account already covers. Absent when the
+            rec was not netted (see net_savings_reason) or netting does not
+            apply. The gross savings field is unchanged. Estimate; unverified
+            against live Cost Explorer.
+        net_savings_reason:
+          type: string
+          enum: [no_covered_figure, zero_covered, filtered_scope]
+          description: >
+            Why an eligible Savings Plan rec has no net_savings.
+            no_covered_figure: a variant of its plan group has no covered
+            figure (collected before the field existed). zero_covered: a
+            variant's covered figure is zero or negative. filtered_scope: the
+            request set service, region, min_savings_usd or min_savings_pct,
+            so reservation pools are incomplete.
         selected:
           type: boolean
         purchased:

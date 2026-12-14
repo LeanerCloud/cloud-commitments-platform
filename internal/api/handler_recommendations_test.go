@@ -649,7 +649,7 @@ func TestBuildRecommendationsResponse_CapacityFields(t *testing.T) {
 		},
 	}
 
-	resp := buildRecommendationsResponse(recs)
+	resp := buildRecommendationsResponse(recs, false)
 	require.NotNil(t, resp)
 	require.Len(t, resp.Recommendations, 4)
 

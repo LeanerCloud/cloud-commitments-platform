@@ -133,15 +133,22 @@ type netResult struct {
 // a reservation cell with none, is unnetted as a whole, so a group never shows
 // a mix of net and gross. A reservation's term and payment variants are
 // alternatives too: each cell counts once, through its max-savings variant.
-func netRecommendations(recs []config.RecommendationRecord) []netResult {
+//
+// filteredScope is set when the request narrowed the set by service, region or
+// a savings floor: the pools are then incomplete, so every eligible plan rec
+// is unnetted with reason filtered_scope rather than over-netted.
+func netRecommendations(recs []config.RecommendationRecord, filteredScope bool) []netResult {
 	results := make([]netResult, len(recs))
 	groups := map[spNetGroup][]int{}
 	var riIdx []int
 	for i := range recs {
 		key, isPlan := spNetGroupKey(&recs[i])
-		if isPlan {
+		switch {
+		case isPlan && filteredScope:
+			results[i] = netResult{Reason: netReasonFilteredScope}
+		case isPlan:
 			groups[key] = append(groups[key], i)
-		} else {
+		case !filteredScope:
 			riIdx = append(riIdx, i)
 		}
 	}
@@ -149,19 +156,25 @@ func netRecommendations(recs []config.RecommendationRecord) []netResult {
 
 	for _, planType := range []string{netPlanEC2Instance, netPlanCompute} {
 		for _, key := range sortedNetGroups(groups, planType) {
-			if pools.incomplete(key) {
-				for _, i := range groups[key] {
-					results[i] = netResult{Reason: netReasonNoCoveredFigure}
-				}
-				continue
-			}
-			consumed := netGroup(recs, groups[key], pools.available(key), results)
-			if key.PlanType == netPlanEC2Instance {
-				pools.covered[riNetPool{Account: key.Account, Region: key.Region, Family: key.Family}] -= consumed
-			}
+			netPlanGroup(recs, groups[key], key, pools, results)
 		}
 	}
 	return results
+}
+
+// netPlanGroup nets one plan group against the pools and, for an instance
+// plan, draws down its family pool.
+func netPlanGroup(recs []config.RecommendationRecord, members []int, key spNetGroup, pools netPools, results []netResult) {
+	if pools.incomplete(key) {
+		for _, i := range members {
+			results[i] = netResult{Reason: netReasonNoCoveredFigure}
+		}
+		return
+	}
+	consumed := netGroup(recs, members, pools.available(key), results)
+	if key.PlanType == netPlanEC2Instance {
+		pools.covered[riNetPool{Account: key.Account, Region: key.Region, Family: key.Family}] -= consumed
+	}
 }
 
 // riNetCell is one EC2 reservation recommendation: its term and payment
@@ -303,4 +316,31 @@ func sortedNetGroups(groups map[spNetGroup][]int, planType string) []spNetGroup 
 		return cmp.Or(cmp.Compare(a.Account, b.Account), cmp.Compare(a.Family, b.Family), cmp.Compare(a.Region, b.Region))
 	})
 	return keys
+}
+
+// recommendationsFilterNarrowsPools reports whether the filter can drop an EC2
+// reservation that a returned plan rec overlaps. Provider and account filters
+// cannot: pools are per account and AWS-only.
+func recommendationsFilterNarrowsPools(f *config.RecommendationFilter) bool {
+	return f.Service != "" || f.Region != "" || f.MinSavingsUSD > 0 || f.MinSavingsPct > 0
+}
+
+// stampNetSavings sets the derived net_savings and net_savings_reason on the
+// plan recs of all, and on the same recs (matched by ID) in rows when rows is a
+// page of all. The nets are computed over all, never the page.
+func stampNetSavings(all, rows []config.RecommendationRecord, filteredScope bool) {
+	results := netRecommendations(all, filteredScope)
+	byID := map[string]netResult{}
+	for i, res := range results {
+		if res.Net == nil && res.Reason == "" {
+			continue
+		}
+		all[i].NetSavings, all[i].NetSavingsReason = res.Net, res.Reason
+		byID[all[i].ID] = res
+	}
+	for i := range rows {
+		if res, ok := byID[rows[i].ID]; ok {
+			rows[i].NetSavings, rows[i].NetSavingsReason = res.Net, res.Reason
+		}
+	}
 }

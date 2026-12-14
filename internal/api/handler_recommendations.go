@@ -139,7 +139,7 @@ func (h *Handler) listRecommendations(ctx context.Context, req *events.LambdaFun
 		return nil, err
 	}
 
-	return buildRecommendationsResponse(recommendations), nil
+	return buildRecommendationsResponse(recommendations, recommendationsFilterNarrowsPools(&filter)), nil
 }
 
 // filterRecommendationsByAllowedAccounts filters recommendations to only include
@@ -227,19 +227,20 @@ func (h *Handler) filterRecommendationsByEnabledProviders(ctx context.Context, r
 // buildRecommendationsResponse calculates summary statistics and collects
 // unique regions from a set of recommendations, returning all of them as rows
 // (the legacy unpaginated shape).
-func buildRecommendationsResponse(recommendations []config.RecommendationRecord) *RecommendationsResponse {
-	return summarizeRecommendations(recommendations, recommendations)
+func buildRecommendationsResponse(recommendations []config.RecommendationRecord, filteredScope bool) *RecommendationsResponse {
+	return summarizeRecommendations(recommendations, recommendations, filteredScope)
 }
 
 // summarizeRecommendations computes the summary and region list over all (the
 // full filtered set) and returns rows as the response body. rows is either all
 // itself or one page of it (issue #723), so the totals never shrink to the
 // page.
-func summarizeRecommendations(all, rows []config.RecommendationRecord) *RecommendationsResponse {
+func summarizeRecommendations(all, rows []config.RecommendationRecord, filteredScope bool) *RecommendationsResponse {
 	var summary recommendationsSummary
 	for i := range all {
 		summary.add(&all[i])
 	}
+	stampNetSavings(all, rows, filteredScope)
 	for i := range rows {
 		// Surface the compute size (VCPU / MemoryGB) at the top level so
 		// the frontend Capacity column can render it without parsing the

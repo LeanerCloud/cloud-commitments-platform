@@ -80,13 +80,21 @@ type RecommendationRecord struct {
 	// including every row collected before the field existed. The formula is
 	// unverified against live Cost Explorer.
 	CoveredOnDemandCost *float64 `json:"covered_on_demand_cost,omitempty" dynamodbav:"covered_on_demand_cost,omitempty"`
-	Error               string   `json:"error,omitempty" dynamodbav:"error,omitempty"`
-	ResourceType        string   `json:"resource_type" dynamodbav:"resource_type"`
-	Payment             string   `json:"payment" dynamodbav:"payment"`
-	Provider            string   `json:"provider" dynamodbav:"provider"`
-	Service             string   `json:"service" dynamodbav:"service"`
-	Region              string   `json:"region" dynamodbav:"region"`
-	Engine              string   `json:"engine,omitempty" dynamodbav:"engine,omitempty"`
+	// NetSavings is Savings below the usage an EC2 reservation in the same
+	// account already covers. It is derived per list response, never stored:
+	// nil leaves Savings as the figure, and NetSavingsReason says why when the
+	// rec was eligible but could not be netted (no_covered_figure,
+	// zero_covered, filtered_scope). Estimate only, unverified against live
+	// Cost Explorer.
+	NetSavings       *float64 `json:"net_savings,omitempty" dynamodbav:"-"`
+	NetSavingsReason string   `json:"net_savings_reason,omitempty" dynamodbav:"-"`
+	Error            string   `json:"error,omitempty" dynamodbav:"error,omitempty"`
+	ResourceType     string   `json:"resource_type" dynamodbav:"resource_type"`
+	Payment          string   `json:"payment" dynamodbav:"payment"`
+	Provider         string   `json:"provider" dynamodbav:"provider"`
+	Service          string   `json:"service" dynamodbav:"service"`
+	Region           string   `json:"region" dynamodbav:"region"`
+	Engine           string   `json:"engine,omitempty" dynamodbav:"engine,omitempty"`
 	// CommitmentCurrency is the ISO 4217 code UpfrontCost and MonthlyCost are
 	// denominated in, copied from common.Recommendation.CommitmentCurrency at
 	// collection time. Empty means unknown: the provider parser could not
