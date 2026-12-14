@@ -51,7 +51,7 @@ Please attach any relevant screenshots to this email.
 ## Environment
 
 - Browser: ${navigator.userAgent}
-- URL: ${window.location.href}
+- URL: ${window.location.origin}${window.location.pathname}${window.location.search}
 - Date: ${new Date().toISOString()}
 
 

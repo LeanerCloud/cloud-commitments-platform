@@ -816,7 +816,7 @@ func TestSender_SendPurchaseApprovalRequest_Multipart_Issue287(t *testing.T) {
 	assert.NotContains(t, textBody, "<a ", "plain-text body should not carry HTML anchors")
 
 	// HTML shape: includes inline-styled anchors.
-	assert.Contains(t, htmlBody, `href="https://dashboard.example.com/purchases/approve/exec-123?token=tkn-abc"`)
+	assert.Contains(t, htmlBody, `href="https://dashboard.example.com/purchases/approve/exec-123#token=tkn-abc"`)
 	assert.Contains(t, htmlBody, "Approve this purchase")
 
 	// From is the configured value, not a hardcoded literal.

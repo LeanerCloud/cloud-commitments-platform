@@ -116,7 +116,7 @@ func TestRenderScheduledPurchaseEmail(t *testing.T) {
 	assert.Contains(t, result, "db.r5.2xlarge")
 	assert.Contains(t, result, "mysql")
 	// Cancel link must use the direct API path with execution ID and token.
-	assert.Contains(t, result, "/purchases/cancel/exec-render-test-001?token=approval-token-xyz")
+	assert.Contains(t, result, "/purchases/cancel/exec-render-test-001#token=approval-token-xyz")
 	// Token must not appear in any other URL (review/edit or pause).
 	assert.NotContains(t, result, "action=edit")
 	assert.NotContains(t, result, "action=pause")
@@ -300,8 +300,8 @@ func TestRenderPurchaseApprovalRequestEmailHTML_Issue287(t *testing.T) {
 	require.NoError(t, err)
 
 	// Inline-styled approve + cancel anchors with the right hrefs.
-	assert.Contains(t, html, `href="https://dashboard.example.com/purchases/approve/exec-123?token=tkn-abc"`)
-	assert.Contains(t, html, `href="https://dashboard.example.com/purchases/cancel/exec-123?token=tkn-abc"`)
+	assert.Contains(t, html, `href="https://dashboard.example.com/purchases/approve/exec-123#token=tkn-abc"`)
+	assert.Contains(t, html, `href="https://dashboard.example.com/purchases/cancel/exec-123#token=tkn-abc"`)
 	assert.Contains(t, html, "Approve this purchase")
 	assert.Contains(t, html, "Cancel this purchase")
 	// Inline style on at least one button (prove CSS classes aren't relied

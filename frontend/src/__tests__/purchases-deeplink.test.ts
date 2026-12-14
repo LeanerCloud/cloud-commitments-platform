@@ -177,6 +177,11 @@ describe('handlePurchaseDeeplink revoke (issue #1102 item 4)', () => {
 });
 
 describe('parsePurchaseDeeplink', () => {
+  it('reads the token from the URL fragment (P5-3)', () => {
+    expect(parsePurchaseDeeplink('/purchases/approve/abc-123', '', '#token=tok%2Fxyz'))
+      .toEqual({ action: 'approve', id: 'abc-123', token: 'tok/xyz' });
+  });
+
   it('parses a revoke deep-link with a token', () => {
     expect(parsePurchaseDeeplink('/purchases/revoke/abc-123', '?token=tok-xyz'))
       .toEqual({ action: 'revoke', id: 'abc-123', token: 'tok-xyz' });

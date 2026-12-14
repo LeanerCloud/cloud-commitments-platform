@@ -274,7 +274,7 @@ describe('App Module', () => {
         expect(params.get('subject')).toBe('CUDly Feedback');
         expect(params.get('body')).toContain('## Steps to Reproduce (for bugs)');
         expect(params.get('body')).toContain(`- Browser: ${navigator.userAgent}`);
-        expect(params.get('body')).toContain(`- URL: ${window.location.href}`);
+        expect(params.get('body')).toContain(`- URL: ${window.location.origin}${window.location.pathname}${window.location.search}\n`);
         expect(params.get('body')).toContain(`- Date: ${date}`);
       }
 
@@ -288,6 +288,14 @@ describe('App Module', () => {
         jest.setSystemTime(new Date('2026-10-14T00:01:00Z'));
         link.click();
         expectContext('2026-10-14T00:01:00.000Z');
+      });
+
+      test('never puts the URL fragment (approval token) in the mail body', () => {
+        window.history.pushState(null, '', '/purchases/approve/e1#token=secret-tok');
+        link.click();
+        const body = new URLSearchParams(link.href.split('?')[1]).get('body') ?? '';
+        expect(body).toContain('/purchases/approve/e1\n');
+        expect(body).not.toContain('secret-tok');
       });
 
       test.each(['focus', 'contextmenu'])('refreshes context on %s for link inspection', event => {
