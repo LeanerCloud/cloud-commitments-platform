@@ -7732,6 +7732,16 @@ components:
         savings:
           type: number
           format: double
+        covered_on_demand_cost:
+          type: number
+          format: double
+          nullable: true
+          description: >
+            Monthly USD, at on-demand rates, of the usage the commitment
+            would cover. Used only for reservation-overlap netting. Absent
+            when the provider did not report it (including rows collected
+            before the field existed). Formula unverified against live Cost
+            Explorer.
         selected:
           type: boolean
         purchased:

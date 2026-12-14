@@ -72,13 +72,21 @@ type RecommendationRecord struct {
 	// collapses the denominator) don't inflate the displayed effective
 	// savings %. See #274.
 	OnDemandCost *float64 `json:"on_demand_cost,omitempty" dynamodbav:"on_demand_cost,omitempty"`
-	Error        string   `json:"error,omitempty" dynamodbav:"error,omitempty"`
-	ResourceType string   `json:"resource_type" dynamodbav:"resource_type"`
-	Payment      string   `json:"payment" dynamodbav:"payment"`
-	Provider     string   `json:"provider" dynamodbav:"provider"`
-	Service      string   `json:"service" dynamodbav:"service"`
-	Region       string   `json:"region" dynamodbav:"region"`
-	Engine       string   `json:"engine,omitempty" dynamodbav:"engine,omitempty"`
+	// CoveredOnDemandCost is the monthly USD, at on-demand rates, of the usage
+	// this commitment would cover (common.Recommendation.CoveredOnDemandCost,
+	// set by the RI and Savings Plan parsers). Reservation netting uses it to
+	// size how much of a Savings Plan rec an RI already covers. nil means the
+	// provider did not report it (zero is persisted as nil, like OnDemandCost),
+	// including every row collected before the field existed. The formula is
+	// unverified against live Cost Explorer.
+	CoveredOnDemandCost *float64 `json:"covered_on_demand_cost,omitempty" dynamodbav:"covered_on_demand_cost,omitempty"`
+	Error               string   `json:"error,omitempty" dynamodbav:"error,omitempty"`
+	ResourceType        string   `json:"resource_type" dynamodbav:"resource_type"`
+	Payment             string   `json:"payment" dynamodbav:"payment"`
+	Provider            string   `json:"provider" dynamodbav:"provider"`
+	Service             string   `json:"service" dynamodbav:"service"`
+	Region              string   `json:"region" dynamodbav:"region"`
+	Engine              string   `json:"engine,omitempty" dynamodbav:"engine,omitempty"`
 	// CommitmentCurrency is the ISO 4217 code UpfrontCost and MonthlyCost are
 	// denominated in, copied from common.Recommendation.CommitmentCurrency at
 	// collection time. Empty means unknown: the provider parser could not

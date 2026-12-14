@@ -83,6 +83,11 @@ export interface Recommendation {
   // the frontend reconstructs on-demand from monthly_cost + savings +
   // amortized_upfront. When populated it's preferred — see #274.
   on_demand_cost?: number | null;
+  // Monthly USD at on-demand rates of the usage this commitment would cover;
+  // used only for RI-overlap netting. Absent/null when the provider did not
+  // report it, including rows collected before the field existed. The
+  // formula is unverified against live Cost Explorer.
+  covered_on_demand_cost?: number | null;
   selected: boolean;
   purchased: boolean;
   purchase_id?: string;
