@@ -122,6 +122,18 @@ type netResult struct {
 	Reason string
 }
 
+// netWeight scales a rec's money and covered figures by a coverage target in
+// [0,1]; nil weighs every rec 1 (the list and the tiles). The dashboard summary
+// passes the configured per-(account, provider, service) coverage.
+type netWeight func(*config.RecommendationRecord) float64
+
+func (w netWeight) of(rec *config.RecommendationRecord) float64 {
+	if w == nil {
+		return 1
+	}
+	return w(rec)
+}
+
 // netRecommendations nets the EC2 reservations' covered usage out of the
 // Savings Plan recs in recs and returns one result per rec, in order. recs must
 // be the whole set the response returns, not one page, or the pools shrink.
@@ -138,6 +150,14 @@ type netResult struct {
 // a savings floor: the pools are then incomplete, so every eligible plan rec
 // is unnetted with reason filtered_scope rather than over-netted.
 func netRecommendations(recs []config.RecommendationRecord, filteredScope bool) []netResult {
+	return netRecommendationsWeighted(recs, filteredScope, nil)
+}
+
+// netRecommendationsWeighted is netRecommendations with each rec scaled by its
+// weight: a reservation adds covered*w_ri to its pool, a plan's covered figure
+// becomes covered*w_sp, and its net is savings*w_sp*max(0, covered' - avail) /
+// covered'. A zero-weight plan nets to zero.
+func netRecommendationsWeighted(recs []config.RecommendationRecord, filteredScope bool, w netWeight) []netResult {
 	results := make([]netResult, len(recs))
 	groups := map[spNetGroup][]int{}
 	var riIdx []int
@@ -152,11 +172,11 @@ func netRecommendations(recs []config.RecommendationRecord, filteredScope bool) 
 			riIdx = append(riIdx, i)
 		}
 	}
-	pools := buildNetPools(recs, riIdx)
+	pools := buildNetPools(recs, riIdx, w)
 
 	for _, planType := range []string{netPlanEC2Instance, netPlanCompute} {
 		for _, key := range sortedNetGroups(groups, planType) {
-			netPlanGroup(recs, groups[key], key, pools, results)
+			netPlanGroup(recs, groups[key], key, pools, w, results)
 		}
 	}
 	return results
@@ -164,14 +184,14 @@ func netRecommendations(recs []config.RecommendationRecord, filteredScope bool) 
 
 // netPlanGroup nets one plan group against the pools and, for an instance
 // plan, draws down its family pool.
-func netPlanGroup(recs []config.RecommendationRecord, members []int, key spNetGroup, pools netPools, results []netResult) {
+func netPlanGroup(recs []config.RecommendationRecord, members []int, key spNetGroup, pools netPools, w netWeight, results []netResult) {
 	if pools.incomplete(key) {
 		for _, i := range members {
 			results[i] = netResult{Reason: netReasonNoCoveredFigure}
 		}
 		return
 	}
-	consumed := netGroup(recs, members, pools.available(key), results)
+	consumed := netGroup(recs, members, pools.available(key), w, results)
 	if key.PlanType == netPlanEC2Instance {
 		pools.covered[riNetPool{Account: key.Account, Region: key.Region, Family: key.Family}] -= consumed
 	}
@@ -200,7 +220,7 @@ type netPools struct {
 
 // buildNetPools counts each reservation cell once, through its max-savings
 // variant (ties: lowest ID), the same representative rule as a plan group.
-func buildNetPools(recs []config.RecommendationRecord, riIdx []int) netPools {
+func buildNetPools(recs []config.RecommendationRecord, riIdx []int, w netWeight) netPools {
 	reps := map[riNetCell]int{}
 	unreadable := map[riNetPool]bool{}
 	for _, i := range riIdx {
@@ -221,7 +241,7 @@ func buildNetPools(recs []config.RecommendationRecord, riIdx []int) netPools {
 	pools := netPools{covered: map[riNetPool]float64{}, missingFigure: unreadable}
 	for cell, i := range reps {
 		if c := recs[i].CoveredOnDemandCost; netFigureUsable(c) {
-			pools.covered[cell.Pool] += *c
+			pools.covered[cell.Pool] += *c * w.of(&recs[i])
 		} else {
 			pools.missingFigure[cell.Pool] = true
 		}
@@ -271,7 +291,7 @@ func (p netPools) available(key spNetGroup) float64 {
 
 // netGroup writes the results of one alternative group and returns how much of
 // the pool the group consumed (zero for an unnettable group).
-func netGroup(recs []config.RecommendationRecord, members []int, avail float64, results []netResult) float64 {
+func netGroup(recs []config.RecommendationRecord, members []int, avail float64, w netWeight, results []netResult) float64 {
 	if reason := netGroupReason(recs, members); reason != "" {
 		for _, i := range members {
 			results[i] = netResult{Reason: reason}
@@ -280,13 +300,18 @@ func netGroup(recs []config.RecommendationRecord, members []int, avail float64, 
 	}
 	rep := members[0]
 	for _, i := range members {
-		covered := *recs[i].CoveredOnDemandCost
-		results[i] = netResult{Net: cents(min(recs[i].Savings, recs[i].Savings*max(0, covered-avail)/covered))}
+		weight := w.of(&recs[i])
+		covered := *recs[i].CoveredOnDemandCost * weight
+		net := 0.0
+		if covered > 0 {
+			net = min(recs[i].Savings*weight, recs[i].Savings*weight*max(0, covered-avail)/covered)
+		}
+		results[i] = netResult{Net: cents(net)}
 		if netBetterVariant(&recs[i], &recs[rep]) {
 			rep = i
 		}
 	}
-	return min(avail, *recs[rep].CoveredOnDemandCost)
+	return min(avail, *recs[rep].CoveredOnDemandCost*w.of(&recs[rep]))
 }
 
 // netGroupReason is why a group cannot be netted, or "" when every variant has
