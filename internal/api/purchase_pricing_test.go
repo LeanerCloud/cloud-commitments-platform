@@ -1214,6 +1214,26 @@ func TestAzureCommitmentUnitsRegression(t *testing.T) {
 	assert.Equal(t, 100.0, priced.Savings)
 }
 
+func TestPriceFromStoredScalesCoveredOnDemandCost(t *testing.T) {
+	t.Parallel()
+	stored := config.RecommendationRecord{
+		Provider: "aws", Service: "ec2", Term: 1, Count: 4, UpfrontCost: 400, Savings: 40,
+		CoveredOnDemandCost: float64Ptr(800),
+	}
+	req := stored
+	req.Count = 1
+	priced, err := priceFromStored(&req, &stored, 0, 100)
+	require.NoError(t, err)
+	require.NotNil(t, priced.CoveredOnDemandCost)
+	assert.Equal(t, 200.0, *priced.CoveredOnDemandCost)
+	assert.Equal(t, 800.0, *stored.CoveredOnDemandCost)
+
+	stored.CoveredOnDemandCost = nil
+	priced, err = priceFromStored(&req, &stored, 0, 100)
+	require.NoError(t, err)
+	assert.Nil(t, priced.CoveredOnDemandCost)
+}
+
 func TestAzureCorrectedPriceExceedsOldUnitsCap(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1259,4 +1279,15 @@ func TestExecuteFailureError_ZonalRefusalIs502WithRefetchMessage(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, 502, ce.code)
 	assert.Contains(t, ce.message, "re-fetch")
+}
+
+func TestPriceFromStoredScalesCoveredOnDemandCostForSavingsPlanCapacity(t *testing.T) {
+	t.Parallel()
+	stored := spStored(`{"plan_type":"Compute","hourly_commitment":1.00}`)
+	stored.CoveredOnDemandCost = float64Ptr(400)
+	req := config.RecommendationRecord{Count: 1, Service: spCapacitySlug}
+	priced, err := priceFromStored(&req, &stored, 0, 50)
+	require.NoError(t, err)
+	require.NotNil(t, priced.CoveredOnDemandCost)
+	assert.InDelta(t, 200.0, *priced.CoveredOnDemandCost, 1e-9)
 }

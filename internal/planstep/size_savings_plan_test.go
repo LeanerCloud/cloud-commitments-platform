@@ -92,3 +92,23 @@ func TestSizeLegacyPercentModeEdges(t *testing.T) {
 	_, err = sizeSP(&out, stored, -100, nil)
 	require.Error(t, err)
 }
+
+func TestSizeScalesCoveredOnDemandCostLikeOtherMoney(t *testing.T) {
+	covered, od := 800.0, 1000.0
+	stored := &config.RecommendationRecord{
+		Service: "ec2", Count: 4, UpfrontCost: 400, Savings: 200,
+		OnDemandCost: &od, CoveredOnDemandCost: &covered,
+	}
+	out, keep, err := size(stored, stored, 0, 1, nil)
+	require.NoError(t, err)
+	require.True(t, keep)
+	require.NotNil(t, out.CoveredOnDemandCost)
+	assert.Equal(t, 200.0, *out.CoveredOnDemandCost)
+	assert.Equal(t, 250.0, *out.OnDemandCost)
+	assert.Equal(t, 800.0, *stored.CoveredOnDemandCost, "stored row must not be mutated")
+
+	stored.CoveredOnDemandCost = nil
+	out, _, err = size(stored, stored, 0, 1, nil)
+	require.NoError(t, err)
+	assert.Nil(t, out.CoveredOnDemandCost)
+}

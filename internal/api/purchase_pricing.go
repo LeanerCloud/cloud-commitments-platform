@@ -124,8 +124,8 @@ func (h *Handler) loadStoredRecommendationIndex(ctx context.Context, recs []conf
 }
 
 // priceFromStored returns a copy of stored carrying the request's Count,
-// RecommendedCount and Selected, with UpfrontCost, MonthlyCost, Savings and
-// OnDemandCost scaled by Count/stored.Count (stored costs are totals for
+// RecommendedCount and Selected, with UpfrontCost, MonthlyCost, Savings,
+// OnDemandCost and CoveredOnDemandCost scaled by Count/stored.Count (stored costs are totals for
 // stored.Count; RI/CUD/Azure prices are linear in count). Savings Plans are
 // not count-denominated, so their Count must equal the stored placeholder.
 // A stored row that cannot yield a positive price is refused: the cap must
@@ -167,6 +167,7 @@ func priceFromStored(req, stored *config.RecommendationRecord, idx, capacityPerc
 	out.Savings = stored.Savings * ratio
 	out.MonthlyCost = scaledCost(stored.MonthlyCost, ratio)
 	out.OnDemandCost = scaledCost(stored.OnDemandCost, ratio)
+	out.CoveredOnDemandCost = scaledCost(stored.CoveredOnDemandCost, ratio)
 	return out, nil
 }
 
