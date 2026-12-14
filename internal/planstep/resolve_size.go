@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"math/big"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/common"
@@ -66,12 +65,19 @@ func sizeSP(out, stored *config.RecommendationRecord, product float64, share *bi
 	if err != nil {
 		return 0, err
 	}
-	sized := math.Floor(hourly*product/100) / 100
-	if share != nil {
-		sized, err = exactSPHourly(hourly, share)
+	if share == nil {
+		// Legacy percent mode: product/10000 exactly, so a float product
+		// never floors an exact cent figure one cent short.
+		var pct *big.Rat
+		pct, err = decimalRatio(product)
 		if err != nil {
 			return 0, err
 		}
+		share = pct.Quo(pct, big.NewRat(10000, 1))
+	}
+	sized, err := exactSPHourly(hourly, share)
+	if err != nil {
+		return 0, err
 	}
 	return applySPSize(out, stored, keys, hourly, sized)
 }
