@@ -7,7 +7,10 @@ import (
 )
 
 // PlanGoneRefusal is the text recorded on, and returned for, a plan step whose plan is gone.
-const PlanGoneRefusal = "refusing to execute: this plan step's plan no longer exists, so nothing was purchased; start a new purchase if it is still wanted"
+const PlanGoneRefusal = "refusing to execute: this ladder step's ladder no longer exists, so nothing was purchased; start a new purchase if it is still wanted"
+
+// PlanGoneRefusalLegacy is the text stored before the Laddering wording; rows and notes may still carry it.
+const PlanGoneRefusalLegacy = "refusing to execute: this plan step's plan no longer exists, so nothing was purchased; start a new purchase if it is still wanted"
 
 // IsOrphanedPlanStep reports a plan step whose plan is gone (#1048).
 // purchase_executions.plan_id is ON DELETE SET NULL, so a deleted plan leaves

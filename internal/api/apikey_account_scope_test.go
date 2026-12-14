@@ -306,7 +306,7 @@ func TestAPIKeyAccountConstraints_DeletePlannedPurchaseUsesPlanUpdateScope(t *te
 	resp, err := (&Handler{auth: authSvc, config: store}).HandleRequest(ctx, apiKeyRequest(http.MethodDelete, "/api/purchases/planned/"+apiKeyScopeExecID))
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode, "body: %s", resp.Body)
-	assert.Contains(t, resp.Body, "every account on the plan")
+	assert.Contains(t, resp.Body, "every account on the ladder")
 	store.AssertNotCalled(t, "TransitionExecutionStatus", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	store.AssertNotCalled(t, "UpdatePurchasePlan", mock.Anything, mock.Anything)
 }

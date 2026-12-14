@@ -82,7 +82,7 @@ func TestUpdatePlan_RampShapeChange(t *testing.T) {
 			assert.Equal(t, tc.wantStatus, resp.StatusCode)
 			if tc.wantStatus == 409 {
 				assert.Nil(t, saved, "a refused shape change must not reach the store")
-				assert.Contains(t, resp.Body, "create a new plan")
+				assert.Contains(t, resp.Body, "create a new ladder")
 				return
 			}
 			require.NotNil(t, saved)
@@ -184,7 +184,7 @@ func TestUpdatePlan_RealRampChangeOnNonPresetStillRefused(t *testing.T) {
 
 			assert.Equal(t, 409, resp.StatusCode, resp.Body)
 			assert.Nil(t, saved, "a refused shape change must not reach the store")
-			assert.Contains(t, resp.Body, "create a new plan")
+			assert.Contains(t, resp.Body, "create a new ladder")
 		})
 	}
 }

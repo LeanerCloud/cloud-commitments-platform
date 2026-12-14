@@ -106,7 +106,7 @@ func (h *Handler) mapPlanUpdateError(err error, op string) error {
 	if ce, ok := IsClientError(err); ok {
 		return ce
 	}
-	return mapCreatePlanStorageError(err, "plan not found", "failed to update plan", "%s: UpdatePurchasePlan failed", op)
+	return mapCreatePlanStorageError(err, "ladder not found", "failed to update ladder", "%s: UpdatePurchasePlan failed", op)
 }
 
 // sameIDSet reports whether a and b hold the same ids, ignoring order, case and
@@ -127,7 +127,7 @@ func (h *Handler) loadPlanForUpdate(ctx context.Context, planID string, expected
 	plan, err := h.config.GetPurchasePlan(ctx, planID)
 	if err != nil {
 		return nil, mapCreatePlanStorageError(err,
-			"plan not found", "failed to load plan",
+			"ladder not found", "failed to load ladder",
 			"updatePlan: GetPurchasePlan failed")
 	}
 	if expectedUpdatedAt != nil && *expectedUpdatedAt != "" {
@@ -136,7 +136,7 @@ func (h *Handler) loadPlanForUpdate(ctx context.Context, planID string, expected
 			return nil, NewClientError(400, "expected_updated_at must be an RFC3339 timestamp")
 		}
 		if !plan.UpdatedAt.Equal(expected) {
-			return nil, NewClientError(409, "plan changed; refresh the plan and try again")
+			return nil, NewClientError(409, "ladder changed; refresh the ladder and try again")
 		}
 	}
 	return plan, nil
@@ -203,7 +203,7 @@ func refuseOmittedRampChange(existingPlan *config.PurchasePlan, req *PlanRequest
 		return nil
 	}
 	return NewClientError(http.StatusConflict,
-		"ramp_schedule was omitted, which means immediate and would replace this plan's "+existingPlan.RampSchedule.Type+
+		"ramp_schedule was omitted, which means immediate and would replace this ladder's "+existingPlan.RampSchedule.Type+
 			" schedule; resend the current ramp_schedule to keep it, or send immediate to change it")
 }
 
@@ -243,8 +243,8 @@ func preserveRampProgress(existingPlan, plan *config.PurchasePlan) error {
 	}
 	if existingPlan.RampSchedule.CurrentStep > 0 {
 		return NewClientError(http.StatusConflict, fmt.Sprintf(
-			"cannot change the ramp schedule of a plan with %d completed step(s); "+
-				"resend the current ramp_schedule to keep it, or create a new plan",
+			"cannot change the ramp schedule of a ladder with %d completed step(s); "+
+				"resend the current ramp_schedule to keep it, or create a new ladder",
 			existingPlan.RampSchedule.CurrentStep))
 	}
 	return nil

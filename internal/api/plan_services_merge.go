@@ -60,8 +60,8 @@ func mergeRequestedServices(existing, requested map[string]config.ServiceConfig,
 		return requested, nil
 	}
 	return nil, NewClientError(400, fmt.Sprintf(
-		"plan has %d services (%s) and the request names %s, which is not one of them; "+
-			"pick one of the plan's services to edit it, or use the plan editor to change the service set",
+		"ladder has %d services (%s) and the request names %s, which is not one of them; "+
+			"pick one of the ladder's services to edit it, or use the ladder editor to change the service set",
 		len(existing), strings.Join(sortedServiceKeys(existing), ", "), reqKey))
 }
 
@@ -83,7 +83,7 @@ func refuseBoundServiceEdit(existing *config.PurchasePlan, requested map[string]
 		return nil
 	}
 	return NewClientError(400,
-		"this plan is bound to selected recommendations; provider, service, term, payment and target_coverage "+
+		"this ladder is bound to selected recommendations; provider, service, term, payment and target_coverage "+
 			"cannot be edited on it, only its name, ramp, accounts and caps")
 }
 

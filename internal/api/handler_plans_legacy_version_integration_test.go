@@ -136,7 +136,7 @@ func TestLegacyVersionB1aRoutedVersion(t *testing.T) {
 			if tc.status != 200 {
 				require.Equal(t, row, b1aRow(t, f), "refusal preserves full persisted row")
 				if tc.status == 409 {
-					require.Contains(t, response.Body, "plan changed; refresh")
+					require.Contains(t, response.Body, "ladder changed; refresh")
 				}
 				return
 			}
@@ -213,7 +213,7 @@ func TestLegacyVersionB1aRoutedConcurrentCompletion(t *testing.T) {
 	field := fmt.Sprintf(`,"expected_updated_at":%q`, before.UpdatedAt.Format(time.RFC3339Nano))
 	response := b1aRoute(t, f.handler, "PUT", "/api/plans/"+f.planID, fmt.Sprintf(b1aUpdate, field))
 	require.Equal(t, 409, response.StatusCode, response.Body)
-	require.Contains(t, response.Body, "plan changed; refresh")
+	require.Contains(t, response.Body, "ladder changed; refresh")
 	require.NotEmpty(t, winner)
 	require.Equal(t, winner, b1aRow(t, f))
 	require.Equal(t, 3, b1aRead(t, f).RampSchedule.CurrentStep)

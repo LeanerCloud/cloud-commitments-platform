@@ -129,7 +129,7 @@ func TestHandler_retryPurchase_EmptyPlanStepMessageHasNoInternalRef(t *testing.T
 	ce, ok := IsClientError(err)
 	require.True(t, ok, "%v", err)
 	assert.Equal(t, 409, ce.code)
-	assert.Contains(t, ce.message, "no recommendations attached")
+	assert.Contains(t, ce.message, "ladder step has no recommendations attached")
 	assert.NotContains(t, ce.message, "#")
 }
 

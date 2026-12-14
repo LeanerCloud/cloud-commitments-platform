@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
@@ -142,16 +143,20 @@ func mapCreatePlanStorageError(err error, notFoundMsg, genericMsg, logFmt string
 		return planNameTakenError(taken)
 	}
 	if errors.Is(err, config.ErrPlanProviderMismatch) {
-		// The text is built by the store from account names the caller has
-		// already been authorized to attach, and is the same text the
-		// PUT /plans/:id/accounts path returns, so it is forwarded as is.
-		return NewClientError(http.StatusBadRequest, err.Error())
+		// The detail text is built by the store from account names the caller
+		// has already been authorized to attach; rewrite the sentinel prefix
+		// so it matches PUT /plans/:id/accounts ("ladder provider mismatch").
+		msg := "ladder provider mismatch"
+		if _, after, ok := strings.Cut(err.Error(), config.ErrPlanProviderMismatch.Error()); ok {
+			msg += after
+		}
+		return NewClientError(http.StatusBadRequest, msg)
 	}
 	if errors.Is(err, config.ErrNotFound) {
 		return NewClientError(http.StatusNotFound, notFoundMsg)
 	}
 	if errors.Is(err, config.ErrPurchasePlanConflict) {
-		return NewClientError(http.StatusConflict, "plan changed; refresh the plan and try again")
+		return NewClientError(http.StatusConflict, "ladder changed; refresh the ladder and try again")
 	}
 	if errors.Is(err, config.ErrEditorReconciliationRequired) {
 		return editorReconciliationError()
@@ -183,7 +188,7 @@ func decodePlanRequest(body string) (*PlanRequest, error) {
 // carrying them would otherwise be dropped silently (#1746).
 func refuseGroupsOnUpdate(req *PlanRequest) error {
 	if len(req.Groups) > 0 {
-		return NewClientErrorWithDetails(400, "groups can only be set when creating a plan",
+		return NewClientErrorWithDetails(400, "groups can only be set when creating a ladder",
 			map[string]any{"code": planGroupsNotSupportedCode})
 	}
 	return nil
@@ -238,7 +243,7 @@ func (h *Handler) createPlan(ctx context.Context, httpReq *events.LambdaFunction
 	// exist and a concurrent create of the same name sees this one.
 	if err := h.config.CreatePurchasePlanWithAccounts(ctx, plan, req.TargetAccounts, planVisibleTo(scope)); err != nil {
 		return nil, mapCreatePlanStorageError(err,
-			"account not found", "failed to create plan",
+			"account not found", "failed to create ladder",
 			"createPlan: CreatePurchasePlanWithAccounts failed (provider=%s service=%s accounts=%d): %v",
 			req.Provider, req.Service, len(req.TargetAccounts), err)
 	}
@@ -271,7 +276,7 @@ func planVisibleTo(scope auth.AccountScope) func(accounts []config.CloudAccount)
 // createPlan would also get past that endpoint.
 func validateTargetAccounts(ids []string) error {
 	if len(ids) == 0 {
-		return NewClientError(400, "target_accounts is required: a plan must be tied to at least one account")
+		return NewClientError(400, "target_accounts is required: a ladder must be tied to at least one account")
 	}
 	for _, aid := range ids {
 		if err := validateUUID(aid); err != nil {
@@ -309,7 +314,7 @@ func (h *Handler) getPlan(ctx context.Context, req *events.LambdaFunctionURLRequ
 	plan, err := h.config.GetPurchasePlan(ctx, planID)
 	if err != nil {
 		return nil, mapCreatePlanStorageError(err,
-			"plan not found", "failed to load plan",
+			"ladder not found", "failed to load ladder",
 			"getPlan: GetPurchasePlan failed")
 	}
 
@@ -339,7 +344,7 @@ func (h *Handler) deletePlan(ctx context.Context, req *events.LambdaFunctionURLR
 	if err := h.config.DeletePurchasePlan(ctx, planID); err != nil {
 		if errors.Is(err, config.ErrManagedPlanLiveExecutions) {
 			return nil, planEditorRefusal(http.StatusConflict, codeManagedPlanLiveExecutions,
-				"this plan still has active or unsettled purchases; cancel or revoke them first")
+				"this ladder still has active or unsettled purchases; cancel or revoke them first")
 		}
 		return nil, err
 	}

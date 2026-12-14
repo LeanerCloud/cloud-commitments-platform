@@ -23,7 +23,7 @@ const codePlanNameTaken = "plan_name_taken"
 // the stored name of the existing plan, which the details id opens.
 func planNameTakenError(taken *config.PlanNameTakenError) error {
 	return NewClientErrorWithDetails(http.StatusConflict,
-		fmt.Sprintf("a plan named %q already exists; open it or choose another name", taken.ExistingName),
+		fmt.Sprintf("a ladder named %q already exists; open it or choose another name", taken.ExistingName),
 		map[string]any{"code": codePlanNameTaken, "existing_plan_id": taken.ExistingID})
 }
 
@@ -34,5 +34,5 @@ func planEditorRefusal(status int, code, msg string) error {
 
 func editorReconciliationError() error {
 	return planEditorRefusal(http.StatusConflict, codeEditorReconciliationRequired,
-		"this plan is managed by the schedule editor; make this change in the editor")
+		"this ladder is managed by the schedule editor; make this change in the editor")
 }

@@ -51,10 +51,10 @@ func (h *Handler) resolveGroup(ctx context.Context, i int, g *PlanGroupRequest, 
 	for _, id := range g.RecommendationIDs {
 		rec, ok := byID[id]
 		if !ok {
-			return nil, NewClientError(400, fmt.Sprintf("groups[%d]: recommendation %q was not found for %s/%s in the plan's accounts", i, id, g.Provider, g.Service))
+			return nil, NewClientError(400, fmt.Sprintf("groups[%d]: recommendation %q was not found for %s/%s in the ladder's accounts", i, id, g.Provider, g.Service))
 		}
 		if !matchesGroup(rec, g, term, payment, allowed) {
-			return nil, NewClientError(400, fmt.Sprintf("groups[%d]: recommendation %q does not match the group's term and payment or the plan's accounts", i, id))
+			return nil, NewClientError(400, fmt.Sprintf("groups[%d]: recommendation %q does not match the group's term and payment or the ladder's accounts", i, id))
 		}
 		recs = append(recs, *rec)
 	}

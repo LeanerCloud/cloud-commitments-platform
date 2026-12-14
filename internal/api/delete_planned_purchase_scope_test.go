@@ -94,7 +94,7 @@ func (f plannedDeleteFixture) requireRefusedBeforeCancel(t *testing.T, err error
 	ce, ok := IsClientError(err)
 	require.True(t, ok, "expected a client error, got %T: %v", err, err)
 	assert.Equal(t, 403, ce.code)
-	assert.Contains(t, err.Error(), "every account on the plan")
+	assert.Contains(t, err.Error(), "every account on the ladder")
 	store := f.store
 	store.AssertNotCalled(t, "TransitionExecutionStatus", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	assert.Zero(t, f.planDisables(), "a refused request must not disable the plan")
