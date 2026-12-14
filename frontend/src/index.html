@@ -8,12 +8,10 @@
          frame-ancestors is intentionally omitted here because browsers ignore
          it in <meta>; it is delivered via the response header from
          internal/server/http.go (container) and internal/server/lambda.go
-         (Lambda Function URL). Invalid mid-hostname wildcards like
-         *.execute-api.*.amazonaws.com are silently dropped by browsers, so
-         connect-src lists only valid single-level wildcard hosts the
-         frontend may contact cross-origin (Azure Container Apps, Cloud Run)
-         in addition to 'self'. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.azurecontainerapps.io https://*.run.app; base-uri 'self'; form-action 'self'">
+         (Lambda Function URL). connect-src is 'self' only: the client calls
+         the same-origin /api (api/client.ts), so a host wildcard would only
+         widen where injected script could exfiltrate. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="description" content="CUDly — Cloud Commitment Optimizer. Discover savings opportunities, plan and automate Reserved Instance / Savings Plan purchases, and manage commitment inventory across AWS, Azure, and GCP.">
     <meta name="theme-color" content="#ffffff">
