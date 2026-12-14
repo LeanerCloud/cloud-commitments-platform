@@ -1,6 +1,9 @@
 package api
 
 import (
+	"cmp"
+	"math"
+	"slices"
 	"strings"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/common"
@@ -102,4 +105,202 @@ func riNetPoolKey(rec *config.RecommendationRecord) (riNetPool, bool) {
 		return riNetPool{}, false
 	}
 	return riNetPool{Account: account, Region: rec.Region, Family: family}, true
+}
+
+// Reasons a Savings Plan rec carries no net figure.
+const (
+	netReasonNoCoveredFigure = "no_covered_figure"
+	netReasonZeroCovered     = "zero_covered"
+	netReasonFilteredScope   = "filtered_scope"
+)
+
+// netResult is the netting outcome of one rec. Net is nil, with Reason set for
+// a rec netting applies to, when the rec could not be netted. A rec netting
+// does not apply to (a reservation, another plan type) is the zero value.
+type netResult struct {
+	Net    *float64
+	Reason string
+}
+
+// netRecommendations nets the EC2 reservations' covered usage out of the
+// Savings Plan recs in recs and returns one result per rec, in order. recs must
+// be the whole set the response returns, not one page, or the pools shrink.
+//
+// A group's term and payment variants are alternatives, so the group draws its
+// pool once, sized by its max-savings variant. Billing applies a reservation
+// before a plan and an instance plan before a Compute plan; the Compute order
+// is an assumption. A group missing a covered figure on any variant, or fed by
+// a reservation cell with none, is unnetted as a whole, so a group never shows
+// a mix of net and gross. A reservation's term and payment variants are
+// alternatives too: each cell counts once, through its max-savings variant.
+func netRecommendations(recs []config.RecommendationRecord) []netResult {
+	results := make([]netResult, len(recs))
+	groups := map[spNetGroup][]int{}
+	var riIdx []int
+	for i := range recs {
+		key, isPlan := spNetGroupKey(&recs[i])
+		if isPlan {
+			groups[key] = append(groups[key], i)
+		} else {
+			riIdx = append(riIdx, i)
+		}
+	}
+	pools := buildNetPools(recs, riIdx)
+
+	for _, planType := range []string{netPlanEC2Instance, netPlanCompute} {
+		for _, key := range sortedNetGroups(groups, planType) {
+			if pools.incomplete(key) {
+				for _, i := range groups[key] {
+					results[i] = netResult{Reason: netReasonNoCoveredFigure}
+				}
+				continue
+			}
+			consumed := netGroup(recs, groups[key], pools.available(key), results)
+			if key.PlanType == netPlanEC2Instance {
+				pools.covered[riNetPool{Account: key.Account, Region: key.Region, Family: key.Family}] -= consumed
+			}
+		}
+	}
+	return results
+}
+
+// riNetCell is one EC2 reservation recommendation: its term and payment
+// variants share the cell and are alternatives, not additive. It carries the
+// fields that tell real separate recommendations apart and is deliberately not
+// recCellKey or the frontend cellKey.
+type riNetCell struct {
+	Pool         riNetPool
+	ResourceType string
+	Platform     string
+	Tenancy      string
+	Zone         string
+}
+
+// netPools is the covered usage of the account's EC2 reservations per pool.
+// A pool is incomplete when any reservation cell feeding it has no positive
+// covered figure (rows collected before the field existed): netting against a
+// half-filled pool would give a misleading number.
+type netPools struct {
+	covered       map[riNetPool]float64
+	missingFigure map[riNetPool]bool
+}
+
+// buildNetPools counts each reservation cell once, through its max-savings
+// variant (ties: lowest ID), the same representative rule as a plan group.
+func buildNetPools(recs []config.RecommendationRecord, riIdx []int) netPools {
+	reps := map[riNetCell]int{}
+	unreadable := map[riNetPool]bool{}
+	for _, i := range riIdx {
+		pool, ok := riNetPoolKey(&recs[i])
+		if !ok {
+			continue
+		}
+		identity, err := recs[i].ComputeIdentity()
+		if err != nil {
+			unreadable[pool] = true
+			continue
+		}
+		cell := riNetCell{Pool: pool, ResourceType: recs[i].ResourceType, Platform: identity.Platform, Tenancy: identity.Tenancy, Zone: recs[i].AvailabilityZone}
+		if cur, seen := reps[cell]; !seen || netBetterVariant(&recs[i], &recs[cur]) {
+			reps[cell] = i
+		}
+	}
+	pools := netPools{covered: map[riNetPool]float64{}, missingFigure: unreadable}
+	for cell, i := range reps {
+		if c := recs[i].CoveredOnDemandCost; netFigureUsable(c) {
+			pools.covered[cell.Pool] += *c
+		} else {
+			pools.missingFigure[cell.Pool] = true
+		}
+	}
+	return pools
+}
+
+// netFigureUsable: a covered figure is present, positive and finite (no NaN or Inf).
+func netFigureUsable(c *float64) bool {
+	return c != nil && *c > 0 && !math.IsInf(*c, 0)
+}
+
+// netBetterVariant: a beats b as representative on more savings, ties to the lowest ID.
+func netBetterVariant(a, b *config.RecommendationRecord) bool {
+	return a.Savings > b.Savings || a.Savings == b.Savings && a.ID < b.ID
+}
+
+// incomplete reports whether a reservation that could feed the group has no
+// covered figure: its family and region for an instance plan, any pool of the
+// account for Compute.
+func (p netPools) incomplete(key spNetGroup) bool {
+	if key.PlanType == netPlanEC2Instance {
+		return p.missingFigure[riNetPool{Account: key.Account, Region: key.Region, Family: key.Family}]
+	}
+	for pool := range p.missingFigure {
+		if pool.Account == key.Account {
+			return true
+		}
+	}
+	return false
+}
+
+// available is the covered usage a group may still draw: its family and
+// region pool for an instance plan, the account's whole remainder for Compute.
+func (p netPools) available(key spNetGroup) float64 {
+	if key.PlanType == netPlanEC2Instance {
+		return p.covered[riNetPool{Account: key.Account, Region: key.Region, Family: key.Family}]
+	}
+	var total float64
+	for pool, covered := range p.covered {
+		if pool.Account == key.Account {
+			total += covered
+		}
+	}
+	return total
+}
+
+// netGroup writes the results of one alternative group and returns how much of
+// the pool the group consumed (zero for an unnettable group).
+func netGroup(recs []config.RecommendationRecord, members []int, avail float64, results []netResult) float64 {
+	if reason := netGroupReason(recs, members); reason != "" {
+		for _, i := range members {
+			results[i] = netResult{Reason: reason}
+		}
+		return 0
+	}
+	rep := members[0]
+	for _, i := range members {
+		covered := *recs[i].CoveredOnDemandCost
+		results[i] = netResult{Net: cents(min(recs[i].Savings, recs[i].Savings*max(0, covered-avail)/covered))}
+		if netBetterVariant(&recs[i], &recs[rep]) {
+			rep = i
+		}
+	}
+	return min(avail, *recs[rep].CoveredOnDemandCost)
+}
+
+// netGroupReason is why a group cannot be netted, or "" when every variant has
+// a positive covered figure. A missing figure outranks a zero one.
+func netGroupReason(recs []config.RecommendationRecord, members []int) string {
+	reason := ""
+	for _, i := range members {
+		switch c := recs[i].CoveredOnDemandCost; {
+		case c == nil:
+			return netReasonNoCoveredFigure
+		case !netFigureUsable(c):
+			reason = netReasonZeroCovered
+		}
+	}
+	return reason
+}
+
+// sortedNetGroups lists the groups of one plan type in a stable order.
+func sortedNetGroups(groups map[spNetGroup][]int, planType string) []spNetGroup {
+	var keys []spNetGroup
+	for key := range groups {
+		if key.PlanType == planType {
+			keys = append(keys, key)
+		}
+	}
+	slices.SortFunc(keys, func(a, b spNetGroup) int {
+		return cmp.Or(cmp.Compare(a.Account, b.Account), cmp.Compare(a.Family, b.Family), cmp.Compare(a.Region, b.Region))
+	})
+	return keys
 }
