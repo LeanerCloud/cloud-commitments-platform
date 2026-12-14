@@ -1,14 +1,27 @@
 
 
+function isTokenPair(pair: string): boolean {
+  const raw = pair.split('=')[0]!;
+  try {
+    return decodeURIComponent(raw) === 'token';
+  } catch {
+    return raw === 'token';
+  }
+}
+
+// Drops every `token` pair, keeping the others byte-for-byte and in order.
+function withoutToken(body: string): string {
+  return body.split('&').filter(pair => !isTokenPair(pair)).join('&');
+}
+
 // The page URL for the mail body. An approval deep link carries its action
-// token in the fragment, so drop that param (and only that) before sharing.
+// token in the fragment (or the query, in already-sent mail): drop that param
+// (and only that) before sharing.
 function feedbackUrl(): string {
   const { origin, pathname, search, hash } = window.location;
-  const params = new URLSearchParams(hash.replace(/^#/, ''));
-  if (!params.has('token')) return window.location.href;
-  params.delete('token');
-  const rest = params.toString();
-  return `${origin}${pathname}${search}${rest ? `#${rest}` : ''}`;
+  const query = withoutToken(search.replace(/^\?/, ''));
+  const frag = withoutToken(hash.replace(/^#/, ''));
+  return `${origin}${pathname}${query ? `?${query}` : ''}${frag ? `#${frag}` : ''}`;
 }
 
 /**

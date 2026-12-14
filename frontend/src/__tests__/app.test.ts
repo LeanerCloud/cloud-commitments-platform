@@ -294,12 +294,25 @@ describe('App Module', () => {
         ['#details', '/purchases/approve/e1#details'],
         ['#token=abc', '/purchases/approve/e1'],
         ['#section=x&token=abc', '/purchases/approve/e1#section=x'],
+        ['?token=abc', '/purchases/approve/e1'],
+        ['?a=1&token=abc&b=2', '/purchases/approve/e1?a=1&b=2'],
+        ['?token=abc#details', '/purchases/approve/e1#details'],
+        ['?%74oken=abc&x=1', '/purchases/approve/e1?x=1'],
+        ['?token=abc&token=&token', '/purchases/approve/e1'],
+        ['?filter=a%26b%2Bc#details', '/purchases/approve/e1?filter=a%26b%2Bc#details'],
+        // Only the exact lowercase key `token` is the approval secret (purchases-deeplink.ts).
+        ['?to+ken=x', '/purchases/approve/e1?to+ken=x'],
+        ['?q=a+b&token=x&r=c+d', '/purchases/approve/e1?q=a+b&r=c+d'],
+        ['?%E0%A4=a&token=x', '/purchases/approve/e1?%E0%A4=a'],
+        ['?token=a&%E0%A4', '/purchases/approve/e1?%E0%A4'],
+        ['#%E0%A4&token=x', '/purchases/approve/e1#%E0%A4'],
+        ['?csrf_token=1&tokenizer=1&TOKEN=x', '/purchases/approve/e1?csrf_token=1&tokenizer=1&TOKEN=x'],
       ])('fragment %s is shared as %s', (hash, expected) => {
         window.history.pushState(null, '', `/purchases/approve/e1${hash}`);
         link.click();
         const body = new URLSearchParams(link.href.split('?')[1]).get('body') ?? '';
         expect(body).toContain(`- URL: ${window.location.origin}${expected}\n`);
-        if (hash.includes('token')) expect(body).not.toContain('abc');
+        if (hash.includes('abc')) expect(body).not.toContain('abc');
       });
 
       test.each(['focus', 'contextmenu'])('refreshes context on %s for link inspection', event => {
