@@ -52,9 +52,10 @@ export function normalizeStatus(p: HistoryPurchase): string {
 // (internal/api/handler_history.go) deliberately keeps 'scheduled' rows in
 // history so the inline Revoke button stays reachable, but the provider
 // call for a delayed purchase has not fired yet -- it is exactly as
-// unfinished as 'approved'/'running'/'paused'.
+// unfinished as 'approved'/'running'/'paused'. 'revocation_requested' is a
+// revocation in progress, so it counts as pending too.
 export function isInFlightStatus(s: string): boolean {
-  return s === 'approved' || s === 'running' || s === 'paused' || s === 'scheduled';
+  return s === 'approved' || s === 'running' || s === 'paused' || s === 'scheduled' || s === 'revocation_requested';
 }
 
 // historyDisplayStatus folds the purchase lifecycle onto the statuses the
@@ -94,8 +95,11 @@ function historyDisplayStatus(status: string): string {
     case 'failed':
     case 'expired':
       return normalized;
-    default:
+    case 'completed':
       return 'completed';
+    default:
+      // Unknown status: pass it through so statusTone mutes it, never green.
+      return normalized;
   }
 }
 
@@ -122,7 +126,7 @@ export function buildStatusChipRowHTML(purchases: HistoryPurchase[], active: Sta
     else if (s === 'canceled' || s === 'cancelled') counts.cancelled++;
     else if (s === 'failed') counts.failed++;
     else if (s === 'expired') counts.expired++;
-    else counts.completed++;
+    else if (s === 'completed' || s === 'partially_completed') counts.completed++;
   }
   // Only render Failed / Expired / Cancelled chips when there's something in
   // them — keeps the row uncluttered on healthy deployments that have never
