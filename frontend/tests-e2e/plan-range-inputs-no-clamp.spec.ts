@@ -4,7 +4,7 @@ import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 // Issue #1534: Save blurs the field first, so a blur clamp saved a value the user never typed.
 // Out-of-range ramp and notification values must stay as typed and be refused on Save
 // (the browser's own range validation blocks the submit; savePlan's toast is the backstop).
-test('Create ladder keeps out-of-range ramp and notify values and refuses them on Save', async ({ page }) => {
+test('New ladder keeps out-of-range ramp and notify values and refuses them on Save', async ({ page }) => {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
     ? route.fallback() : route.abort());
   await seedAuth(page);

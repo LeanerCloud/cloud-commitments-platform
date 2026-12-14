@@ -98,7 +98,7 @@ export function openLadderEventEditor(event: LadderEvent, run: LadderRun, siblin
     } catch (err) {
       const conflict = (err as ApiError).status === 409;
       reload.hidden = !conflict;
-      error.textContent = `${err instanceof Error ? err.message : 'Save failed'}. Your draft is retained.${conflict ? ' The plan changed; reload it to edit the current values.' : ''}`;
+      error.textContent = `${err instanceof Error ? err.message : 'Save failed'}. Your draft is retained.${conflict ? ' The ladder changed; reload it to edit the current values.' : ''}`;
     } finally {
       pending = false;
       form.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input,button').forEach(input => { input.disabled = false; });

@@ -93,7 +93,7 @@ function mountPlanModalDOM(): HTMLButtonElement {
 
   const h2 = document.createElement('h2');
   h2.id = 'plan-modal-title';
-  h2.textContent = 'Create ladder';
+  h2.textContent = 'New ladder';
   content.appendChild(h2);
 
   const form = document.createElement('form');

@@ -32,7 +32,7 @@ async function openCreateForm(page: Page, posts: unknown[]) {
 
 const labels: Record<string, string> = { custom: 'Custom', 'weekly-25pct': 'Weekly 25%', immediate: 'Immediate' };
 for (const path of [['custom', 'immediate'], ['weekly-25pct', 'immediate']]) {
-  test(`Create ladder saves the Immediate ramp after ${path[0]}`, async ({ page }) => {
+  test(`New ladder saves the Immediate ramp after ${path[0]}`, async ({ page }) => {
     const posts: unknown[] = [];
     const modal = await openCreateForm(page, posts);
     await modal.locator('.ramp-option').filter({ hasText: labels[path[0]!]! }).click();

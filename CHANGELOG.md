@@ -108,6 +108,10 @@ are the full record until the next release.
 
 - The Plans page is now called Laddering in the UI; URLs, the API and
   permission names are unchanged.
+- Laddering wording: the create dialog is titled "New ladder", the Settings
+  link to the automatic laddering section is "Auto-laddering", the bulk action
+  reads "Ladder N selected", and ladder API error messages say "ladder"
+  instead of "plan". Routes, JSON fields and permission names are unchanged.
 
 - New ladders now start with Auto-Purchase ticked for users who can
   execute purchases; users without that permission still start with it

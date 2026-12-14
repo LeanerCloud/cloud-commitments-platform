@@ -173,7 +173,7 @@ test('a 409 offers reload, which discards the draft, reloads and refocuses the p
   document.querySelector<HTMLFormElement>('.ladder-event-editor form')!.dispatchEvent(new Event('submit', { cancelable: true }));
   await flush();
   expect(reload.hidden).toBe(false);
-  expect(document.getElementById('ladder-event-error')!.textContent).toContain('reload it');
+  expect(document.getElementById('ladder-event-error')!.textContent).toContain('The ladder changed; reload it');
   reload.click();
   await flush();
   expect(document.querySelector('.ladder-event-editor')).toBeNull();
