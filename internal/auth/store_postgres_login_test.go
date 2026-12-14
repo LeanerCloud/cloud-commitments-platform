@@ -35,3 +35,16 @@ func TestPostgresStore_LoginBookkeepingErrors(t *testing.T) {
 		}
 	}
 }
+
+// An elapsed lockout window must restart the failure count (review P2-5).
+func TestPostgresStore_RecordFailedLogin_RestartsCountAfterLockoutExpiry(t *testing.T) {
+	db := new(MockDBConnection)
+	store := NewPostgresStore(db)
+	var query string
+	db.On("Exec", mock.Anything, mock.AnythingOfType("string"), mock.Anything).
+		Run(func(args mock.Arguments) { query = args.String(1) }).
+		Return(pgconn.NewCommandTag("UPDATE 1"), nil).Once()
+
+	require.NoError(t, store.RecordFailedLogin(context.Background(), "u1"))
+	assert.Regexp(t, `locked_until <= NOW\(\)\s+THEN 1 ELSE failed_login_attempts \+ 1`, query)
+}

@@ -193,6 +193,9 @@ are the full record until the next release.
 
 ### Fixed
 
+- After a lockout expires the failed-login counter restarts, so one bad
+  request per lockout window no longer keeps an account locked; an attacker
+  gets up to MaxFailedLoginAttempts guesses per window.
 - The Home dashboard coverage tile is now labelled "Savings Coverage" with a
   tooltip: it is committed savings over committed plus potential savings, not
   Cost Explorer usage-hours coverage.
@@ -221,8 +224,8 @@ are the full record until the next release.
   the login lockout: after 5 the account is locked for 15 minutes and these
   routes answer 429 even for the correct password. The MFA setup and disable
   password checks count the same way. A correct password does not clear the
-  count; a successful login does. The lock lifts after 15 minutes, but the
-  next wrong attempt locks again. Before, a stolen
+  count; a successful login does. The lock lifts after 15 minutes and the
+  count then restarts (see Fixed). Before, a stolen
   session could guess the password on the profile route without limit.
 - The $10M purchase sanity cap now applies to the total commitment (upfront
   plus recurring cost over the term). It used to check upfront cost only, so a

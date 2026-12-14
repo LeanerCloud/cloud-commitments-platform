@@ -208,10 +208,10 @@ func (s *Service) getUserAndValidateStatus(ctx context.Context, email string) (*
 	// NOTE: when LockedUntil is set but the window has already expired, the user falls
 	// through here with FailedLoginAttempts and LockedUntil still set in memory.
 	// These fields are cleared in completeSuccessfulLogin after a successful password
-	// check. If the password check fails, recordFailedLogin re-locks the account
-	// correctly. This two-site invariant is intentional: clearing stale lock state
-	// here would require an extra store write on every login attempt for a
-	// previously-locked user, with no security benefit.
+	// check. If the password check fails, RecordFailedLogin restarts the count at 1
+	// and does not re-lock: the counter decays once a lockout expires. Clearing
+	// stale lock state here would need an extra store write on every login
+	// attempt for a previously-locked user, with no security benefit.
 
 	return user, nil
 }
