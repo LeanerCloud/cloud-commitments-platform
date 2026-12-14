@@ -59,7 +59,7 @@ Terraform handles Docker image build/push (via the build module, with the fronte
 
 - Docker with buildx support
 - Terraform >= 1.10.0
-- Go 1.26.11+
+- Go 1.26.12+
 - Cloud CLI configured: `aws`, `az`, or `gcloud`
 - PostgreSQL 15 or later. The migrations use PostgreSQL 15 features
   (`UNIQUE NULLS NOT DISTINCT`), so each environment's version input rejects
