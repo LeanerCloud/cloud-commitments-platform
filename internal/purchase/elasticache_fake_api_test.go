@@ -86,8 +86,15 @@ func (f *fakeElastiCacheAPI) purchases() []*awsec.PurchaseReservedCacheNodesOffe
 
 const ecRegion = "us-east-1"
 
-func newFakeElastiCacheClient(api *fakeElastiCacheAPI) *elasticache.Client {
-	client := elasticache.NewClient(aws.Config{Region: ecRegion})
+// newFakeElastiCacheClient builds a client for ecRegion, or for region when
+// given: the library refuses a purchase whose rec.Region differs from the
+// client region.
+func newFakeElastiCacheClient(api *fakeElastiCacheAPI, region ...string) *elasticache.Client {
+	r := ecRegion
+	if len(region) > 0 {
+		r = region[0]
+	}
+	client := elasticache.NewClient(aws.Config{Region: r})
 	client.SetElastiCacheAPI(api)
 	return client
 }

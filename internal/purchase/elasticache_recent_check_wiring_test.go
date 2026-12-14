@@ -54,7 +54,7 @@ func runECExecutionWithBudgets(t *testing.T, api *fakeElastiCacheAPI, budgets pu
 		if region != ecRegion {
 			regionAPI = &fakeElastiCacheAPI{}
 		}
-		prov.On("GetServiceClient", mock.Anything, common.ServiceElastiCache, region).Return(provider.ServiceClient(newFakeElastiCacheClient(regionAPI)), nil)
+		prov.On("GetServiceClient", mock.Anything, common.ServiceElastiCache, region).Return(provider.ServiceClient(newFakeElastiCacheClient(regionAPI, region)), nil)
 	}
 	for i := range recs {
 		recs[i].ID = fmt.Sprintf("rec-1863-%d", i)
