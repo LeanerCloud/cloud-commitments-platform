@@ -241,6 +241,8 @@ func (s *Service) verifyPasswordAndMFA(ctx context.Context, user *User, req Logi
 	// Both branches return the same message as the "user not found" path so the
 	// full login failure surface is uniform (issue #416).
 	if user.PasswordHash == "" {
+		// Same cost as a wrong password, so timing does not reveal the account has no password.
+		s.verifyPassword(req.Password, s.dummyHashForCompare())
 		return errors.New(genericLoginError) //nolint:staticcheck // ST1005: user-facing message; capitalization intentional and asserted by tests
 	}
 
