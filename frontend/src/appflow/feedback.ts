@@ -1,5 +1,16 @@
 
 
+// The page URL for the mail body. An approval deep link carries its action
+// token in the fragment, so drop that param (and only that) before sharing.
+function feedbackUrl(): string {
+  const { origin, pathname, search, hash } = window.location;
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  if (!params.has('token')) return window.location.href;
+  params.delete('token');
+  const rest = params.toString();
+  return `${origin}${pathname}${search}${rest ? `#${rest}` : ''}`;
+}
+
 /**
  * Setup feedback mailto link with template
  */
@@ -51,7 +62,7 @@ Please attach any relevant screenshots to this email.
 ## Environment
 
 - Browser: ${navigator.userAgent}
-- URL: ${window.location.origin}${window.location.pathname}${window.location.search}
+- URL: ${feedbackUrl()}
 - Date: ${new Date().toISOString()}
 
 
