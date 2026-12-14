@@ -10,6 +10,7 @@ import { openArcheraOfferModal } from '../archera';
 import { describeDuplicateSubmit, setExecutePurchaseSubmitting } from './shared';
 import { handleFanOutExecute } from './fanout';
 import { parseCapacityPercent, readCapacityPercent } from '../recsflow/bulkPrefs';
+import { withoutNetSavings } from '../recsflow/headline';
 
 export { parseCapacityPercent };
 /**
@@ -124,7 +125,7 @@ export async function handleExecutePurchase(): Promise<void> {
   // RDS/Cache recs reach the backend with the correct ServiceDetails payload
   // instead of falling back to Linux/regional/default (issue #597).
   const apiRecs: api.Recommendation[] = recsWithPayment.map((r) => ({
-    ...r,
+    ...withoutNetSavings(r),
     monthly_cost: r.monthly_cost ?? null,
     payment: r.payment,
     selected: true,

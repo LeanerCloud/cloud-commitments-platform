@@ -10,6 +10,7 @@ import { dashboardState } from './dashboardState';
 import { SAVINGS_BY_SERVICE_MAX, segmentGap, SERVICE_CHART_COMPACT_PX, SERVICE_CHART_ROW_PX, SERVICE_CHART_CHROME_PX, SAVINGS_UNSCALED_NOTE, SAVINGS_BY_SERVICE_TABLE_ID, savingsLayerColors } from './chartShared';
 import { watchTheme } from './themeWatch';
 import { computeServiceStatsFromRecs } from './serviceStats';
+import { headlineRecs } from '../recsflow/headline';
 
 const LEGEND_HOST_ID = 'savings-by-service-legend';
 const LEGEND_STORAGE_KEY = 'cudly.legend.home-savings-by-service';
@@ -51,7 +52,8 @@ export function renderSavingsByService(
   if (!canvas) return;
   dashboardState.lastSavingsByServiceArgs = [recs, byService, filterDesc];
 
-  const stats = computeServiceStatsFromRecs(recs);
+  // H5: same net-where-derived figures as the Home headline tile.
+  const stats = computeServiceStatsFromRecs(headlineRecs(recs));
   const heading = section?.querySelector('h3');
   const note = document.getElementById('savings-by-service-note');
 

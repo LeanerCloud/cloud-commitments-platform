@@ -72,6 +72,22 @@ describe('handleExecutePurchase — single-record path', () => {
     expect((api.executePurchase as jest.Mock).mock.calls[0]![1]).toBe(50);
   });
 
+  test('H5: the derived net_savings fields never go back in the request body', async () => {
+    (recs.getPurchaseModalRecommendations as jest.Mock).mockReturnValue([
+      { ...buildMinimalRec(), net_savings: 5, net_savings_reason: 'zero_covered' },
+    ]);
+    (api.executePurchase as jest.Mock).mockResolvedValue({ execution_id: 'e', status: 'queued', email_sent: true });
+    const btn = setup();
+    btn.click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const sent = (api.executePurchase as jest.Mock).mock.calls[0]![0] as Array<Record<string, unknown>>;
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toHaveProperty('net_savings');
+    expect(sent[0]).not.toHaveProperty('net_savings_reason');
+    expect(sent[0]).toHaveProperty('savings', 20);
+  });
+
   test('Finding 1 — without approval_recipient: toast falls back to generic copy', async () => {
     (api.executePurchase as jest.Mock).mockResolvedValue({
       execution_id: 'exec-2',

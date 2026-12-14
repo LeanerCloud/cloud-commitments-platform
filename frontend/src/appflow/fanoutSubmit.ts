@@ -7,6 +7,7 @@ import { formatPaymentAdjustmentNotice } from '../commitmentOptions';
 import { openArcheraOfferModal } from '../archera';
 import { showFanOutRetry, purchaseModalReplaced, type FanOutBucketOutcome } from '../fanout-retry';
 import { duplicateState, describeDuplicateSubmit } from './shared';
+import { withoutNetSavings } from '../recsflow/headline';
 
 /**
  * fanOutBucketLabel renders a short human identifier for a fan-out bucket so a
@@ -67,7 +68,7 @@ export async function submitFanOutBuckets(buckets: FanOutBucket[]): Promise<void
   const promises = buckets.map((b) =>
     api.executePurchase(
       b.recs.map((r) => ({
-        ...r,
+        ...withoutNetSavings(r),
         monthly_cost: r.monthly_cost ?? null,
         payment: b.payment,
         selected: true,

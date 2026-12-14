@@ -65,6 +65,10 @@ export interface LocalRecommendation {
   details?: unknown;
   region: string;
   count: number;
+  // H5: derived per list response by the backend (see api Recommendation);
+  // read only by the headline tiles via recsflow/headline. `savings` stays gross.
+  net_savings?: number | null;
+  net_savings_reason?: import('./api/types-dashboard-recs').NetSavingsReason;
   // recommended_count is the pre-scaling count this rec carried before the
   // bulk-purchase Capacity % slider scaled it down. Stamped onto the scaled
   // copy at purchase-submit time so the backend can verify capacity_percent
