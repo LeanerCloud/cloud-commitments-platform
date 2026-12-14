@@ -16,6 +16,9 @@ const (
 	spMaxDecimalPls = 5
 )
 
+// spPrecisionUnits is 10^spMaxDecimalPls: one whole unit per plan-precision step.
+var spPrecisionUnits = math.Pow10(spMaxDecimalPls)
+
 // spRawRangeError refuses the raw amount, before truncation, the way the AWS
 // provider's spcommitment.Normalize does (that package is internal to the
 // provider module, so the rule is mirrored here).
