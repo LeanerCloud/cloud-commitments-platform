@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
+	"github.com/LeanerCloud/cloud-commitments-platform/internal/redact"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -39,7 +40,7 @@ func ensureAdminUser(ctx context.Context, pool *pgxpool.Pool, email, password st
 		return ensureAdminUserWithPassword(ctx, pool, email, password)
 	}
 
-	logging.Infof("Ensuring admin user exists: %s (user will need to reset password to login)", email)
+	logging.Infof("Ensuring admin user exists: %s (user will need to reset password to login)", redact.Email(email))
 
 	// Create admin user with no password - account is inactive until password is set via reset flow.
 	// Use ON CONFLICT to prevent race conditions when multiple instances run migrations.
@@ -60,9 +61,9 @@ func ensureAdminUser(ctx context.Context, pool *pgxpool.Pool, email, password st
 	}
 
 	if result.RowsAffected() > 0 {
-		logging.Infof("Admin user created: %s (password not set - user must reset)", email)
+		logging.Infof("Admin user created: %s (password not set - user must reset)", redact.Email(email))
 	} else {
-		logging.Infof("Admin user already exists: %s", email)
+		logging.Infof("Admin user already exists: %s", redact.Email(email))
 	}
 
 	// Idempotent backfill + invariant check on the bootstrap admin row
@@ -87,7 +88,7 @@ func ensureAdminUser(ctx context.Context, pool *pgxpool.Pool, email, password st
 // Note: the `role` column was dropped by migration 000057; this INSERT
 // intentionally omits it (issue #945).
 func ensureAdminUserWithPassword(ctx context.Context, pool *pgxpool.Pool, email, password string) error {
-	logging.Infof("Ensuring admin user exists with password: %s", email)
+	logging.Infof("Ensuring admin user exists with password: %s", redact.Email(email))
 
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
 	if err != nil {
@@ -115,9 +116,9 @@ func ensureAdminUserWithPassword(ctx context.Context, pool *pgxpool.Pool, email,
 	}
 
 	if result.RowsAffected() > 0 {
-		logging.Infof("Admin user created/activated: %s", email)
+		logging.Infof("Admin user created/activated: %s", redact.Email(email))
 	} else {
-		logging.Infof("Admin user already has a password set: %s (skipping)", email)
+		logging.Infof("Admin user already has a password set: %s (skipping)", redact.Email(email))
 	}
 
 	// Idempotent backfill + invariant check on the bootstrap admin row
@@ -186,7 +187,7 @@ func assignAdminGroupAndWarn(ctx context.Context, pool *pgxpool.Pool, groupID, a
 		return fmt.Errorf("failed to check admin group_ids invariant: %w", err)
 	}
 	if remaining > 0 {
-		logging.Warnf("bootstrap admin %s has empty group_ids and the Administrators group could not be assigned. Permissions may not work as expected. Check that migration 000024_seed_default_groups has run successfully.", adminEmail)
+		logging.Warnf("bootstrap admin %s has empty group_ids and the Administrators group could not be assigned. Permissions may not work as expected. Check that migration 000024_seed_default_groups has run successfully.", redact.Email(adminEmail))
 	}
 	return nil
 }
