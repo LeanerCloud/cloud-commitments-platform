@@ -9,6 +9,7 @@ import { columnLabel } from './columnDefs';
 import { categoricalDisplayLabel } from './cellValues';
 import { groupRecsByCell } from './groups';
 import { headlineSavings } from './headline';
+import { SAVINGS_UNSCALED_NOTE } from '../dashboardflow/chartShared';
 
 /**
  * #180: the savings card's scope line, or null when the card covers every
@@ -129,7 +130,8 @@ export function renderRecommendationsSummary(
     { kpi: 'payback', title: paybackLabel, value: paybackText },
   ]);
   const savingsTile = container.querySelector<HTMLElement>('[data-kpi="savings"]');
-  if (savingsTile && headline?.note) savingsTile.title = headline.note;
+  // Same tooltip text as Home's savings tile (#180): both sums are unscaled by the coverage cap.
+  if (savingsTile) savingsTile.title = headline?.note ? `${headline.note} ${SAVINGS_UNSCALED_NOTE}` : SAVINGS_UNSCALED_NOTE;
   const scopeDetail = container.querySelector<HTMLElement>('[data-kpi="savings"] .kpi-tile-detail');
   if (scopeDetail) scopeDetail.dataset['testid'] = 'savings-scope';
 }

@@ -46,12 +46,13 @@ test('whole loaded set, no selection: net label, value and tooltip', () => {
   expect(t.querySelector('.kpi-tile-value')!.textContent).toBe('$800');
   expect(t.title).toContain('Gross: $1,200');
   expect(t.title).toContain('Estimate; unverified against live Cost Explorer.');
+  expect(t.title).toMatch(/Unscaled by the coverage cap/);
 });
 
-test('rows hidden client-side: gross, plain label, no tooltip', () => {
+test('rows hidden client-side: gross, plain label, only the unscaled note', () => {
   const t = renderOpp([NETTED[0]!], NETTED.length);
   expect(text(t)).toBe('Potential Monthly Savings|$1,000');
-  expect(t.title).toBe('');
+  expect(t.title).toBe("Unscaled by the coverage cap: sums each cell's known-savings variants.");
 });
 
 test('a selection switches the card to the gross selected figure', () => {

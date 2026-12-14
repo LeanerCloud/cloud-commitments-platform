@@ -40,12 +40,15 @@ test('Home and Opportunities show the same net tile with the gross figure in the
   await expect(homeTile(page).locator('h3')).toHaveText('Potential Monthly Savings (net of RI overlap)');
   await expect(homeTile(page).locator('.kpi-tile-value')).toHaveText('$800');
   await expect(homeTile(page)).toHaveAttribute('title', /Gross: \$1,200/);
+  const homeTitle = await homeTile(page).getAttribute('title');
 
   await page.goto('/opportunities');
   await expect(oppTile(page).locator('h3')).toHaveText('Potential Monthly Savings (net of RI overlap)');
   await expect(oppTile(page).locator('.kpi-tile-value')).toHaveText('$800');
   await expect(oppTile(page)).toHaveAttribute('title', /Gross: \$1,200/);
   await expect(oppTile(page)).toHaveAttribute('title', /unverified against live Cost Explorer/);
+  await expect(oppTile(page)).toHaveAttribute('title', homeTitle ?? '');
+  expect(homeTitle).toMatch(/Unscaled by the coverage cap/);
 });
 
 test('a net_savings_reason keeps the gross sum and says it was not netted', async ({ page }) => {
