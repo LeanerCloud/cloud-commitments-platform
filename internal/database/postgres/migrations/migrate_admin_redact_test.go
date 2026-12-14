@@ -15,7 +15,7 @@ import (
 // The bootstrap logs must not carry the admin address in clear (review P2-7).
 func TestEnsureAdminUser_LogsRedactEmail(t *testing.T) {
 	const email = "root.admin@example.com"
-	pool, err := pgxpool.New(context.Background(), "postgres://u:p@127.0.0.1:1/db?connect_timeout=1")
+	pool, err := pgxpool.New(context.Background(), "host=127.0.0.1 port=1 dbname=db user=u connect_timeout=1")
 	require.NoError(t, err)
 	defer pool.Close()
 
