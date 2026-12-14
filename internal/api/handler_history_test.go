@@ -1411,6 +1411,14 @@ func TestParseHistoryDateRange(t *testing.T) {
 		assert.Equal(t, 15, e.Day())
 		assert.Equal(t, 23, e.Hour())
 	})
+
+	t.Run("end keeps rows in the last second of the day", func(t *testing.T) {
+		_, e, _, err := parseHistoryDateRange("2024-01-01", "2024-01-15")
+		require.NoError(t, err)
+		lastSecond := time.Date(2024, 1, 15, 23, 59, 59, 500_000_000, time.UTC)
+		assert.False(t, lastSecond.After(e), "a row at 23:59:59.5 must be inside the range")
+		assert.True(t, e.Before(time.Date(2024, 1, 16, 0, 0, 0, 0, time.UTC)))
+	})
 }
 
 // TestHandler_getHistory_CreatedByUserEmailResolved verifies that when a

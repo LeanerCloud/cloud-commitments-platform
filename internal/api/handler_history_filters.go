@@ -204,7 +204,8 @@ func parseHistoryDateBounds(startStr, endStr string) (time.Time, time.Time, erro
 		}
 		// Make end inclusive of the requested day (frontend semantics: a
 		// user picking 2024-01-31 expects rows from that day to render).
-		end = e.Add(24*time.Hour - time.Second)
+		// A microsecond (PostgreSQL's timestamp resolution) keeps the last second of the day.
+		end = e.Add(24*time.Hour - time.Microsecond)
 	}
 	return start, end, nil
 }
