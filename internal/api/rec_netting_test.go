@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"math"
 	"os"
 	"testing"
 
@@ -47,6 +48,39 @@ func TestNetRecommendationsGolden(t *testing.T) {
 				}
 				require.NotNil(t, got[i].Net, "net of %s", id)
 				assert.InDelta(t, *want.NetSavings, *got[i].Net, 1e-9, "net of %s", id)
+			}
+		})
+	}
+}
+
+func TestNetRecommendationsRejectsOddFigures(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	plan := func(id string, savings float64, covered *float64) config.RecommendationRecord {
+		return config.RecommendationRecord{ID: id, Provider: "aws", Service: "savings-plans-compute", CloudAccountID: nettingStr("a1"),
+			Savings: savings, CoveredOnDemandCost: covered, Details: []byte(`{"plan_type":"Compute"}`)}
+	}
+	ri := func(covered *float64) config.RecommendationRecord {
+		return config.RecommendationRecord{ID: "ri", Provider: "aws", Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", CloudAccountID: nettingStr("a1"), CoveredOnDemandCost: covered}
+	}
+	for name, tc := range map[string]struct {
+		wantReason string
+		recs       []config.RecommendationRecord
+	}{
+		"NaN plan figure":       {netReasonZeroCovered, []config.RecommendationRecord{plan("sp", 10, f(math.NaN()))}},
+		"Inf plan figure":       {netReasonZeroCovered, []config.RecommendationRecord{plan("sp", 10, f(math.Inf(1)))}},
+		"NaN reservation":       {netReasonNoCoveredFigure, []config.RecommendationRecord{ri(f(math.NaN())), plan("sp", 10, f(100))}},
+		"Inf reservation":       {netReasonNoCoveredFigure, []config.RecommendationRecord{ri(f(math.Inf(1))), plan("sp", 10, f(100))}},
+		"net never above gross": {"", []config.RecommendationRecord{ri(f(50)), plan("sp", -10, f(100))}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := netRecommendations(tc.recs)
+			sp := got[len(got)-1]
+			assert.Equal(t, tc.wantReason, sp.Reason)
+			if tc.wantReason == "" {
+				require.NotNil(t, sp.Net)
+				assert.InDelta(t, -10.0, *sp.Net, 1e-9)
+			} else {
+				assert.Nil(t, sp.Net)
 			}
 		})
 	}
