@@ -106,6 +106,14 @@ describe('Dashboard Module', () => {
         expect(savingsTile()?.querySelector('.kpi-tile-detail')?.textContent).toBe('2 recommendations');
       });
 
+      test('Home never filters the fetch, so it never gets filtered_scope (H5)', async () => {
+        await loadDashboard();
+
+        const calls = (api.getRecommendations as jest.Mock).mock.calls;
+        expect(calls).toHaveLength(1);
+        expect(Object.keys(calls[0]![0] as object).sort()).toEqual(['account_ids', 'provider']);
+      });
+
       test('headline tile says the range is unscaled by the coverage cap (#1946)', async () => {
         await loadDashboard();
 

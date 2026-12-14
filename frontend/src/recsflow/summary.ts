@@ -8,6 +8,7 @@ import { pageLevelRange, formatSavingsRange, formatPaybackRange } from './ranges
 import { columnLabel } from './columnDefs';
 import { categoricalDisplayLabel } from './cellValues';
 import { groupRecsByCell } from './groups';
+import { headlineSavings } from './headline';
 
 /**
  * #180: the savings card's scope line, or null when the card covers every
@@ -73,12 +74,20 @@ export function renderRecommendationsSummary(
   // rather than silently collapsing to $0 (scaleCost returns null only when input
   // is null/undefined; a genuine $0 saving returns 0, not null).
   const period = state.getCostPeriod();
-  const scaledSavingsMin = scaleCost(plr.savingsMin, period) ?? null;
-  const scaledSavingsMax = scaleCost(plr.savingsMax, period) ?? null;
+  // H5: the headline nets RI overlap only when it shows the whole loaded set:
+  // no selection and no client-side hiding (the backend decides server-side
+  // scope via net_savings_reason). Otherwise it stays gross, like the
+  // selection box and every other reader of `savings`.
+  const headline = selectedVisible.length === 0 && recommendations.length === loadedCount
+    ? headlineSavings(target)
+    : null;
+  const headlinePlr = headline ? pageLevelRange(groupRecsByCell(headline.recs)) : plr;
+  const scaledSavingsMin = scaleCost(headlinePlr.savingsMin, period) ?? null;
+  const scaledSavingsMax = scaleCost(headlinePlr.savingsMax, period) ?? null;
   // Use target.length (variant count) for the guard conditions so they
   // stay consistent with the new KPI value below (closes #748).
   const hasRecs = target.length > 0;
-  const savingsText = hasRecs && plr.savingsMax > 0 && scaledSavingsMin !== null && scaledSavingsMax !== null
+  const savingsText = hasRecs && headlinePlr.savingsMax > 0 && scaledSavingsMin !== null && scaledSavingsMax !== null
     ? formatScaledRange(scaledSavingsMin, scaledSavingsMax, period)
     : formatCostForPeriod(0, period);
   const upfrontText = hasRecs && plr.upfrontMax > 0
@@ -100,7 +109,7 @@ export function renderRecommendationsSummary(
     }
     const sfx = periodSuffix(period);
     return isSelectionView ? `Selected Savings ${sfx}` : `Potential Savings ${sfx}`;
-  })();
+  })() + (headline?.labelSuffix ?? '');
   // #180: Home's Potential Monthly Savings always covers every
   // recommendation, so when column filters narrow this page the card must say
   // so; otherwise the two same-named KPIs disagree with no visible reason.
@@ -119,6 +128,8 @@ export function renderRecommendationsSummary(
     { kpi: 'upfront', title: upfrontLabel, value: upfrontText },
     { kpi: 'payback', title: paybackLabel, value: paybackText },
   ]);
+  const savingsTile = container.querySelector<HTMLElement>('[data-kpi="savings"]');
+  if (savingsTile && headline?.note) savingsTile.title = headline.note;
   const scopeDetail = container.querySelector<HTMLElement>('[data-kpi="savings"] .kpi-tile-detail');
   if (scopeDetail) scopeDetail.dataset['testid'] = 'savings-scope';
 }
