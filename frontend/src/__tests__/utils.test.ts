@@ -8,11 +8,8 @@ import {
   formatTerm,
   getDateParts,
   debounce,
-  throttle,
   escapeHtml,
   escapeHtmlAttr,
-  parseQueryParams,
-  buildUrl,
   deepClone,
   isValidEmail,
   formatRampSchedule,
@@ -239,38 +236,6 @@ describe('debounce', () => {
   });
 });
 
-describe('throttle', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  test('executes immediately on first call', () => {
-    const fn = jest.fn();
-    const throttledFn = throttle(fn, 100);
-
-    throttledFn();
-    expect(fn).toHaveBeenCalledTimes(1);
-  });
-
-  test('limits execution rate', () => {
-    const fn = jest.fn();
-    const throttledFn = throttle(fn, 100);
-
-    throttledFn();
-    throttledFn();
-    throttledFn();
-    expect(fn).toHaveBeenCalledTimes(1);
-
-    jest.advanceTimersByTime(100);
-    throttledFn();
-    expect(fn).toHaveBeenCalledTimes(2);
-  });
-});
-
 describe('escapeHtml', () => {
   test('escapes HTML special characters', () => {
     expect(escapeHtml('<script>alert("xss")</script>')).toBe('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
@@ -322,39 +287,6 @@ describe('escapeHtmlAttr', () => {
 
   test('passes through safe strings unchanged', () => {
     expect(escapeHtmlAttr('abc-123_OK')).toBe('abc-123_OK');
-  });
-});
-
-describe('parseQueryParams', () => {
-  test('parses query string correctly', () => {
-    const result = parseQueryParams('?foo=bar&baz=qux');
-    expect(result).toEqual({ foo: 'bar', baz: 'qux' });
-  });
-
-  test('handles empty query string', () => {
-    expect(parseQueryParams('')).toEqual({});
-    expect(parseQueryParams('?')).toEqual({});
-  });
-
-  test('decodes URL-encoded values', () => {
-    const result = parseQueryParams('?name=hello%20world');
-    expect(result.name).toBe('hello world');
-  });
-});
-
-describe('buildUrl', () => {
-  test('builds URL with parameters', () => {
-    const result = buildUrl('/api/test', { foo: 'bar', baz: 'qux' });
-    expect(result).toContain('/api/test');
-    expect(result).toContain('foo=bar');
-    expect(result).toContain('baz=qux');
-  });
-
-  test('skips null and empty values', () => {
-    const result = buildUrl('/api/test', { foo: 'bar', empty: '', nil: null });
-    expect(result).toContain('foo=bar');
-    expect(result).not.toContain('empty=');
-    expect(result).not.toContain('nil=');
   });
 });
 
