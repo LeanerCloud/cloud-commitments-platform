@@ -1196,6 +1196,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '422':
+          description: >
+            Requested non-Savings-Plan quantity (aggregated per stored
+            recommendation identity key) exceeds the stored recommended count
+            (tolerance 0). Returns `QUANTITY_ABOVE_RECOMMENDED` with the
+            offending items and `required_confirmation` (`buy <requested>
+            instead of <recommended>`) unless `quantity_override_confirmation`
+            matches the exact server-computed phrase (trimmed, case-sensitive),
+            or `RECOMMENDATION_CHANGED` without a confirmation phrase when the
+            client's `recommended_count` indicates a stale recommendation set.
+            Ladder tranches and scheduled plan steps are exempt.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/QuantityAboveRecommendedError'
+                  - $ref: '#/components/schemas/RecommendationChangedError'
         '502':
           description: >
             execute_mode "direct" only. The claim was won and the purchase
@@ -8289,6 +8306,65 @@ components:
             the stored recommendation, with the cost fields scaled by count. The spend-cap
             check, execution record and approval email use those replaced values. Savings
             plan items must keep the recommended count.
+        quantity_override_confirmation:
+          type: string
+          description: >
+            Optional typed-phrase confirmation required when any non-Savings-Plan
+            recommendation's aggregated requested count exceeds the stored
+            recommended count. Must match the server-computed
+            `required_confirmation` phrase (`buy <requested> instead of <recommended>`,
+            trimmed, case-sensitive, internal whitespace not normalized) returned in
+            the 422 `QUANTITY_ABOVE_RECOMMENDED` response. Ignored when stale
+            (`RECOMMENDATION_CHANGED`). Recorded in `purchase_executions.quantity_override`
+            for audit.
+
+    OverRecommendedItem:
+      type: object
+      required: [index, description, recommended, requested]
+      properties:
+        index:
+          type: integer
+          description: Zero-based index of the first offending recommendation in the request.
+        description:
+          type: string
+          description: Human-readable summary of the stored recommendation.
+        recommended:
+          type: integer
+          description: Stored recommended count for this identity key.
+        requested:
+          type: integer
+          description: Aggregated requested count across matching request items.
+
+    QuantityAboveRecommendedError:
+      type: object
+      required: [error, code, over_recommended, required_confirmation]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [QUANTITY_ABOVE_RECOMMENDED]
+        over_recommended:
+          type: array
+          items:
+            $ref: '#/components/schemas/OverRecommendedItem'
+        required_confirmation:
+          type: string
+          description: Exact confirmation phrase (`buy <requested> instead of <recommended>`).
+
+    RecommendationChangedError:
+      type: object
+      required: [error, code, over_recommended]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [RECOMMENDATION_CHANGED]
+        over_recommended:
+          type: array
+          items:
+            $ref: '#/components/schemas/OverRecommendedItem'
 
     ExecutePurchaseResponse:
       type: object

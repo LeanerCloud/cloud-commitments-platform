@@ -20,6 +20,22 @@ are the full record until the next release.
 
 ### Notices
 
+- **Breaking change for API callers purchasing above the recommended quantity
+  on `POST /api/purchases/execute`:** non-Savings-Plan requests whose
+  aggregated count for any recommendation exceeds the stored recommended count
+  (tolerance 0) are now refused with HTTP 422 before persisting or executing.
+  When the request is not stale, the response carries
+  `code: "QUANTITY_ABOVE_RECOMMENDED"`, `over_recommended`, and a
+  server-computed `required_confirmation` phrase (`buy <requested> instead of
+  <recommended>`); callers must resubmit with `quantity_override_confirmation`
+  matching that exact phrase (trimmed, case-sensitive) to override, which is
+  recorded in `purchase_executions.quantity_override`. When the client's
+  `recommended_count` shows the tab is stale, the server returns HTTP 422
+  `RECOMMENDATION_CHANGED` with no override phrase so the user refreshes and
+  reviews. The web UI handles both responses (typed-phrase confirmation modal
+  and per-bucket fan-out override retry). Ladder tranches and scheduled plan
+  steps are exempt because they are spend-budgeted and have no interactive
+  human confirmation step.
 - **Federation IaC bundles downloaded before 2026-04-22 need to be
   re-downloaded** to get zero-touch registration. Older bundles silently
   skip auto-registration unless manually edited (Terraform `registration.tf`
