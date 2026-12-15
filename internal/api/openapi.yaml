@@ -5895,6 +5895,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/ladder/runs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceID'
+    get:
+      operationId: getLadderRun
+      tags: [Ladder]
+      summary: Get a ladder run and its tranches
+      description: >
+        Requires `view:config` permission within the run's account scope.
+        Returns the run summary, tranche status counts, and ordered tranches.
+        AWS accounts only. A malformed ID answers 404.
+      responses:
+        '200':
+          description: Ladder run details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadderTimelineRunDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          description: >
+            A tranche has an unreadable amount basis or commitment rate, or
+            another server error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '501':
+          description: Ladder planning is available only for AWS accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Ladder timeline storage is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/ladder/tranches:
     get:
       operationId: listLadderTranches
@@ -10524,6 +10569,17 @@ components:
         delayed_first_step:
           type: boolean
           description: True when the run's earliest tranche is scheduled more than 24 hours after the run started, so the claim filter never lets the ramp buy. False for a run without tranches.
+
+    LadderTimelineRunDetail:
+      allOf:
+        - $ref: '#/components/schemas/LadderTimelineRun'
+        - type: object
+          required: [tranches]
+          properties:
+            tranches:
+              type: array
+              items:
+                $ref: '#/components/schemas/LadderTimelineEvent'
 
     LadderTimelineAction:
       type: object

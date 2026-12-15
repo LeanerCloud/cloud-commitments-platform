@@ -347,6 +347,7 @@ func (r *Router) registerRoutes() {
 		{ExactPath: "/api/ladder/configs", Method: "GET", Handler: r.getLadderConfigsHandler, Auth: AuthUser},
 		{ExactPath: "/api/ladder/configs", Method: "PUT", Handler: r.upsertLadderConfigHandler, Auth: AuthUser},
 		{ExactPath: "/api/ladder/runs", Method: "GET", Handler: r.getLadderTimelineRunsHandler, Auth: AuthUser},
+		{PathPrefix: "/api/ladder/runs/", Method: "GET", Handler: r.getLadderRunHandler, Auth: AuthUser},
 		{ExactPath: "/api/ladder/tranches", Method: "GET", Handler: r.getLadderTimelineHandler, Auth: AuthUser},
 		{PathPrefix: "/api/ladder/tranches/", PathSuffix: "/resolve", Method: "POST", Handler: r.resolveLadderTrancheHandler, Auth: AuthUser},
 		{PathPrefix: "/api/ladder/tranches/", Method: "PATCH", Handler: r.amendLadderTrancheHandler, Auth: AuthUser},
