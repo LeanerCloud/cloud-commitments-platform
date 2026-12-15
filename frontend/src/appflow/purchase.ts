@@ -139,12 +139,9 @@ export async function handleExecutePurchase(): Promise<void> {
     let result: api.PurchaseResult;
     for (;;) {
       try {
-        result = await api.executePurchase(
-          apiRecs,
-          capacityPercent,
-          executeMode || undefined,
-          overrideConfirmation,
-        );
+        result = overrideConfirmation
+          ? await api.executePurchase(apiRecs, capacityPercent, executeMode || undefined, overrideConfirmation)
+          : await api.executePurchase(apiRecs, capacityPercent, executeMode || undefined);
         break;
       } catch (submitErr) {
         const refusal = parseQuantityRefusal(submitErr);
