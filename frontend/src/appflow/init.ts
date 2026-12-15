@@ -33,10 +33,9 @@ async function initApp(): Promise<void> {
   api.initAuth();
 
   // Check if this is a password reset link. Must be scoped to the
-  // /reset-password path specifically — other deep-links (e.g. the
-  // purchase approve/cancel flow at /purchases/{action}/:id?token=…)
-  // also carry a `token` query param and would otherwise hijack into
-  // the reset-password modal. The backend emits exactly
+  // /reset-password path specifically — other deep-links (e.g. legacy
+  // purchase or RI-exchange links carrying ?token=…) also carry a `token`
+  // query param and would otherwise hijack into the reset-password modal. The backend emits exactly
   // `${dashboardURL}/reset-password?token=…` in
   // internal/auth/service_password.go:276, so pinning the check to
   // that path matches the issuer contract.

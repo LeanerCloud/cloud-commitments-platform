@@ -873,6 +873,7 @@ func TestSendNotification_RejectsTokenBearingBody(t *testing.T) {
 	ctx := context.Background()
 	tokenBodies := []string{
 		"Review: https://app.example.com/approve?token=abc123",
+		"Review: https://app.example.com/inventory/ri-exchange/approve/rec-1#token=abc123",
 		"token=somesecret",
 		"?token=xyz&action=pause",
 		// Mixed-case variants: the guard is case-insensitive so future

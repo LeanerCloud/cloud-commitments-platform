@@ -678,8 +678,9 @@ func TestRenderRIExchangePendingApprovalEmailHTML_Issue296(t *testing.T) {
 	assert.NotEmpty(t, html)
 
 	// Inline-styled approve anchor with correct href.
-	assert.Contains(t, html, `href="https://dashboard.example.com/inventory/ri-exchange/approve/rec-001?token=tok-abc"`)
-	assert.Contains(t, html, `href="https://dashboard.example.com/inventory/ri-exchange/reject/rec-001?token=tok-abc"`)
+	assert.Contains(t, html, `href="https://dashboard.example.com/inventory/ri-exchange/approve/rec-001#token=tok-abc"`)
+	assert.Contains(t, html, `href="https://dashboard.example.com/inventory/ri-exchange/reject/rec-001#token=tok-abc"`)
+	assert.NotContains(t, html, "?token=")
 	assert.Contains(t, html, ">Approve<")
 	assert.Contains(t, html, ">Reject<")
 
