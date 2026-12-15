@@ -17,6 +17,8 @@ export interface FanOutBucketOutcome {
   ok: boolean;
   /** Short status for the bucket section, e.g. the failure reason. */
   detail: string;
+  /** Optional per-bucket override handler for 422 QUANTITY_ABOVE_RECOMMENDED. */
+  overrideAction?: () => Promise<void>;
 }
 
 const RESULT_ID = 'fanout-result';
@@ -30,6 +32,7 @@ function sectionFor(container: HTMLElement, id: string): HTMLElement | null {
 
 function markSection(section: HTMLElement, outcome: FanOutBucketOutcome): void {
   section.querySelector('.fanout-bucket-result')?.remove();
+  section.querySelector('.fanout-bucket-override-btn')?.remove();
   section.classList.toggle('fanout-bucket-submitted', outcome.ok);
   section.classList.toggle('fanout-bucket-failed', !outcome.ok);
   const line = document.createElement('p');
@@ -40,6 +43,19 @@ function markSection(section: HTMLElement, outcome: FanOutBucketOutcome): void {
     // Submitted buckets are final: lock their controls so nothing suggests
     // they will be sent again.
     section.querySelectorAll<HTMLSelectElement>('select').forEach((s) => { s.disabled = true; });
+  } else if (outcome.overrideAction) {
+    const overrideAction = outcome.overrideAction;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-destructive btn-sm fanout-bucket-override-btn';
+    btn.textContent = 'Override quantity';
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      void overrideAction().finally(() => {
+        if (btn.isConnected) btn.disabled = false;
+      });
+    });
+    line.after(btn);
   }
 }
 
@@ -79,6 +95,26 @@ export function purchaseModalReplaced(buckets: readonly FanOutBucket[]): boolean
  * as before) when nothing failed, when the buckets carry no ids, or when the
  * modal that submitted them is no longer open.
  */
+function updateRetryBanner(container: HTMLElement, failedCount: number): void {
+  let banner = document.getElementById(RESULT_ID);
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = RESULT_ID;
+    banner.className = 'warning-message fanout-result';
+    banner.setAttribute('role', 'alert');
+    const summary = document.getElementById('fanout-summary');
+    if (summary) summary.after(banner);
+    else container.prepend(banner);
+  }
+  const submitted = container.querySelectorAll('section.fanout-bucket-submitted').length;
+  const head = `${submitted} bucket${submitted === 1 ? '' : 's'} submitted, ${failedCount} failed.`;
+  banner.textContent = submitted > 0
+    ? `${head} Submitted buckets will not be sent again, and closing this dialog does not cancel them. Retry sends only the failed bucket${failedCount === 1 ? '' : 's'}.`
+    : `${head} Nothing was submitted. Check the reasons below, then retry.`;
+  // jsdom has no scrollIntoView; browsers always do.
+  if (typeof banner.scrollIntoView === 'function') banner.scrollIntoView({ block: 'nearest' });
+}
+
 export function showFanOutRetry(outcomes: readonly FanOutBucketOutcome[]): boolean {
   const failed = outcomes.filter((o) => !o.ok);
   if (failed.length === 0) return false;
@@ -92,27 +128,34 @@ export function showFanOutRetry(outcomes: readonly FanOutBucketOutcome[]): boole
   }
 
   retainFanOutBuckets(new Set(failed.map((o) => o.bucket.id!)));
-
-  let banner = document.getElementById(RESULT_ID);
-  if (!banner) {
-    banner = document.createElement('div');
-    banner.id = RESULT_ID;
-    banner.className = 'warning-message fanout-result';
-    banner.setAttribute('role', 'alert');
-    const summary = document.getElementById('fanout-summary');
-    if (summary) summary.after(banner);
-    else container.prepend(banner);
-  }
-  // Count submitted sections across attempts, so a second partial failure
-  // still reports everything that already went through.
-  const submitted = container.querySelectorAll('section.fanout-bucket-submitted').length;
-  const head = `${submitted} bucket${submitted === 1 ? '' : 's'} submitted, ${failed.length} failed.`;
-  banner.textContent = submitted > 0
-    ? `${head} Submitted buckets will not be sent again, and closing this dialog does not cancel them. Retry sends only the failed bucket${failed.length === 1 ? '' : 's'}.`
-    : `${head} Nothing was submitted. Check the reasons below, then retry.`;
-  // jsdom has no scrollIntoView; browsers always do.
-  if (typeof banner.scrollIntoView === 'function') banner.scrollIntoView({ block: 'nearest' });
+  updateRetryBanner(container, failed.length);
   return true;
+}
+
+/**
+ * Updates one bucket section after a per-bucket override retry settles.
+ * Returns the number of failed buckets still remaining in the modal.
+ */
+export function applyFanOutBucketOutcome(outcome: FanOutBucketOutcome): number {
+  const container = document.getElementById('purchase-details');
+  const current = getFanOutBuckets() ?? [];
+  const nextIds = new Set(current.map((b) => b.id).filter((id): id is string => Boolean(id)));
+  if (outcome.ok && outcome.bucket.id) {
+    nextIds.delete(outcome.bucket.id);
+    retainFanOutBuckets(nextIds);
+  }
+  if (container && outcome.bucket.id) {
+    const section = sectionFor(container, outcome.bucket.id);
+    if (section) markSection(section, outcome);
+    if (nextIds.size > 0) {
+      updateRetryBanner(container, nextIds.size);
+    }
+  }
+  const executeBtn = document.getElementById('execute-purchase-btn') as HTMLButtonElement | null;
+  if (executeBtn && nextIds.size > 0) {
+    executeBtn.textContent = `Retry ${nextIds.size} failed`;
+  }
+  return nextIds.size;
 }
 
 /**

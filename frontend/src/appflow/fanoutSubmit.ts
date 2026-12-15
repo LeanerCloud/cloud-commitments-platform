@@ -5,8 +5,9 @@ import { closePurchaseModal } from '../plans';
 import { showToast } from '../toast';
 import { formatPaymentAdjustmentNotice } from '../commitmentOptions';
 import { openArcheraOfferModal } from '../archera';
-import { showFanOutRetry, purchaseModalReplaced, type FanOutBucketOutcome } from '../fanout-retry';
+import { showFanOutRetry, applyFanOutBucketOutcome, purchaseModalReplaced, type FanOutBucketOutcome } from '../fanout-retry';
 import { duplicateState, describeDuplicateSubmit } from './shared';
+import { parseQuantityRefusal, promptQuantityOverride, RECOMMENDATION_CHANGED_MESSAGE, type QuantityRefusal } from './quantityOverride';
 import { withoutNetSavings } from '../recsflow/headline';
 
 /**
@@ -27,6 +28,83 @@ function fanOutBucketLabel(b: FanOutBucket): string {
   return [provider, fanOutBucketAccountLabel(b), `${service}${cap}`].filter(Boolean).join(' / ');
 }
 
+function bucketApiRecs(b: FanOutBucket): api.Recommendation[] {
+  return b.recs.map((r) => ({
+    ...withoutNetSavings(r),
+    monthly_cost: r.monthly_cost ?? null,
+    payment: b.payment,
+    selected: true,
+    purchased: false,
+  }));
+}
+
+function outcomeFromFulfilled(bucket: FanOutBucket, value: api.PurchaseResult): FanOutBucketOutcome {
+  if (value.email_sent === false || value.status === 'failed') {
+    return { bucket, ok: false, detail: value.email_reason || 'approval email did not send' };
+  }
+  if (value.duplicate) {
+    return { bucket, ok: true, detail: `joined existing request ${value.execution_id.slice(0, 8)}; ${duplicateState(value.status)}` };
+  }
+  const to = value.approval_recipient ? ` from ${value.approval_recipient}` : '';
+  return { bucket, ok: true, detail: `awaiting approval${to}` };
+}
+
+async function retryFanOutBucketWithOverride(
+  bucket: FanOutBucket,
+  initialRefusal: Extract<QuantityRefusal, { kind: 'above_recommended' }>,
+): Promise<void> {
+  let refusal = initialRefusal;
+  let replacedPhrase = false;
+  for (;;) {
+    const confirmed = await promptQuantityOverride(refusal, {
+      contextLabel: fanOutBucketLabel(bucket),
+      replacedPhrase,
+    });
+    if (!confirmed) return;
+    try {
+      const result = await api.executePurchase(
+        bucketApiRecs(bucket),
+        bucket.capacityPercent,
+        undefined,
+        refusal.requiredConfirmation,
+      );
+      const outcome = outcomeFromFulfilled(bucket, result);
+      const remaining = applyFanOutBucketOutcome(outcome);
+      if (outcome.ok && remaining === 0) {
+        closePurchaseModal();
+        clearFanOutBuckets();
+        clearPurchaseModalRecommendations();
+        const recipient = result.approval_recipient;
+        showToast({
+          message: recipient
+            ? `Approval request sent to ${recipient}.`
+            : 'Purchase submitted - check your email to approve.',
+          kind: 'success',
+          timeout: 10_000,
+        });
+        openArcheraOfferModal();
+      }
+      await loadDashboard();
+      return;
+    } catch (err) {
+      const nextRefusal = parseQuantityRefusal(err);
+      if (nextRefusal?.kind === 'above_recommended') {
+        refusal = nextRefusal;
+        replacedPhrase = true;
+        continue;
+      }
+      if (nextRefusal?.kind === 'recommendation_changed') {
+        applyFanOutBucketOutcome({ bucket, ok: false, detail: RECOMMENDATION_CHANGED_MESSAGE });
+        showToast({ message: RECOMMENDATION_CHANGED_MESSAGE, kind: 'warning', timeout: null });
+        return;
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      applyFanOutBucketOutcome({ bucket, ok: false, detail: msg });
+      return;
+    }
+  }
+}
+
 /**
  * Per-bucket outcome for the retry view (issue #757). Uses the same
  * success rule as the toast: a fulfilled POST whose approval email failed
@@ -39,16 +117,21 @@ function fanOutOutcomes(
   return results.map((r, i) => {
     const bucket = buckets[i]!;
     if (r.status === 'rejected') {
+      const refusal = parseQuantityRefusal(r.reason);
+      if (refusal?.kind === 'recommendation_changed') {
+        return { bucket, ok: false, detail: RECOMMENDATION_CHANGED_MESSAGE };
+      }
+      if (refusal?.kind === 'above_recommended') {
+        return {
+          bucket,
+          ok: false,
+          detail: r.reason instanceof Error ? r.reason.message : 'Requested quantity exceeds recommended quantity.',
+          overrideAction: () => retryFanOutBucketWithOverride(bucket, refusal),
+        };
+      }
       return { bucket, ok: false, detail: r.reason instanceof Error ? r.reason.message : String(r.reason) };
     }
-    if (r.value.email_sent === false || r.value.status === 'failed') {
-      return { bucket, ok: false, detail: r.value.email_reason || 'approval email did not send' };
-    }
-    if (r.value.duplicate) {
-      return { bucket, ok: true, detail: `joined existing request ${r.value.execution_id.slice(0, 8)}; ${duplicateState(r.value.status)}` };
-    }
-    const to = r.value.approval_recipient ? ` from ${r.value.approval_recipient}` : '';
-    return { bucket, ok: true, detail: `awaiting approval${to}` };
+    return outcomeFromFulfilled(bucket, r.value);
   });
 }
 
@@ -66,16 +149,7 @@ export async function submitFanOutBuckets(buckets: FanOutBucket[]): Promise<void
   // AZ-scoped RIs, non-default-engine RDS/Cache) reach the backend correctly
   // (issue #597).
   const promises = buckets.map((b) =>
-    api.executePurchase(
-      b.recs.map((r) => ({
-        ...withoutNetSavings(r),
-        monthly_cost: r.monthly_cost ?? null,
-        payment: b.payment,
-        selected: true,
-        purchased: false,
-      })),
-      b.capacityPercent,
-    ),
+    api.executePurchase(bucketApiRecs(b), b.capacityPercent),
   );
   const results = await Promise.allSettled(promises);
 
@@ -170,7 +244,10 @@ export async function submitFanOutBuckets(buckets: FanOutBucket[]): Promise<void
       .flatMap((r, i) => {
         let reason: string;
         if (r.status === 'rejected') {
-          reason = r.reason instanceof Error ? r.reason.message : String(r.reason);
+          const refusal = parseQuantityRefusal(r.reason);
+          reason = refusal?.kind === 'recommendation_changed'
+            ? RECOMMENDATION_CHANGED_MESSAGE
+            : (r.reason instanceof Error ? r.reason.message : String(r.reason));
         } else if (r.value.email_sent === false || r.value.status === 'failed') {
           reason = r.value.email_reason || 'approval email did not send';
         } else {

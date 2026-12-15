@@ -9,6 +9,7 @@ import { buildCommitmentSummary, commitmentLine, commitmentTotals, executeButton
 import { openArcheraOfferModal } from '../archera';
 import { describeDuplicateSubmit, setExecutePurchaseSubmitting } from './shared';
 import { handleFanOutExecute } from './fanout';
+import { parseQuantityRefusal, promptQuantityOverride, RECOMMENDATION_CHANGED_MESSAGE } from './quantityOverride';
 import { parseCapacityPercent, readCapacityPercent } from '../recsflow/bulkPrefs';
 import { withoutNetSavings } from '../recsflow/headline';
 
@@ -133,7 +134,33 @@ export async function handleExecutePurchase(): Promise<void> {
   }));
 
   try {
-    const result = await api.executePurchase(apiRecs, capacityPercent, executeMode || undefined);
+    let overrideConfirmation: string | undefined;
+    let seenOverridePrompt = false;
+    let result: api.PurchaseResult;
+    for (;;) {
+      try {
+        result = await api.executePurchase(
+          apiRecs,
+          capacityPercent,
+          executeMode || undefined,
+          overrideConfirmation,
+        );
+        break;
+      } catch (submitErr) {
+        const refusal = parseQuantityRefusal(submitErr);
+        if (!refusal) throw submitErr;
+        if (refusal.kind === 'recommendation_changed') {
+          showToast({ message: RECOMMENDATION_CHANGED_MESSAGE, kind: 'warning', timeout: null });
+          return;
+        }
+        const confirmed = await promptQuantityOverride(refusal, {
+          replacedPhrase: seenOverridePrompt,
+        });
+        if (!confirmed) return;
+        seenOverridePrompt = true;
+        overrideConfirmation = refusal.requiredConfirmation;
+      }
+    }
     closePurchaseModal();
     clearPurchaseModalRecommendations();
     clearExecuteMode();
