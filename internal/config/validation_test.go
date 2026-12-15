@@ -854,7 +854,7 @@ func TestPurchasePlan_Validate(t *testing.T) {
 			name:    "missing name",
 			plan:    PurchasePlan{},
 			wantErr: true,
-			errMsg:  "plan name is required",
+			errMsg:  "ladder name is required",
 		},
 		{
 			name: "name too long",
@@ -862,7 +862,7 @@ func TestPurchasePlan_Validate(t *testing.T) {
 				Name: "This is a very long plan name that exceeds the maximum allowed length of one hundred characters and should fail validation",
 			},
 			wantErr: true,
-			errMsg:  "plan name is too long",
+			errMsg:  "ladder name is too long",
 		},
 		{
 			name: "notification days too low",
@@ -938,7 +938,7 @@ func TestPurchasePlan_Validate(t *testing.T) {
 				Services: map[string]ServiceConfig{},
 			},
 			wantErr: true,
-			errMsg:  "plan must have at least one service",
+			errMsg:  "ladder must have at least one service",
 		},
 		{
 			name: "disabled plan with no services is valid",

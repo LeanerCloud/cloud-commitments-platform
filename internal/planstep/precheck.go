@@ -12,13 +12,13 @@ import (
 // ErrUnsupportedPlan marks a plan whose settings Resolve cannot honor. Every
 // such plan is refused before any recommendation is read, rather than resolved
 // with the setting silently ignored.
-var ErrUnsupportedPlan = errors.New("plan settings are not supported by recommendation resolution")
+var ErrUnsupportedPlan = errors.New("ladder settings are not supported by recommendation resolution")
 
 // ErrBoundPlanMissingBinding marks a bound plan entry with no bound
 // recommendations, for example one stripped by an older binary's write
 // (issue #1746). It wraps ErrUnsupportedPlan so attach records a failed step
 // instead of buying by filter or retrying silently.
-var ErrBoundPlanMissingBinding = fmt.Errorf("%w: bound plan entry has no bound recommendations", ErrUnsupportedPlan)
+var ErrBoundPlanMissingBinding = fmt.Errorf("%w: bound ladder entry has no bound recommendations", ErrUnsupportedPlan)
 
 // Precheck refuses, with a plan-specific error, the plan settings Resolve does
 // not apply: any Include*/Exclude*/MinCount filter on a service config (the
@@ -31,7 +31,7 @@ var ErrBoundPlanMissingBinding = fmt.Errorf("%w: bound plan entry has no bound r
 // quantity of 0 or failing every tick on an invalid-input error (#523).
 func Precheck(plan *config.PurchasePlan) error {
 	if err := plan.RampSchedule.ValidateAllocationMode(); err != nil {
-		return fmt.Errorf("%w: plan %s: %w", ErrUnsupportedPlan, plan.ID, err)
+		return fmt.Errorf("%w: ladder %s: %w", ErrUnsupportedPlan, plan.ID, err)
 	}
 	if err := CheckBoundBinding(plan); err != nil {
 		return err
@@ -42,11 +42,11 @@ func Precheck(plan *config.PurchasePlan) error {
 		}
 	}
 	if plan.RampSchedule.AllocationMode.SizesByPercent() && plan.RampSchedule.Type == "immediate" && plan.RampSchedule.PercentPerStep != 100 {
-		return fmt.Errorf("%w: plan %s has an immediate ramp with percent_per_step %v (must be 100)",
+		return fmt.Errorf("%w: ladder %s has an immediate ramp with percent_per_step %v (must be 100)",
 			ErrUnsupportedPlan, plan.ID, plan.RampSchedule.PercentPerStep)
 	}
 	if err := plan.CheckNoMultiStepSavingsPlans(); err != nil {
-		return fmt.Errorf("%w: plan %s: %w", ErrUnsupportedPlan, plan.ID, err)
+		return fmt.Errorf("%w: ladder %s: %w", ErrUnsupportedPlan, plan.ID, err)
 	}
 	return nil
 }
@@ -55,10 +55,10 @@ func Precheck(plan *config.PurchasePlan) error {
 // filter Resolve does not apply.
 func precheckService(planID, key string, svc config.ServiceConfig) error {
 	if svc.Enabled && svc.Coverage <= 0 {
-		return fmt.Errorf("%w: plan %s service %q has target_coverage %v, which buys nothing", ErrUnsupportedPlan, planID, key, svc.Coverage)
+		return fmt.Errorf("%w: ladder %s service %q has target_coverage %v, which buys nothing", ErrUnsupportedPlan, planID, key, svc.Coverage)
 	}
 	if field := firstFilterSet(&svc, config.IsBoundServiceKey(key)); field != "" {
-		return fmt.Errorf("%w: plan %s service %q sets %s", ErrUnsupportedPlan, planID, key, field)
+		return fmt.Errorf("%w: ladder %s service %q sets %s", ErrUnsupportedPlan, planID, key, field)
 	}
 	return nil
 }
@@ -73,7 +73,7 @@ func CheckBoundBinding(plan *config.PurchasePlan) error {
 	for _, k := range sortedServiceKeys(plan) {
 		svc := plan.Services[k]
 		if svc.Enabled && (marked || config.IsBoundServiceKey(k)) && len(svc.BoundIdentities) == 0 {
-			return fmt.Errorf("%w: plan %s service %q", ErrBoundPlanMissingBinding, plan.ID, k)
+			return fmt.Errorf("%w: ladder %s service %q", ErrBoundPlanMissingBinding, plan.ID, k)
 		}
 	}
 	return nil

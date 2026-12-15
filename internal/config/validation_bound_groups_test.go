@@ -131,5 +131,5 @@ func TestValidateDeescalation_SkipsOnlyBoundGroupChecks(t *testing.T) {
 	require.ErrorIs(t, p.Validate(), ErrInvalidBoundGroup)
 	assert.NoError(t, p.ValidateDeescalation())
 	p.Name = ""
-	assert.ErrorContains(t, p.ValidateDeescalation(), "plan name is required")
+	assert.ErrorContains(t, p.ValidateDeescalation(), "ladder name is required")
 }
