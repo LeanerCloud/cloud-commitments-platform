@@ -105,24 +105,6 @@ func TestHandler_executePurchase_QuantityAboveRecommendedRefused(t *testing.T) {
 	mockPurchase.AssertNotCalled(t, "DirectExecute", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }
 
-func TestHandler_executePurchase_ConfirmationDoesNotAuthorizeInP1(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	session := &Session{UserID: "11111111-1111-1111-1111-111111111112", Email: "buyer@example.com"}
-	mockStore, mockPurchase := new(MockConfigStore), new(MockPurchaseManager)
-	handler := setupQuantityTestHandler(t, mockStore, mockPurchase, session, nil, storedEC2Rec(5))
-
-	_, err := handler.executePurchase(ctx, qtyReq(`{"quantity_override_confirmation":"buy 8 instead of 5","recommendations":[{"provider":"aws","service":"ec2","region":"us-east-1","resource_type":"m5.large","count":8,"term":1,"payment":"all-upfront","upfront_cost":8000,"savings":1600,"selected":true}],"execute_mode":"direct"}`))
-	require.Error(t, err)
-	ce, ok := IsClientError(err)
-	require.True(t, ok)
-	assert.Equal(t, 422, ce.code)
-	assert.Equal(t, "QUANTITY_ABOVE_RECOMMENDED", ce.Details()["code"])
-	assert.Equal(t, common.QuantityOverridePhrase(8, 5), ce.Details()["required_confirmation"])
-	mockStore.AssertNotCalled(t, "SavePurchaseExecution", mock.Anything, mock.Anything)
-	mockPurchase.AssertNotCalled(t, "DirectExecute", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
-}
-
 func TestHandler_executePurchase_DuplicateRowsAggregatedAndRefused(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

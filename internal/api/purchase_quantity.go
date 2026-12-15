@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/common"
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
@@ -32,17 +33,54 @@ type quantityGroup struct {
 
 // enforceRecommendedQuantities aggregates requested counts across non-Savings-Plan
 // recommendations sharing a stored identity key and refuses any batch where an
-// aggregated count exceeds the stored recommendation's count (tolerance 0).
-//
-//nolint:unparam // quantityOverrideConfirmation is threaded here and verified in P2.
-func enforceRecommendedQuantities(session *Session, recs []config.RecommendationRecord, recKeys []string, byKey map[string]config.RecommendationRecord, quantityOverrideConfirmation string) error {
-	_ = quantityOverrideConfirmation
+// aggregated count exceeds the stored recommendation's count (tolerance 0),
+// unless a non-stale request carries the exact server-computed override phrase.
+func enforceRecommendedQuantities(session *Session, recs []config.RecommendationRecord, recKeys []string, byKey map[string]config.RecommendationRecord, quantityOverrideConfirmation string) (*config.QuantityOverride, error) {
 	groups := aggregateRequestedQuantities(recs, recKeys, byKey)
 	offending, keys, totalRequested, totalRecommended, stale := collectOffendingQuantities(groups)
 	if len(offending) == 0 {
-		return nil
+		return nil, nil
 	}
-	return buildQuantityRefusalError(session, offending, keys, totalRequested, totalRecommended, stale)
+	if !stale && common.CheckQuantityOverride(quantityOverrideConfirmation, totalRequested, totalRecommended) {
+		return recordQuantityOverride(session, offending, keys, quantityOverrideConfirmation), nil
+	}
+	return nil, buildQuantityRefusalError(session, offending, keys, totalRequested, totalRecommended, stale)
+}
+
+func recordQuantityOverride(session *Session, offending []overRecommendedItem, keys []string, confirmation string) *config.QuantityOverride {
+	items := make([]config.QuantityOverrideItem, len(offending))
+	for i, o := range offending {
+		items[i] = config.QuantityOverrideItem{
+			Key:         keys[i],
+			Description: o.Description,
+			Recommended: o.Recommended,
+			Requested:   o.Requested,
+		}
+	}
+	return &config.QuantityOverride{
+		OverriddenAt: time.Now().UTC(),
+		OverriddenBy: quantityOverrideActor(session),
+		Phrase:       strings.TrimSpace(confirmation),
+		Items:        items,
+	}
+}
+
+// logQuantityOverrideAccepted emits the purchase_quantity_override audit log
+// only after the execution has been persisted and was not collapsed as an
+// idempotent duplicate.
+func logQuantityOverrideAccepted(session *Session, override *config.QuantityOverride) {
+	if override == nil {
+		return
+	}
+	keys := make([]string, len(override.Items))
+	var totalRequested, totalRecommended int
+	for i, item := range override.Items {
+		keys[i] = item.Key
+		totalRequested += item.Requested
+		totalRecommended += item.Recommended
+	}
+	logging.Infof("purchase_quantity_override user=%s keys=%v requested=%d recommended=%d",
+		quantityLogUser(session), keys, totalRequested, totalRecommended)
 }
 
 func aggregateRequestedQuantities(recs []config.RecommendationRecord, recKeys []string, byKey map[string]config.RecommendationRecord) []*quantityGroup {
@@ -121,6 +159,16 @@ func buildQuantityRefusalError(session *Session, offending []overRecommendedItem
 func quantityLogUser(session *Session) string {
 	if session != nil && session.UserID != "" {
 		return session.UserID
+	}
+	return "unknown"
+}
+
+func quantityOverrideActor(session *Session) string {
+	if session == nil {
+		return "unknown"
+	}
+	if actor := fourEyesActorIdentity(session); actor != "" {
+		return actor
 	}
 	return "unknown"
 }
