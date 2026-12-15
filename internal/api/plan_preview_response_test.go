@@ -82,7 +82,7 @@ func TestBuildPlanPreview_FourStepWeeklyPlanEndToEnd(t *testing.T) {
 		assert.Nil(t, s.NoPurchaseReason)
 		assert.Equal(t, "2028-01-08", *s.FirstExpiry, "step %d: earliest running expiry", s.Step)
 	}
-	assert.Equal(t, []string{"2027-01-08", "2027-01-11", "2027-01-15", "2027-01-22"}, dates, "+7, then notify days after step 1, then the weekly grid")
+	assert.Equal(t, []string{"2027-01-08", "2027-01-15", "2027-01-22", "2027-01-29"}, dates, "weekly grid: +7, +14, +21, +28")
 	assert.Equal(t, []float64{20, 40, 60, 80}, floats(out, func(s PlanPreviewStep) *float64 { return s.AchievedPercent }))
 	assert.Equal(t, []float64{600, 1200, 1800, 2400}, floats(out, func(s PlanPreviewStep) *float64 { return s.MonthlySavings }))
 	assert.Equal(t, []float64{2000, 4000, 6000, 8000}, floats(out, func(s PlanPreviewStep) *float64 { return s.OnDemandMonthly }))

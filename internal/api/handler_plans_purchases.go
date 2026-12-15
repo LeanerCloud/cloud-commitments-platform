@@ -338,7 +338,7 @@ func (h *Handler) createPurchaseExecutionsTx(ctx context.Context, tx pgx.Tx, pla
 // inside the caller's transaction so it commits atomically with the
 // SavePurchaseExecutionTx writes from createPurchaseExecutionsTx.
 func (h *Handler) updatePlanNextExecutionDateTx(ctx context.Context, tx pgx.Tx, plan *config.PurchasePlan, startDate time.Time) error {
-	plan.RampSchedule.StartDate = startDate.AddDate(0, 0, -plan.RampSchedule.CurrentStep*plan.RampSchedule.StepIntervalDays)
+	plan.RampSchedule.StartDate = startDate.AddDate(0, 0, -(plan.RampSchedule.CurrentStep+1)*plan.RampSchedule.StepIntervalDays)
 	plan.NextExecutionDate = &startDate
 	if err := h.config.UpdatePurchasePlanTx(ctx, tx, plan); err != nil {
 		return fmt.Errorf("failed to update plan: %w", err)

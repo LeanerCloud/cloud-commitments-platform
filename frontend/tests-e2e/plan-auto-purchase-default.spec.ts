@@ -86,7 +86,7 @@ test('unknown permissions (the permissions call fails) leave the box unticked ev
   expect(created[0]).toMatchObject({ auto_purchase: false });
 });
 
-test('the armed summary states the limit and date, and warns that weekly steps 1 and 2 are only the notice apart', async ({ page }) => {
+test('the armed summary states the limit and date, and does not warn on weekly ramps', async ({ page }) => {
   await openNewPlan(page);
   await page.locator('#plan-max-step-commitment').fill('5000');
   const summary = page.locator('#plan-armed-summary-text');
@@ -94,7 +94,7 @@ test('the armed summary states the limit and date, and warns that weekly steps 1
   await expect(summary).toContainText('(UTC), after a 3-day notice.');
   await expect(page.locator('#plan-armed-warning')).toBeHidden();
   await page.locator('label.ramp-option', { hasText: 'Weekly' }).click();
-  await expect(page.locator('#plan-armed-warning')).toContainText('Steps 1 and 2 buy only 3 days apart');
+  await expect(page.locator('#plan-armed-warning')).toBeHidden();
   await page.locator('label.ramp-option', { hasText: 'Full coverage at once' }).click();
   await expect(page.locator('#plan-armed-warning')).toBeHidden();
   await page.locator('#plan-auto-purchase').uncheck();

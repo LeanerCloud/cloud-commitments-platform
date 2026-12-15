@@ -190,14 +190,14 @@ func TestRampSchedule_GetNextPurchaseDate(t *testing.T) {
 			expected: now,
 		},
 		{
-			name: "step 0 returns start date",
+			name: "step 0 weekly returns first interval",
 			schedule: RampSchedule{
 				Type:             "weekly",
 				StepIntervalDays: 7,
 				CurrentStep:      0,
 				StartDate:        startDate,
 			},
-			expected: startDate,
+			expected: startDate.AddDate(0, 0, 7),
 		},
 		{
 			name: "step 1 weekly",
@@ -207,7 +207,7 @@ func TestRampSchedule_GetNextPurchaseDate(t *testing.T) {
 				CurrentStep:      1,
 				StartDate:        startDate,
 			},
-			expected: startDate.AddDate(0, 0, 7),
+			expected: startDate.AddDate(0, 0, 14),
 		},
 		{
 			name: "step 3 monthly",
@@ -217,7 +217,7 @@ func TestRampSchedule_GetNextPurchaseDate(t *testing.T) {
 				CurrentStep:      3,
 				StartDate:        startDate,
 			},
-			expected: startDate.AddDate(0, 0, 90),
+			expected: startDate.AddDate(0, 0, 120),
 		},
 	}
 

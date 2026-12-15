@@ -19,8 +19,9 @@ export function integer(value: string, label: string, min: number, max: number):
 }
 
 /**
- * `datesFrom: 'scheduler'` counts the dates with the scheduler's own rule (steps 1 and 2 only `notice` days apart),
- * the rule the armed summary and the preview use. The default is the even grid the draggable-dates mode edits.
+ * `datesFrom: 'scheduler'` counts the dates with the scheduler's own rule (full-interval spacing
+ * floored by notice), the rule the armed summary and the preview use. The default is the even grid
+ * the draggable-dates mode edits.
  */
 export function buildLocalScheduleIntent(input: PlanScheduleIntentInput, datesFrom: 'grid' | 'scheduler' = 'grid'): { coverage: number; notificationDays: number; dates: string[]; shares: number[] } {
   const coverage = integer(input.coverage, 'Target coverage', 0, 100);

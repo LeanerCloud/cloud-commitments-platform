@@ -12,7 +12,7 @@ const step = (n: number, date: string, patch: Record<string, unknown> = {}): Rec
 const OK = {
   amount_status: 'ok', currency: 'USD', note: 'Savings and on-demand amounts are assumed to be in USD, the commitment currency.',
   baseline_on_demand_monthly: 10000, break_even_date: '2026-12-09',
-  steps: [step(1, '2026-12-09'), step(2, '2026-12-12'), step(3, '2026-12-16'), step(4, '2026-12-23')],
+  steps: [step(1, '2026-12-09'), step(2, '2026-12-16'), step(3, '2026-12-23'), step(4, '2026-12-30')],
 };
 const UNPRICED = (status: string): Record<string, unknown> => ({
   ...OK, amount_status: status, baseline_on_demand_monthly: null, break_even_date: null, first_expiry: null,

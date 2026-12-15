@@ -26,7 +26,7 @@ export const okResponse: PlanPreviewResponse = {
     },
     {
       "step": 2,
-      "date": "2026-12-12",
+      "date": "2026-12-16",
       "cum_percent": 50,
       "achieved_percent": 40,
       "monthly_savings": 1200,
@@ -43,7 +43,7 @@ export const okResponse: PlanPreviewResponse = {
     },
     {
       "step": 3,
-      "date": "2026-12-16",
+      "date": "2026-12-23",
       "cum_percent": 75,
       "achieved_percent": 60,
       "monthly_savings": 1800,
@@ -60,7 +60,7 @@ export const okResponse: PlanPreviewResponse = {
     },
     {
       "step": 4,
-      "date": "2026-12-23",
+      "date": "2026-12-30",
       "cum_percent": 100,
       "achieved_percent": 80,
       "monthly_savings": 2400,

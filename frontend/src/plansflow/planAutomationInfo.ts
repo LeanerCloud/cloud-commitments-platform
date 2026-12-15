@@ -89,7 +89,7 @@ function summaryTexts(cap: number): SummaryTexts {
   if (dates.second === null || dates.gapDays === null || !stepsAreCompressed(timing, dates)) return { summary, warning: '' };
   return {
     summary,
-    warning: `Steps 1 and 2 buy only ${dayLabel(dates.gapDays)} apart (${formatDate(dates.first)}, ${formatDate(dates.second)}) because of a known scheduling issue; untick Auto-Purchase or use the Immediate ramp to avoid it.`,
+    warning: `Steps 1 and 2 buy only ${dayLabel(dates.gapDays)} apart (${formatDate(dates.first)}, ${formatDate(dates.second)}) because step 1 is delayed.`,
   };
 }
 
