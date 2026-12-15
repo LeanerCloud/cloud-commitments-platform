@@ -35,8 +35,14 @@ export interface ConfirmDialogOptions {
   // Which control receives focus on open. Defaults to 'cancel' for
   // destructive dialogs and 'confirm' otherwise. Pass 'cancel' for
   // dialogs that move money so Enter cannot execute by reflex. With
-  // hideCancelButton the safe target is the close-X.
+  // hideCancelButton the safe target is the close-X. Ignored when
+  // requireText is set (focus lands on the phrase input).
   initialFocus?: 'cancel' | 'confirm';
+  // When set, renders a labelled text input and keeps Confirm disabled
+  // until input.value.trim() === requireText (exact, case-sensitive).
+  requireText?: string;
+  // Optional prompt label shown above the requireText input.
+  requireTextLabel?: string;
 }
 
 export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
@@ -81,6 +87,43 @@ export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
     }
     dialog.appendChild(bodyEl);
 
+    let requireInput: HTMLInputElement | null = null;
+    if (opts.requireText) {
+      const expected = opts.requireText;
+      const inputId = `modal-confirm-require-${seq}`;
+      const statusId = `modal-confirm-require-status-${seq}`;
+
+      const field = document.createElement('div');
+      field.className = 'modal-confirm-require-text';
+
+      const label = document.createElement('label');
+      label.htmlFor = inputId;
+      label.className = 'modal-confirm-require-label';
+      if (opts.requireTextLabel) {
+        label.textContent = opts.requireTextLabel;
+      } else {
+        label.append('Type ');
+        const code = document.createElement('code');
+        code.textContent = expected;
+        label.append(code, ' to confirm:');
+      }
+
+      requireInput = document.createElement('input');
+      requireInput.type = 'text';
+      requireInput.id = inputId;
+      requireInput.className = 'modal-confirm-require-input';
+      requireInput.setAttribute('autocomplete', 'off');
+      requireInput.setAttribute('aria-describedby', statusId);
+
+      const status = document.createElement('div');
+      status.id = statusId;
+      status.className = 'modal-confirm-require-status';
+      status.setAttribute('aria-live', 'polite');
+
+      field.append(label, requireInput, status);
+      dialog.appendChild(field);
+    }
+
     const actions = document.createElement('div');
     actions.className = 'modal-confirm-actions';
 
@@ -95,6 +138,23 @@ export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
     confirmBtn.className = opts.destructive ? 'btn btn-destructive' : 'btn btn-primary';
     confirmBtn.textContent = opts.confirmLabel ?? 'Confirm';
 
+    if (requireInput && opts.requireText) {
+      const expected = opts.requireText;
+      const status = dialog.querySelector<HTMLElement>('.modal-confirm-require-status');
+      confirmBtn.disabled = true;
+      const syncMatch = (): void => {
+        const typed = requireInput!.value.trim();
+        const matches = typed === expected;
+        confirmBtn.disabled = !matches;
+        if (status) {
+          status.textContent = typed.length > 0 && !matches
+            ? `Does not match "${expected}" (case-sensitive).`
+            : '';
+        }
+      };
+      requireInput.addEventListener('input', syncMatch);
+    }
+
     if (!hideCancel) {
       actions.appendChild(cancelBtn);
     }
@@ -104,8 +164,12 @@ export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
     document.body.appendChild(backdrop);
 
     const previousActive = document.activeElement as HTMLElement | null;
-    const focusSafe = (opts.initialFocus ?? (opts.destructive ? 'cancel' : 'confirm')) === 'cancel';
-    (focusSafe ? (hideCancel ? closeBtn : cancelBtn) : confirmBtn).focus();
+    if (requireInput) {
+      requireInput.focus();
+    } else {
+      const focusSafe = (opts.initialFocus ?? (opts.destructive ? 'cancel' : 'confirm')) === 'cancel';
+      (focusSafe ? (hideCancel ? closeBtn : cancelBtn) : confirmBtn).focus();
+    }
 
     let settled = false;
     const settle = (value: boolean): void => {
@@ -138,7 +202,10 @@ export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
 
     closeBtn.addEventListener('click', () => settle(false));
     cancelBtn.addEventListener('click', () => settle(false));
-    confirmBtn.addEventListener('click', () => settle(true));
+    confirmBtn.addEventListener('click', () => {
+      if (confirmBtn.disabled) return;
+      settle(true);
+    });
     backdrop.addEventListener('click', (e) => {
       if (e.target === backdrop) settle(false);
     });

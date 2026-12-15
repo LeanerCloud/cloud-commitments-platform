@@ -136,4 +136,105 @@ describe('confirmDialog', () => {
     tab();
     expect(document.activeElement?.classList.contains('modal-confirm-close')).toBe(true);
   });
+
+  describe('requireText', () => {
+    const typePhrase = (input: HTMLInputElement, value: string): void => {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    it('renders no input or status region when requireText is omitted', () => {
+      void confirmDialog({ title: 't', body: 'b' });
+      expect(document.querySelector('.modal-confirm-require-input')).toBeNull();
+      expect(document.querySelector('.modal-confirm-require-status')).toBeNull();
+      expect(document.querySelector<HTMLButtonElement>('.btn-primary')!.disabled).toBe(false);
+    });
+
+    it('disables confirm until exact phrase matches, focuses input, and allows trimmed match', async () => {
+      const promise = confirmDialog({
+        title: 'Override quantity?',
+        body: 'Buying above recommended.',
+        confirmLabel: 'Override and buy',
+        destructive: true,
+        requireText: 'buy 12 instead of 8',
+      });
+      const input = document.querySelector<HTMLInputElement>('.modal-confirm-require-input')!;
+      const label = document.querySelector<HTMLLabelElement>('.modal-confirm-require-label')!;
+      const confirmBtn = document.querySelector<HTMLButtonElement>('.btn-destructive')!;
+      const status = document.querySelector<HTMLElement>('.modal-confirm-require-status')!;
+
+      expect(input).not.toBeNull();
+      expect(input.type).toBe('text');
+      expect(input.getAttribute('autocomplete')).toBe('off');
+      expect(label.htmlFor).toBe(input.id);
+      expect(label.textContent).toContain('buy 12 instead of 8');
+      expect(document.activeElement).toBe(input);
+      expect(confirmBtn.disabled).toBe(true);
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(status.textContent).toBe('');
+
+      // Leading/trailing whitespace is trimmed and enables Confirm.
+      typePhrase(input, '  buy 12 instead of 8  ');
+      expect(confirmBtn.disabled).toBe(false);
+      expect(status.textContent).toBe('');
+
+      confirmBtn.click();
+      await expect(promise).resolves.toBe(true);
+    });
+
+    it('rejects wrong case and extra internal whitespace and announces mismatch politely', () => {
+      void confirmDialog({
+        title: 'Override?',
+        body: 'b',
+        requireText: 'buy 12 instead of 8',
+      });
+      const input = document.querySelector<HTMLInputElement>('.modal-confirm-require-input')!;
+      const confirmBtn = document.querySelector<HTMLButtonElement>('.btn-primary')!;
+      const status = document.querySelector<HTMLElement>('.modal-confirm-require-status')!;
+
+      typePhrase(input, 'Buy 12 instead of 8');
+      expect(confirmBtn.disabled).toBe(true);
+      expect(status.textContent).toContain('buy 12 instead of 8');
+
+      typePhrase(input, 'buy  12 instead of 8');
+      expect(confirmBtn.disabled).toBe(true);
+      expect(status.textContent).toContain('buy 12 instead of 8');
+
+      // Clearing input clears the mismatch announcement.
+      typePhrase(input, '   ');
+      expect(confirmBtn.disabled).toBe(true);
+      expect(status.textContent).toBe('');
+    });
+
+    it('includes the input in the Tab focus trap and adds Confirm once enabled', () => {
+      void confirmDialog({
+        title: 'Override?',
+        body: 'b',
+        requireText: 'buy 5 instead of 3',
+      });
+      const input = document.querySelector<HTMLInputElement>('.modal-confirm-require-input')!;
+      const cancelBtn = document.querySelector<HTMLButtonElement>('.btn-secondary')!;
+      const confirmBtn = document.querySelector<HTMLButtonElement>('.btn-primary')!;
+      const closeBtn = document.querySelector<HTMLButtonElement>('.modal-confirm-close')!;
+      const tab = (shiftKey = false): void => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey }));
+      };
+
+      // Initially Confirm is disabled: focus cycles close-X -> input -> Cancel -> close-X.
+      expect(document.activeElement).toBe(input);
+      tab();
+      expect(document.activeElement).toBe(cancelBtn);
+      tab();
+      expect(document.activeElement).toBe(closeBtn);
+      tab();
+      expect(document.activeElement).toBe(input);
+
+      // Once phrase matches (e.g. via paste triggering input), Confirm enters the cycle.
+      typePhrase(input, 'buy 5 instead of 3');
+      tab();
+      expect(document.activeElement).toBe(cancelBtn);
+      tab();
+      expect(document.activeElement).toBe(confirmBtn);
+    });
+  });
 });
