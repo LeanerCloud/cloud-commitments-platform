@@ -82,8 +82,8 @@ func NewService(cfg ServiceConfig) *Service {
 	}
 
 	// Empty DashboardURL produces broken setup/reset emails because the
-	// service layer constructs links as fmt.Sprintf("%s/reset-password?...",
-	// dashboardURL, token) — an empty prefix yields "/reset-password?token=..."
+	// service layer constructs links as fmt.Sprintf("%s/reset-password#...",
+	// dashboardURL, token) — an empty prefix yields "/reset-password#token=..."
 	// which is unclickable in any MUA. Surface this loudly at startup so
 	// operators see the misconfiguration before the first user gets a broken
 	// invite email rather than after. See issue #355.
