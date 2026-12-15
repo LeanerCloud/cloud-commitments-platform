@@ -90,11 +90,55 @@ for (const width of [1280, 390]) {
     await page.keyboard.press('Escape');
     await expect(modal).toHaveCount(0);
     await expect(timeline.locator('[data-event="event-2"]')).toBeFocused();
-    for (const provider of ['azure', 'gcp']) {
-      await timeline.getByRole('combobox', { name: 'Cloud provider', exact: true }).selectOption(provider);
-      await expect(timeline.locator('[data-state]')).toContainText('only for AWS');
-    }
+    await expect(timeline.locator('.settings-help')).not.toContainText('not executed yet');
+    await expect(timeline.locator('.settings-help')).toContainText('Auto Approve');
+    await expect(timeline.getByRole('combobox', { name: 'Cloud provider', exact: true }).locator('option')).toHaveText(['AWS']);
     expect(saves).toHaveLength(2);
+    expect(errors).toEqual([]);
+  });
+
+  test(`fired tranche resolves via modal with CSRF and reloads at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.fallback() : route.abort());
+    await seedAuth(page); await mockApi(page);
+    await page.route('**/api/commitment-options', route => route.fulfill({ json: { status: 'ok', aws: {} } }));
+    await page.route('**/api/ri-exchange/config', route => route.fulfill({ json: { mode: 'manual', auto_exchange_enabled: false, utilization_threshold: 80, max_payment_per_exchange_usd: 0, max_payment_daily_usd: 0, lookback_days: 30 } }));
+    await page.route('**/api/ladder/configs', route => route.fulfill({ json: { configs: [] } }));
+    const events: LadderEvent[] = [{
+      id: 'fired-1', config_id: 'config', run_id: 'run', layer_type: 'compute-sp', term: '1yr', payment_option: 'no-upfront',
+      status: 'fired', run_status: 'planned', execution_id: 'exec-1', revision: 0, amount_usd_hr: '1.000000',
+      scheduled_date: '2030-01-02T00:00:00Z', created_at: '2026-01-01T00:00:00Z',
+    }];
+    const run: LadderRun = { id: 'run', config_id: 'config', status: 'planned', started_at: '2026-01-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z', baseline_usd_hr: null, existing_usd_hr: null, target_usd_hr: null, gap_usd_hr: null, total_hourly_commit: '1.000000', actions: [] };
+    const resolves: { url: string; headers: Record<string, string>; body: unknown }[] = [];
+    await page.route('**/api/ladder/runs?*', route => route.fulfill({ json: { total_count: 1, runs: [run] } }));
+    await page.route('**/api/ladder/tranches?*', route => route.fulfill({ json: { total_count: events.length, total_usd_hr: ladderTotal(events), events } }));
+    await page.route('**/api/ladder/tranches/*/resolve', async route => {
+      expect(route.request().method()).toBe('POST');
+      const body = route.request().postDataJSON();
+      resolves.push({ url: route.request().url(), headers: route.request().headers(), body });
+      events[0]!.status = 'failed';
+      run.status = 'failed';
+      await route.fulfill({ json: { id: 'fired-1', status: 'failed', status_reason: 'operator:failed:proven', replayed: false } });
+    });
+
+    await page.goto('/admin/purchasing');
+    const timeline = page.locator('#ladder-purchase-timeline');
+    await timeline.getByRole('button', { name: 'Clear filters' }).click();
+    await timeline.locator('[data-resolve="fired-1"]').click();
+
+    const modal = page.locator('.ladder-tranche-resolver');
+    await expect(modal).toBeVisible();
+    await modal.locator('#ladder-resolve-reason').fill('verified no purchase in AWS console');
+    await modal.getByRole('button', { name: 'Resolve as failed' }).click();
+
+    await expect(modal).toHaveCount(0);
+    expect(resolves).toHaveLength(1);
+    expect(resolves[0]!.body).toEqual({ outcome: 'failed', reason: 'verified no purchase in AWS console' });
+    await expect(timeline.locator('[data-table]')).toContainText('Failed');
+    await expect(timeline.locator('[data-resolve="fired-1"]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }

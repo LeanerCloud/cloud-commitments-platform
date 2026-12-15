@@ -30,7 +30,7 @@ test('real selection opens editor, UTC draft resets and cancel preserves authori
   expect(event.amount_usd_hr).toBe('1.000000');
 });
 
-test('combined filters reset and unsupported providers have distinct states', async () => {
+test('combined filters reset and provider selector offers AWS only', async () => {
   await initLadderTimeline(document.getElementById('timeline')!, [], false);
   const filter = document.querySelector<HTMLSelectElement>('[data-filter="term"]')!;
   filter.value = '1yr'; filter.dispatchEvent(new Event('change'));
@@ -38,10 +38,8 @@ test('combined filters reset and unsupported providers have distinct states', as
   document.querySelector<HTMLButtonElement>('#timeline [data-reset]')!.click();
   expect(filter.value).toBe('');
   const provider = document.querySelector<HTMLSelectElement>('[data-provider]')!;
-  provider.value = 'azure'; provider.dispatchEvent(new Event('change'));
-  expect(document.querySelector('[data-content]')!.hasAttribute('hidden')).toBe(true);
+  expect(Array.from(provider.options).map(o => o.value)).toEqual(['aws']);
   expect(getLadderEvents).toHaveBeenCalledTimes(1);
-  expect(document.querySelector('[data-state]')!.textContent).toContain('only for AWS');
 });
 
 test('graph selection saves once while pending, then reloads authoritative state', async () => {

@@ -7,7 +7,7 @@
 // The harness registers the module mocks, so it must be imported first.
 import { event, run, tokenColors } from './ladder-timeline-harness';
 import { listAccountsMinimal } from '../api/accounts';
-import { getLadderEvents, getLadderRuns, type LadderEvent, type LadderRun } from '../api/ladder';
+import { getLadderEvents, getLadderRuns, resolveLadderEvent, type LadderEvent, type LadderRun } from '../api/ladder';
 import { initLadderTimeline, disposeLadderTimeline } from '../ladder-timeline';
 import { canAccess } from '../permissions';
 import { Chart } from 'chart.js';
@@ -152,5 +152,99 @@ describe('run progress (S13)', () => {
     pick('');
     expect(el.hidden).toBe(true);
     expect(el.textContent).toBe('');
+  });
+});
+
+describe('timeline copy and fired tranche resolve (L-05)', () => {
+  const flush = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  const firedEvent: LadderEvent = { ...event, id: 'fired-1', status: 'fired', execution_id: 'exec-1' };
+
+  test('timeline and editor copy accurately reflect default-off automated execution', async () => {
+    await initLadderTimeline(document.getElementById('timeline')!, [], false);
+    const help = document.querySelector('.ladder-timeline .settings-help')!.textContent ?? '';
+    expect(help).not.toContain('not executed yet');
+    expect(help).toContain('Auto Approve');
+
+    document.querySelector<HTMLButtonElement>('[data-event]')!.click();
+    const modalText = document.querySelector('.ladder-event-editor')!.textContent ?? '';
+    expect(modalText).not.toContain('Purchases are not executed by this editor');
+    expect(modalText).toContain('Auto Approve');
+    document.querySelector<HTMLButtonElement>('.ladder-event-editor [data-cancel]')!.click();
+  });
+
+  test('Resolve button renders only for fired tranches when execute:purchases is granted', async () => {
+    jest.mocked(getLadderEvents).mockResolvedValue([event, firedEvent, { ...event, id: 'failed-1', status: 'failed' }]);
+    await initLadderTimeline(document.getElementById('timeline')!, [], false);
+    document.querySelector<HTMLButtonElement>('[data-reset]')!.click();
+    expect(document.querySelector('[data-resolve="one"]')).toBeNull();
+    expect(document.querySelector('[data-resolve="failed-1"]')).toBeNull();
+    expect(document.querySelector('[data-resolve="fired-1"]')).not.toBeNull();
+
+    jest.mocked(canAccess).mockImplementation((action, resource) => !(action === 'execute' && resource === 'purchases'));
+    await initLadderTimeline(document.getElementById('timeline')!, [], false);
+    document.querySelector<HTMLButtonElement>('[data-reset]')!.click();
+    expect(document.querySelector('[data-resolve="fired-1"]')).toBeNull();
+  });
+
+  test('Resolve modal validates reason, supports cloud_check, guards double submit, and reloads on success', async () => {
+    let finish!: (res: Awaited<ReturnType<typeof resolveLadderEvent>>) => void;
+    jest.mocked(resolveLadderEvent).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    jest.mocked(getLadderEvents).mockResolvedValue([firedEvent]);
+    await initLadderTimeline(document.getElementById('timeline')!, [], false);
+    document.querySelector<HTMLButtonElement>('[data-reset]')!.click();
+
+    document.querySelector<HTMLButtonElement>('[data-resolve="fired-1"]')!.click();
+    const modal = document.querySelector('.ladder-tranche-resolver')!;
+    expect(modal).not.toBeNull();
+    const form = modal.querySelector<HTMLFormElement>('form')!;
+    const reason = modal.querySelector<HTMLTextAreaElement>('#ladder-resolve-reason')!;
+    const alert = modal.querySelector<HTMLElement>('#ladder-resolve-error')!;
+
+    reason.value = 'too short';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(alert.textContent).toContain('10 to 300');
+    expect(resolveLadderEvent).not.toHaveBeenCalled();
+
+    reason.value = 'verified no purchase exists in AWS console';
+    const ack = modal.querySelector<HTMLInputElement>('#ladder-resolve-ack')!;
+    ack.checked = true;
+    ack.dispatchEvent(new Event('change'));
+    const region = modal.querySelector<HTMLInputElement>('#ladder-resolve-region')!;
+    region.value = 'us-east-1';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(resolveLadderEvent).toHaveBeenCalledTimes(1);
+    expect(resolveLadderEvent).toHaveBeenCalledWith('fired-1', expect.objectContaining({
+      outcome: 'failed',
+      reason: 'verified no purchase exists in AWS console',
+      acknowledge_unknown_outcome: true,
+      cloud_check: expect.objectContaining({
+        checked_account_id: '123',
+        checked_region: 'us-east-1',
+        checked_service: 'compute-sp',
+      }),
+    }));
+
+    finish({ id: 'fired-1', status: 'failed', status_reason: 'operator:failed:unverified', replayed: false });
+    await flush();
+    expect(document.querySelector('.ladder-tranche-resolver')).toBeNull();
+    expect(getLadderEvents).toHaveBeenCalledTimes(2);
+  });
+
+  test('Resolve error retains draft in modal', async () => {
+    jest.mocked(resolveLadderEvent).mockRejectedValue(new Error('Conflict: tranche changed'));
+    jest.mocked(getLadderEvents).mockResolvedValue([firedEvent]);
+    await initLadderTimeline(document.getElementById('timeline')!, [], false);
+    document.querySelector<HTMLButtonElement>('[data-reset]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-resolve="fired-1"]')!.click();
+
+    const modal = document.querySelector('.ladder-tranche-resolver')!;
+    const reason = modal.querySelector<HTMLTextAreaElement>('#ladder-resolve-reason')!;
+    reason.value = 'verified no purchase exists in AWS console';
+    modal.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect(document.querySelector('.ladder-tranche-resolver')).not.toBeNull();
+    expect(modal.querySelector('#ladder-resolve-error')!.textContent).toContain('Conflict: tranche changed');
+    expect(reason.value).toBe('verified no purchase exists in AWS console');
   });
 });

@@ -4,7 +4,7 @@ import { getLadderEvents, getLadderRuns, type LadderConfig, type LadderEvent, ty
 import { canAccess } from './permissions';
 import { escapeHtml } from './utils';
 import { emptyLadderFilters, filterLadderEvents, ladderDimensions, ladderFilterOptions, ladderEditReason, ladderTotalOd, ladderOdAmount, ladderLabel, formatLadderAmount, formatLadderUnits, ladderNotCountedNote, LADDER_COUNTED_NOTE, ladderTrancheCounts, LADDER_DELAYED_FIRST_STEP_NOTE, formatLadderDateTime, formatLadderUtcInput, parseLadderUtcInput, type LadderFilters } from './ladder-timeline-filters';
-import { openLadderEventEditor } from './ladder-timeline-editor';
+import { openLadderEventEditor, openLadderTrancheResolver } from './ladder-timeline-editor';
 import { onThemeChange } from './lib/chart-theme';
 import { ladderChartConfig, ladderChartModel, ladderChartSummary, LADDER_UNIT_LABEL } from './ladder-timeline-chart';
 
@@ -55,9 +55,9 @@ export async function initLadderTimeline(root: HTMLElement, configs: readonly La
   const group = (id: string, label: string, control: string): string => `<div class="form-group"><label for="ladder-timeline-${id}">${label}</label>${control}</div>`;
   const dateInput = (edge: 'from' | 'to'): string => `<input type="text" id="ladder-timeline-${edge}" data-date="${edge}" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="YYYY-MM-DD HH:MM" aria-describedby="ladder-timeline-date-hint ladder-timeline-date-error">`;
   root.innerHTML = `<fieldset class="settings-category ladder-timeline"><legend>Planned purchases</legend>
-    <p class="settings-help">Inspect retained planning tranches and edit future scheduled budgets.
-    Ladder purchases are not executed yet. Coverage and expiry forecasts are unavailable.</p>
-    <div class="ladder-timeline-controls">${group('provider', 'Cloud provider', '<select id="ladder-timeline-provider" data-provider><option value="aws">AWS</option><option value="azure">Azure</option><option value="gcp">GCP</option></select>')}
+    <p class="settings-help">Inspect retained planning tranches, edit future scheduled budgets, and resolve fired tranches.
+    Automated execution is off by default and runs only when the operator execution switch is on and an account is set to Auto Approve. Coverage and expiry forecasts are unavailable.</p>
+    <div class="ladder-timeline-controls">${group('provider', 'Cloud provider', '<select id="ladder-timeline-provider" data-provider><option value="aws">AWS</option></select>')}
     ${group('account', 'Cloud account', '<select id="ladder-timeline-account" data-account></select>')}<button type="button" class="btn btn-secondary" data-reload>Reload timeline</button></div>
     <p class="ladder-timeline-state" data-state role="status"></p><div data-content hidden>
     <div class="ladder-timeline-controls">${ladderDimensions.map(key => group(key, labels[key], `<select id="ladder-timeline-${key}" data-filter="${key}"></select>`)).join('')}
@@ -161,11 +161,19 @@ export async function initLadderTimeline(root: HTMLElement, configs: readonly La
     }
     table.innerHTML = `<table class="data-table" aria-label="Planned purchase tranches"><caption>Planned purchases with running cumulative total. ${LADDER_COUNTED_NOTE} The base is the selected run's existing commitment, or 0 (planned additions only) when no run is selected.</caption><thead><tr><th>Scheduled (UTC)</th><th>Type</th><th>Term</th><th>Payment</th><th>Budget (${LADDER_UNIT_LABEL.toLowerCase()})</th><th>Cumulative (${LADDER_UNIT_LABEL.toLowerCase()})</th><th>Status</th><th>Select or edit</th></tr></thead><tbody>${visible.map(event => {
       const reason = ladderEditReason(event);
-      return `<tr class="${event.id === selectedID ? 'ladder-selected' : ''}"><td>${escapeHtml(formatLadderDateTime(event.scheduled_date))}</td><td>${escapeHtml(ladderLabel('layer_type', event.layer_type))}</td><td>${escapeHtml(ladderLabel('term', event.term))}</td><td>${escapeHtml(ladderLabel('payment_option', event.payment_option))}</td><td>${escapeHtml(formatLadderAmount(ladderOdAmount(event)))}</td><td>${escapeHtml(cumulativeCell(event))}</td><td>${escapeHtml(ladderLabel('status', event.status))}</td><td><button type="button" class="btn-small" data-event="${escapeHtml(event.id)}" ${event.id === selectedID ? 'aria-current="true"' : ''}>${!reason && canAccess('update', 'config') ? 'Edit' : 'Select'}</button>${reason ? `<span>${escapeHtml(reason)}</span>` : ''}</td></tr>`;
+      const resolveBtn = event.status === 'fired' && canAccess('execute', 'purchases')
+        ? `<button type="button" class="btn-small btn-secondary" data-resolve="${escapeHtml(event.id)}">Resolve</button>` : '';
+      return `<tr class="${event.id === selectedID ? 'ladder-selected' : ''}"><td>${escapeHtml(formatLadderDateTime(event.scheduled_date))}</td><td>${escapeHtml(ladderLabel('layer_type', event.layer_type))}</td><td>${escapeHtml(ladderLabel('term', event.term))}</td><td>${escapeHtml(ladderLabel('payment_option', event.payment_option))}</td><td>${escapeHtml(formatLadderAmount(ladderOdAmount(event)))}</td><td>${escapeHtml(cumulativeCell(event))}</td><td>${escapeHtml(ladderLabel('status', event.status))}</td><td><button type="button" class="btn-small" data-event="${escapeHtml(event.id)}" ${event.id === selectedID ? 'aria-current="true"' : ''}>${!reason && canAccess('update', 'config') ? 'Edit' : 'Select'}</button>${resolveBtn}${reason ? `<span>${escapeHtml(reason)}</span>` : ''}</td></tr>`;
     }).join('')}</tbody></table>`;
     table.querySelectorAll<HTMLButtonElement>('[data-event]').forEach(button => button.addEventListener('click', () => {
       const event = visible.find(item => item.id === button.dataset['event']);
       if (event) selectEvent(event);
+    }));
+    table.querySelectorAll<HTMLButtonElement>('[data-resolve]').forEach(button => button.addEventListener('click', () => {
+      const event = visible.find(item => item.id === button.dataset['resolve']);
+      if (!event) return;
+      const acct = accounts.find(item => item.id === account.value);
+      openLadderTrancheResolver(event, acct?.external_id || account.value, () => { void load().then(() => focusEvent(event.id)); });
     }));
   };
   const load = async (): Promise<void> => {
