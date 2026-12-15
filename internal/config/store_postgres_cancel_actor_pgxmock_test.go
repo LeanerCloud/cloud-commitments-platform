@@ -113,7 +113,7 @@ func TestPGXMock_ExecutionCancelActorWritesOnlyCanceledBy(t *testing.T) {
 		return pgxmock.QueryMatcherRegexp.Match(expected, actual)
 	})))
 	require.NoError(t, err)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 	ctx := context.Background()
 
 	actor := "11111111-1111-1111-1111-111111111111"

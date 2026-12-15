@@ -45,6 +45,10 @@ func (s *PostgresStore) RescheduleAwaitingExecution(ctx context.Context, executi
 }
 
 func (s *PostgresStore) transitionExecutionStatus(ctx context.Context, q executionQuerier, executionID string, fromStatuses []string, toStatus string, actor *string, sawEmpty *bool, tokenHash *string) (*PurchaseExecution, error) {
+	qoCol, err := s.quantityOverrideColumn(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	var cancelActor *string
 	if toStatus == StatusCanceled {
 		cancelActor = actor
@@ -65,7 +69,8 @@ func (s *PostgresStore) transitionExecutionStatus(ctx context.Context, q executi
 		          created_by_user_id, retry_execution_id, retry_attempt_n,
 		          approval_token_expires_at,
 		          executed_by_user_id, executed_at, pre_approval_skip_reason,
-		          idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		          idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		          ` + qoCol + `
 	`
 
 	records, err := queryExecutionsOn(ctx, q, query, executionID, toStatus, fromStatuses, actor, cancelActor, sawEmpty, tokenHash)
@@ -74,7 +79,7 @@ func (s *PostgresStore) transitionExecutionStatus(ctx context.Context, q executi
 	}
 
 	if len(records) == 0 {
-		return nil, transitionRejection(ctx, q, executionID, fromStatuses, toStatus, tokenHash != nil)
+		return nil, s.transitionRejection(ctx, q, executionID, fromStatuses, toStatus, tokenHash != nil)
 	}
 
 	return &records[0], nil
@@ -86,8 +91,8 @@ func (s *PostgresStore) transitionExecutionStatus(ctx context.Context, q executi
 // allowed status (ErrApprovalTokenChanged), or a status CAS lost
 // (ErrExecutionNotInExpectedStatus). Extracted to keep the caller under the
 // gocyclo threshold.
-func transitionRejection(ctx context.Context, q executionQuerier, executionID string, fromStatuses []string, toStatus string, tokenPinned bool) error {
-	existing, existErr := getExecutionByIDOn(ctx, q, executionID)
+func (s *PostgresStore) transitionRejection(ctx context.Context, q executionQuerier, executionID string, fromStatuses []string, toStatus string, tokenPinned bool) error {
+	existing, existErr := s.getExecutionByIDOn(ctx, q, executionID)
 	if errors.Is(existErr, ErrNotFound) {
 		// Wrap ErrNotFound so callers (e.g. the purchase reaper) can
 		// use errors.Is to distinguish "row vanished mid-flight" — a

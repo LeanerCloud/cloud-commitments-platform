@@ -44,6 +44,13 @@ const familyMigrationVersion = 177
 // terminalAtMigrationVersion adds the marketplace listing terminal_at columns.
 const terminalAtMigrationVersion = 179
 
+// quantityOverrideMigrationVersion adds purchase_executions.quantity_override (T33).
+const quantityOverrideMigrationVersion = 180
+
+// ErrQuantityOverrideNotReady is returned when a caller tries to persist a
+// non-nil quantity_override audit payload before migration 000180 is applied.
+var ErrQuantityOverrideNotReady = errors.New("quantity override audit cannot be persisted until migration 000180 is applied")
+
 // ReadoptMaxExpiredAge bounds how long after expiry an unapproved plan-step
 // root may be re-armed. updated_at is the expiry time because nothing writes an
 // expired row afterwards; a future writer that bumps it only widens the window.
@@ -191,4 +198,22 @@ func (s *PostgresStore) readoptSchemaReady(ctx context.Context, q rowQuerier) (b
 // transaction.
 func (s *PostgresStore) sweepCeilingSchemaReady(ctx context.Context, q rowQuerier) (bool, error) {
 	return s.migrationApplied(ctx, q, sweepCeilingMigrationVersion)
+}
+
+// quantityOverrideNotMigrated stands in for purchase_executions.quantity_override
+// on a schema below quantityOverrideMigrationVersion so every reader keeps one
+// column list.
+const quantityOverrideNotMigrated = "NULL::jsonb AS quantity_override"
+
+// quantityOverrideColumn returns the purchase_executions.quantity_override
+// select expression for the current schema version.
+func (s *PostgresStore) quantityOverrideColumn(ctx context.Context, q rowQuerier) (string, error) {
+	ready, err := s.migrationApplied(ctx, q, quantityOverrideMigrationVersion)
+	if err != nil {
+		return "", err
+	}
+	if !ready {
+		return quantityOverrideNotMigrated, nil
+	}
+	return "quantity_override", nil
 }

@@ -51,6 +51,10 @@ func (s *PostgresStore) SavePurchaseExecutionTx(ctx context.Context, tx pgx.Tx, 
 	if err != nil {
 		return fmt.Errorf("failed to marshal recommendations: %w", err)
 	}
+	quantityOverrideJSON, err := s.prepareQuantityOverrideArg(ctx, tx, execution.QuantityOverride)
+	if err != nil {
+		return err
+	}
 
 	// Capacity % defaults to 100 (= "bought the full recommendation")
 	// for legacy / scheduler paths that don't set the field.
@@ -153,10 +157,45 @@ func (s *PostgresStore) SavePurchaseExecutionTx(ctx context.Context, tx pgx.Tx, 
 		execution.CreatedBySystem,
 		execution.FirstDispatchAt,
 	)
-
 	if err != nil {
 		return fmt.Errorf("failed to save purchase execution: %w", err)
 	}
+	return stampQuantityOverrideTx(ctx, tx, execution.ExecutionID, quantityOverrideJSON)
+}
 
+func (s *PostgresStore) prepareQuantityOverrideArg(ctx context.Context, tx pgx.Tx, override *QuantityOverride) ([]byte, error) {
+	if override == nil {
+		return nil, nil
+	}
+	hasQuantityOverride, err := s.migrationApplied(ctx, tx, quantityOverrideMigrationVersion)
+	if err != nil {
+		return nil, fmt.Errorf("check quantity_override schema version: %w", err)
+	}
+	if !hasQuantityOverride {
+		return nil, ErrQuantityOverrideNotReady
+	}
+	encoded, err := json.Marshal(override)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal quantity_override: %w", err)
+	}
+	return encoded, nil
+}
+
+// stampQuantityOverrideTx records the quantity_override audit payload once in
+// the same transaction as the execution insert. Keeping it separate from the
+// single INSERT statement preserves pre-000180 compatibility for nil overrides
+// without duplicating the idempotency_key INSERT.
+func stampQuantityOverrideTx(ctx context.Context, tx pgx.Tx, executionID string, encoded []byte) error {
+	if len(encoded) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `
+		UPDATE purchase_executions
+		SET quantity_override = $2
+		WHERE execution_id = $1 AND quantity_override IS NULL
+	`, executionID, encoded)
+	if err != nil {
+		return fmt.Errorf("failed to stamp quantity_override: %w", err)
+	}
 	return nil
 }

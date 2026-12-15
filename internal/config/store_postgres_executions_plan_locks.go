@@ -74,6 +74,10 @@ func (s *PostgresStore) ListRecentSubmitsTx(ctx context.Context, tx pgx.Tx, crea
 	if creatorID != "" {
 		creator = &creatorID
 	}
+	qoCol, err := s.quantityOverrideColumn(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	query := `
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
 		       notification_sent, approval_token_hash, recommendations,
@@ -82,7 +86,8 @@ func (s *PostgresStore) ListRecentSubmitsTx(ctx context.Context, tx pgx.Tx, crea
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       ` + qoCol + `
 		FROM purchase_executions
 		WHERE source = $3
 		  AND status IN (` + submitDedupeStatuses + `)

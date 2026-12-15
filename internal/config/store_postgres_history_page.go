@@ -213,6 +213,10 @@ func (s *PostgresStore) ListHistoryExecutionsPage(ctx context.Context, q History
 		cond, args = historyKeysetCondition("scheduled_date", "execution_id", HistorySourceExecution, q.After, args)
 		conds = append(conds, cond)
 	}
+	qoCol, err := s.quantityOverrideColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	args = append(args, clampHistoryPageLimit(q.Limit))
 	query := fmt.Sprintf(`
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
@@ -222,10 +226,11 @@ func (s *PostgresStore) ListHistoryExecutionsPage(ctx context.Context, q History
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       %s
 		FROM purchase_executions%s
 		ORDER BY scheduled_date DESC, execution_id DESC
 		LIMIT $%d
-	`, whereClause(conds), len(args))
+	`, qoCol, whereClause(conds), len(args))
 	return s.queryExecutions(ctx, query, args...)
 }

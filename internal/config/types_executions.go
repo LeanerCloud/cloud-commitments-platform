@@ -10,6 +10,24 @@ import (
 // from the map, so a plain lookup yields the correct zero.
 type ExecutionStatusCounts map[string]int
 
+// QuantityOverrideItem records one identity key whose requested purchase count
+// exceeded the stored recommendation count.
+type QuantityOverrideItem struct {
+	Key         string `json:"key" dynamodbav:"key"`
+	Description string `json:"description" dynamodbav:"description"`
+	Recommended int    `json:"recommended" dynamodbav:"recommended"`
+	Requested   int    `json:"requested" dynamodbav:"requested"`
+}
+
+// QuantityOverride records the audit metadata for a web purchase that
+// explicitly overrode the recommended commitment count with a typed phrase.
+type QuantityOverride struct {
+	OverriddenAt time.Time              `json:"overridden_at" dynamodbav:"overridden_at"`
+	OverriddenBy string                 `json:"overridden_by" dynamodbav:"overridden_by"`
+	Phrase       string                 `json:"phrase" dynamodbav:"phrase"`
+	Items        []QuantityOverrideItem `json:"items" dynamodbav:"items"`
+}
+
 // PurchaseExecution represents a single execution of a purchase plan.
 type PurchaseExecution struct {
 	ScheduledDate time.Time  `json:"scheduled_date" dynamodbav:"scheduled_date"`
@@ -39,6 +57,10 @@ type PurchaseExecution struct {
 	// FirstDispatchAt is the time of the first dispatch of a purchase lineage.
 	// Server-only; insert-only in the upsert, set once by the dispatch stamp (migration 000154).
 	FirstDispatchAt *time.Time `json:"-" dynamodbav:"-"`
+	// QuantityOverride records the typed-phrase override audit payload when a
+	// web purchase bought above the stored recommendation count (migration
+	// 000180). NULL on normal executions and ladder/scheduled runs; insert-only.
+	QuantityOverride *QuantityOverride `json:"quantity_override,omitempty" dynamodbav:"quantity_override,omitempty"`
 	// ExecutedByUserID is the UUID of the session user who triggered a
 	// direct-execute (issue #289, execute-any/execute-own) or a run-now. NULL on rows
 	// that went through the normal approval flow. Together with

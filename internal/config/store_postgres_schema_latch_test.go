@@ -158,8 +158,9 @@ func TestLadderTxSchemaGates_BeforeFamilyColumn(t *testing.T) {
 func TestFamilyAndTerminalAtMigrationVersionsNameTheMigrationFiles(t *testing.T) {
 	t.Parallel()
 	for v, suffix := range map[int]string{
-		familyMigrationVersion:     "ladder_tranches_family.up.sql",
-		terminalAtMigrationVersion: "marketplace_listing_terminal_at.up.sql",
+		familyMigrationVersion:           "ladder_tranches_family.up.sql",
+		terminalAtMigrationVersion:       "marketplace_listing_terminal_at.up.sql",
+		quantityOverrideMigrationVersion: "purchase_execution_quantity_override.up.sql",
 	} {
 		name := fmt.Sprintf("%06d_%s", v, suffix)
 		_, err := os.Stat(filepath.Join("..", "database", "postgres", "migrations", name))
