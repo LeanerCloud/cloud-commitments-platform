@@ -3,6 +3,7 @@ package scheduler
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -138,7 +139,7 @@ func recommendationID(rec config.RecommendationRecord) (string, error) {
 // convertRecommendations under the gocyclo gate (.golangci.yml
 // min-complexity: 15; pre-commit hook flags > 10).
 func nonZeroPtr(v float64) *float64 {
-	if v > 0 {
+	if v > 0 && !math.IsNaN(v) && !math.IsInf(v, 0) {
 		return &v
 	}
 	return nil
@@ -277,6 +278,7 @@ func (s *Scheduler) convertRecommendations(recs []common.Recommendation, provide
 			Savings:             rec.EstimatedSavings,
 			OnDemandCost:        nonZeroPtr(rec.OnDemandCost),        // nil when provider API didn't return a baseline; frontend falls back to reconstruction (#274)
 			CoveredOnDemandCost: nonZeroPtr(rec.CoveredOnDemandCost), // nil when the provider parser did not report it (unverified against live Cost Explorer)
+			BreakEvenMonths:     nonZeroPtr(rec.BreakEvenMonths),     // nil when the provider did not report EstimatedBreakEvenInMonths (Savings Plans, Azure, GCP)
 			SavingsPercentage:   nonZeroPtr(rec.SavingsPercentage),   // provider-authoritative %; nil when not reported, frontend falls back to effectiveSavingsPct
 			UsageHistory:        rec.UsageHistory,                    // daily coverage pcts (nil when provider not yet wired; see #239)
 			Selected:            true,                                // Default to selected

@@ -84,6 +84,7 @@ export interface LocalRecommendation {
   payment?: string;
   savings: number;
   upfront_cost: number;
+  break_even_months?: number | null;
   // null = provider API did not return a monthly breakdown (renders as "—").
   monthly_cost?: number | null;
   // Canonical on-demand monthly baseline straight from the cloud provider
@@ -129,6 +130,8 @@ export interface RecommendationsSummary {
   total_monthly_savings?: number;
   total_upfront_cost?: number;
   avg_payback_months?: number;
+  payback_unverified?: boolean;
+  payback_note?: string;
 }
 
 // Plans types

@@ -1,6 +1,8 @@
-import { grossMonthlySavings } from '../lib/payback';
+import { grossMonthlySavings, isPaybackUnverified, PAYBACK_UNVERIFIED_DETAIL, PAYBACK_UNVERIFIED_LABEL_SUFFIX, PAYBACK_UNVERIFIED_NOTE } from '../lib/payback';
 import { pageLevelRange, formatPaybackRange } from '../recsflow/ranges';
+import { renderRecommendationsSummary } from '../recsflow/summary';
 import { groupRecsByCell } from '../recommendations';
+import * as state from '../state';
 import { mkRec } from './recommendations-harness';
 
 // Invented: 1 yr, upfront 1200, net savings 100 -> gross 100 + 1200/12 = 200 -> 6.0 months.
@@ -21,6 +23,27 @@ describe('grossMonthlySavings', () => {
   test('no upfront or a credit adds nothing', () => {
     expect(grossMonthlySavings({ ...rec, upfront_cost: 0 })).toBe(100);
     expect(grossMonthlySavings({ ...rec, upfront_cost: -12 })).toBe(100);
+  });
+
+  test('prefers provider-reported break_even_months when present', () => {
+    expect(grossMonthlySavings({ ...rec, break_even_months: 8 })).toBeCloseTo(150, 9);
+    expect(grossMonthlySavings({ ...rec, service: 'savings-plans-compute', break_even_months: 6 })).toBeCloseTo(200, 9);
+  });
+});
+
+describe('isPaybackUnverified', () => {
+  const sp = { provider: 'aws', service: 'savings-plans-compute', upfront_cost: 1200 } as const;
+
+  test('flags AWS Savings Plans with upfront cost and no break_even_months', () => {
+    expect(isPaybackUnverified(sp)).toBe(true);
+    expect(isPaybackUnverified({ ...sp, service: 'savingsplans' })).toBe(true);
+  });
+
+  test('does not flag when break_even_months is present, upfront is zero, or rec is RI/Azure', () => {
+    expect(isPaybackUnverified({ ...sp, break_even_months: 6 })).toBe(false);
+    expect(isPaybackUnverified({ ...sp, upfront_cost: 0 })).toBe(false);
+    expect(isPaybackUnverified({ provider: 'aws', service: 'ec2', upfront_cost: 1200 })).toBe(false);
+    expect(isPaybackUnverified({ provider: 'azure', service: 'savingsplans', upfront_cost: 0 })).toBe(false);
   });
 });
 
@@ -72,8 +95,21 @@ describe('pageLevelRange payback', () => {
     expect(pageLevelRange(groups).paybackMonthsMax).toBeCloseTo(12, 9);
   });
 
-  test('a gross-savings provider keeps upfront / savings', () => {
+  test('a gross-savings provider keeps upfront / savings and marks payback unverified', () => {
     const sp = mkRec({ provider: 'aws', service: 'savings-plans-compute', resource_type: '', term: 1, savings: 100, upfront_cost: 1200 });
-    expect(pageLevelRange(groupRecsByCell([sp])).paybackMonthsMax).toBeCloseTo(12, 9);
+    const plr = pageLevelRange(groupRecsByCell([sp]));
+    expect(plr.paybackMonthsMax).toBeCloseTo(12, 9);
+    expect(plr.paybackUnverified).toBe(true);
+  });
+
+  test('summary KPI tile labels Savings Plan upfront payback as approximate and unverified', () => {
+    document.body.innerHTML = '<div id="recommendations-summary"></div>';
+    state.clearSelectedRecommendations();
+    const sp = mkRec({ provider: 'aws', service: 'savings-plans-compute', resource_type: '', term: 1, savings: 100, upfront_cost: 1200 });
+    renderRecommendationsSummary(null, [sp], 1);
+    const tile = document.querySelector<HTMLElement>('#recommendations-summary [data-kpi="payback"]')!;
+    expect(tile.querySelector('h3')!.textContent).toBe(`Payback Period${PAYBACK_UNVERIFIED_LABEL_SUFFIX}`);
+    expect(tile.querySelector('.kpi-tile-detail')!.textContent).toBe(PAYBACK_UNVERIFIED_DETAIL);
+    expect(tile.title).toBe(PAYBACK_UNVERIFIED_NOTE);
   });
 });

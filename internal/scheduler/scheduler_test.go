@@ -1802,6 +1802,34 @@ func TestScheduler_ConvertRecommendations_CoveredOnDemandCost(t *testing.T) {
 	assert.NotContains(t, string(rawNil), "covered_on_demand_cost")
 }
 
+func TestScheduler_ConvertRecommendations_BreakEvenMonths(t *testing.T) {
+	scheduler := &Scheduler{}
+
+	records := scheduler.convertRecommendations([]common.Recommendation{
+		{
+			Provider: common.ProviderAWS, Service: common.ServiceEC2,
+			Region: "us-east-1", ResourceType: "m5.large",
+			Count: 1, Term: "1yr", PaymentOption: "all-upfront",
+			CommitmentCost: 1200, EstimatedSavings: 100, BreakEvenMonths: 5.5,
+		},
+		{
+			Provider: common.ProviderAWS, Service: common.ServiceEC2,
+			Region: "us-east-1", ResourceType: "m5.xlarge",
+			Count: 1, Term: "1yr", PaymentOption: "no-upfront",
+			CommitmentCost: 0, EstimatedSavings: 40,
+		},
+	}, "aws")
+	require.Len(t, records, 2)
+
+	require.NotNil(t, records[0].BreakEvenMonths)
+	assert.InDelta(t, 5.5, *records[0].BreakEvenMonths, 1e-9)
+	assert.Nil(t, records[1].BreakEvenMonths)
+
+	raw, err := json.Marshal(records[0])
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"break_even_months":5.5`)
+}
+
 // TestScheduler_ConvertRecommendations_SavingsPercentage pins the CLI/GUI
 // parity fix: the provider-authoritative SavingsPercentage (the same figure
 // the CLI/reporter prints) must be carried onto the RecommendationRecord so

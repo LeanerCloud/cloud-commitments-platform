@@ -210,7 +210,10 @@ func (c *recommendationsPageCollector) setPage(pg *config.RecommendationPage) er
 		return fmt.Errorf("recommendations page returned %d rows for limit %d", len(pg.Rows), c.page.limit)
 	}
 	c.rows = pg.Rows
-	c.summary = recommendationsSummary{count: pg.TotalCount, totalSavings: pg.TotalSavings, totalUpfront: pg.TotalUpfront, totalAmortized: pg.TotalAmortizedUpfront}
+	c.summary = recommendationsSummary{
+		count: pg.TotalCount, totalSavings: pg.TotalSavings, totalUpfront: pg.TotalUpfront,
+		totalAmortized: pg.TotalAmortizedUpfront, paybackUnverified: pg.HasUnverifiedPayback,
+	}
 	for _, r := range pg.Regions {
 		if c.summary.regionSet == nil {
 			c.summary.regionSet = make(map[string]struct{}, len(pg.Regions))

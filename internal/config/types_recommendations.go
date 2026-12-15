@@ -72,6 +72,11 @@ type RecommendationRecord struct {
 	// collapses the denominator) don't inflate the displayed effective
 	// savings %. See #274.
 	OnDemandCost *float64 `json:"on_demand_cost,omitempty" dynamodbav:"on_demand_cost,omitempty"`
+	// BreakEvenMonths is the provider-reported break-even period in months
+	// (AWS Cost Explorer ReservationPurchaseRecommendationDetail.EstimatedBreakEvenInMonths,
+	// copied from common.Recommendation.BreakEvenMonths). Nil when the provider
+	// did not report a positive value (Savings Plans, Azure, GCP, or legacy rows).
+	BreakEvenMonths *float64 `json:"break_even_months,omitempty" dynamodbav:"break_even_months,omitempty"`
 	// CoveredOnDemandCost is the monthly USD, at on-demand rates, of the usage
 	// this commitment would cover (common.Recommendation.CoveredOnDemandCost,
 	// set by the RI and Savings Plan parsers). Reservation netting uses it to

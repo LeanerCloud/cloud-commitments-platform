@@ -7722,6 +7722,10 @@ components:
             avg_payback_months:
               type: number
               format: double
+            payback_unverified:
+              type: boolean
+            payback_note:
+              type: string
         next_cursor:
           type: string
           description: >-
@@ -7781,6 +7785,14 @@ components:
         savings:
           type: number
           format: double
+        break_even_months:
+          type: number
+          format: double
+          nullable: true
+          description: >
+            Provider-reported break-even period in months (AWS Cost Explorer
+            EstimatedBreakEvenInMonths on Reservation recommendations). Absent
+            when not reported by the provider.
         covered_on_demand_cost:
           type: number
           format: double

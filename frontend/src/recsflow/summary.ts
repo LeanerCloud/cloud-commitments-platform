@@ -10,6 +10,7 @@ import { categoricalDisplayLabel } from './cellValues';
 import { groupRecsByCell } from './groups';
 import { headlineSavings } from './headline';
 import { SAVINGS_UNSCALED_NOTE } from '../dashboardflow/chartShared';
+import { PAYBACK_UNVERIFIED_DETAIL, PAYBACK_UNVERIFIED_LABEL_SUFFIX, PAYBACK_UNVERIFIED_NOTE } from '../lib/payback';
 
 /**
  * #180: the savings card's scope line, or null when the card covers every
@@ -96,9 +97,11 @@ export function renderRecommendationsSummary(
     : formatCurrency(0);
   // L-2: use NO_VALUE for absent/inapplicable payback rather than '0 months'
   // which falsely implies instantaneous payback.
-  const paybackText = hasRecs && plr.paybackMonthsMax > 0
+  const paybackShown = hasRecs && plr.paybackMonthsMax > 0;
+  const paybackText = paybackShown
     ? formatPaybackRange(plr.paybackMonthsMin, plr.paybackMonthsMax)
     : NO_VALUE;
+  const paybackUnverified = paybackShown && plr.paybackUnverified;
   // issue #748: count VARIANTS (= target.length), not cells (= plr.cellCount).
   // "Showing X of X" in the filter-status bar also counts variants, so both
   // numbers now agree on the same dataset.
@@ -116,7 +119,7 @@ export function renderRecommendationsSummary(
   // so; otherwise the two same-named KPIs disagree with no visible reason.
   const scopeText = isSelectionView ? null : savingsScopeText(variantCount, loadedCount);
   const upfrontLabel = isSelectionView ? 'Selected Upfront Cost' : 'Total Upfront Cost';
-  const paybackLabel = 'Payback Period';
+  const paybackLabel = paybackUnverified ? `Payback Period${PAYBACK_UNVERIFIED_LABEL_SUFFIX}` : 'Payback Period';
 
   // Issue #743: the same .kpi-tile component as Home's summary, so the two
   // pages' KPI cards match. The #180 scope line is the savings tile's detail.
@@ -127,11 +130,16 @@ export function renderRecommendationsSummary(
       ...(scopeText ? { detail: scopeText } : {}),
     },
     { kpi: 'upfront', title: upfrontLabel, value: upfrontText },
-    { kpi: 'payback', title: paybackLabel, value: paybackText },
+    {
+      kpi: 'payback', title: paybackLabel, value: paybackText,
+      ...(paybackUnverified ? { detail: PAYBACK_UNVERIFIED_DETAIL } : {}),
+    },
   ]);
   const savingsTile = container.querySelector<HTMLElement>('[data-kpi="savings"]');
   // Same tooltip text as Home's savings tile (#180): both sums are unscaled by the coverage cap.
   if (savingsTile) savingsTile.title = headline?.note ? `${headline.note} ${SAVINGS_UNSCALED_NOTE}` : SAVINGS_UNSCALED_NOTE;
+  const paybackTile = container.querySelector<HTMLElement>('[data-kpi="payback"]');
+  if (paybackTile && paybackUnverified) paybackTile.title = PAYBACK_UNVERIFIED_NOTE;
   const scopeDetail = container.querySelector<HTMLElement>('[data-kpi="savings"] .kpi-tile-detail');
   if (scopeDetail) scopeDetail.dataset['testid'] = 'savings-scope';
 }
