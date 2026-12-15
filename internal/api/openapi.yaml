@@ -3022,7 +3022,9 @@ paths:
         Two modes. Session mode: session bearer token plus X-CSRF-Token; the
         session must hold approve-any, or approve-own for an exchange it
         created, within the deployment account scope. Token mode (email
-        link): the approval token in the query string, no session needed
+        link): the approval token in the JSON request body {"token": "..."}
+        (preferred so the token stays out of access logs) or legacy query
+        string, no session needed
         unless 4-eyes mode is on, in which case a token request with no
         session fails with 500, including for an exchange with no recorded
         creator (every scheduler- or ladder-created exchange); such an
@@ -3031,8 +3033,7 @@ paths:
         over a token in the same request (the token is ignored); a session
         that lacks the permission, or holds only approve-own for an exchange
         it did not create, falls through to token mode when a token is
-        present; a CSRF rejection never falls through. The token is read
-        from the query string only. This route
+        present; a CSRF rejection never falls through. This route
         never returns 401: a request with no token and no usable session
         fails CSRF validation with 403. The token alone authorizes, so the
         route is open to callers without a session; token mode answers an
@@ -3048,6 +3049,9 @@ paths:
         - name: token
           in: query
           required: false
+          description: >
+            Legacy approval token query fallback. Prefer sending {"token": "..."}
+            in the JSON request body so the token stays out of access logs.
           schema:
             type: string
         - name: X-CSRF-Token
@@ -3056,6 +3060,16 @@ paths:
           description: CSRF token from the login response. Required in session mode.
           schema:
             type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  description: Approval token from the email link.
       responses:
         '200':
           description: Exchange approved and executed (the body carries a status such as completed or failed)
@@ -3128,7 +3142,9 @@ paths:
       tags: [RIExchange]
       summary: Reject a pending RI exchange (token-based, no session required)
       description: >
-        Authorized by the rejection token in the query string alone. A session
+        Authorized by the rejection token in the JSON request body
+        {"token": "..."} (preferred so the token stays out of access logs) or
+        legacy query string alone. A session
         is ignored and no CSRF check runs. A missing token is 400. An unknown
         exchange id gets the same 403 and body as a wrong token, so the route
         does not reveal which ids exist.
@@ -3137,8 +3153,21 @@ paths:
         - name: token
           in: query
           required: false
+          description: >
+            Legacy rejection token query fallback. Prefer sending {"token": "..."}
+            in the JSON request body so the token stays out of access logs.
           schema:
             type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  description: Rejection token from the email link.
       responses:
         '200':
           description: Exchange rejected
