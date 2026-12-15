@@ -34,14 +34,18 @@ func (s *PostgresStore) AmendLadderTranche(ctx context.Context, id, accountID, p
 		return nil, fmt.Errorf("amend ladder tranche: %w", err)
 	}
 	result := &LadderAmendmentResult{ID: id}
+	var canceledRuns []string
 	// The ladder lock is taken first, row locks after (see withLadderConfigLock),
 	// so the ceiling sum below is read against the planner's committed state.
 	err = s.withLadderConfigLock(ctx, configID, func(tx pgx.Tx) error {
-		return s.amendLadderTrancheTx(ctx, tx, configID, id, accountID, provider, actor, amendment, result)
+		var txErr error
+		canceledRuns, txErr = s.amendLadderTrancheTx(ctx, tx, configID, id, accountID, provider, actor, amendment, result)
+		return txErr
 	})
 	if err != nil {
 		return nil, fmt.Errorf("amend ladder tranche: %w", err)
 	}
+	rollUpLadderRunsBestEffort(ctx, s, "ladder_amend_overdue", canceledRuns)
 	return result, nil
 }
 
@@ -79,43 +83,46 @@ func (s *PostgresStore) ladderTrancheConfigID(ctx context.Context, id, accountID
 	return configID, err
 }
 
-func (s *PostgresStore) amendLadderTrancheTx(ctx context.Context, tx pgx.Tx, configID, id, accountID, provider, actor string, amendment LadderAmendment, result *LadderAmendmentResult) error {
+func (s *PostgresStore) amendLadderTrancheTx(ctx context.Context, tx pgx.Tx, configID, id, accountID, provider, actor string, amendment LadderAmendment, result *LadderAmendmentResult) ([]string, error) {
 	run, err := lockLadderRun(ctx, tx, id, accountID, provider)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if run.configID != configID {
-		return ErrLadderAmendConflict
+		return nil, ErrLadderAmendConflict
 	}
 	tranche, err := lockLadderTranche(ctx, tx, id, run, amendment.ScheduledDate)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !tranche.editable(run.status, *amendment.ExpectedRevision) {
-		return ErrLadderAmendConflict
+		return nil, ErrLadderAmendConflict
 	}
 	err = checkLadderRunTotal(ctx, tx, run, tranche.amount, amendment.AmountUSDHr, result)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	err = s.checkLadderConfigCeiling(ctx, tx, run.configID, tranche, amendment.AmountUSDHr)
+	canceledRuns, err := s.checkLadderConfigCeiling(ctx, tx, run.configID, tranche, amendment.AmountUSDHr)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	err = tx.QueryRow(ctx, `UPDATE ladder_tranches SET amount_usd_hr=$2::numeric,scheduled_date=$3,revision=revision+1
  WHERE id=$1 AND revision=$4 AND scheduled_date>clock_timestamp() AND $3::timestamptz>clock_timestamp()
  RETURNING revision,amount_usd_hr::text,scheduled_date`, id, amendment.AmountUSDHr, amendment.ScheduledDate, amendment.ExpectedRevision).
 		Scan(&result.Revision, &result.AmountUSDHr, &result.ScheduledDate)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrLadderAmendConflict
+		return nil, ErrLadderAmendConflict
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO ladder_tranche_amendments
  (tranche_id,actor,previous_revision,new_revision,previous_amount_usd_hr,new_amount_usd_hr,previous_scheduled_date,new_scheduled_date)
  VALUES ($1,$2,$3,$4,$5::numeric,$6::numeric,$7,$8)`, id, actor, tranche.revision, result.Revision, tranche.amount, result.AmountUSDHr, tranche.date, result.ScheduledDate)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return canceledRuns, nil
 }
 
 func lockLadderRun(ctx context.Context, tx pgx.Tx, id, accountID, provider string) (lockedLadderRun, error) {
