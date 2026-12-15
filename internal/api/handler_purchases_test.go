@@ -6580,37 +6580,51 @@ func TestRevoke_NoTimestamp_Allowed(t *testing.T) {
 	require.NoError(t, err, "legacy rows without timestamp must not be blocked by window check")
 }
 
-// TestRevokePurchase_GETRendersConfirmationPage_NoMutation verifies that a GET
-// to the revoke handler returns 200 HTML containing a confirmation form and
-// does NOT call TransitionExecutionStatus (no mutation).
-func TestRevokePurchase_GETRendersConfirmationPage_NoMutation(t *testing.T) {
+// TestRevokePurchase_GETNotRouted_NoHTMLForm verifies that GET /api/purchases/revoke/{id}
+// no longer renders an HTML confirmation form: unauthenticated requests get 401 and
+// authenticated requests fall through to GET /api/purchases/{id} and get 400 (invalid UUID).
+func TestRevokePurchase_GETNotRouted_NoHTMLForm(t *testing.T) {
 	ctx := context.Background()
 	execID := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-	token := "revoke-token-abc"
+	path := "/api/purchases/revoke/" + execID
 
-	// Store must NOT be called at all: the GET path short-circuits before any DB ops.
-	mockStore := new(MockConfigStore)
+	t.Run("unauthenticated returns 401", func(t *testing.T) {
+		mockStore := new(MockConfigStore)
+		mockAuth := new(MockAuthService)
+		h := &Handler{config: mockStore, auth: mockAuth}
+		req := &events.LambdaFunctionURLRequest{
+			RequestContext: events.LambdaFunctionURLRequestContext{
+				HTTP: events.LambdaFunctionURLRequestContextHTTPDescription{Method: "GET", Path: path},
+			},
+			QueryStringParameters: map[string]string{"token": "revoke-token-abc"},
+		}
+		resp, err := h.HandleRequest(ctx, req)
+		require.NoError(t, err)
+		assert.Equal(t, 401, resp.StatusCode, resp.Body)
+		assert.NotContains(t, resp.Headers["Content-Type"], "text/html")
+		assert.NotContains(t, resp.Body, "<form")
+		mockStore.AssertNotCalled(t, "GetExecutionByID")
+	})
 
-	handler := &Handler{config: mockStore}
-	req := &events.LambdaFunctionURLRequest{
-		RequestContext: events.LambdaFunctionURLRequestContext{
-			HTTP: events.LambdaFunctionURLRequestContextHTTPDescription{Method: "GET"},
-		},
-		QueryStringParameters: map[string]string{"token": token},
-	}
-	result, err := handler.revokeViaEmailToken(ctx, req, execID, token)
-	require.NoError(t, err)
-
-	raw, ok := result.(*rawResponse)
-	require.True(t, ok, "GET /revoke must return a *rawResponse (HTML confirmation page)")
-	assert.Contains(t, raw.body, `<form method="POST"`, "confirmation page must contain a POST form")
-	assert.Contains(t, raw.body, execID, "confirmation page must embed the execution ID")
-	assert.Contains(t, raw.body, `type="hidden"`, "token must be in a hidden input")
-	assert.Equal(t, "text/html; charset=utf-8", raw.contentType)
-
-	// No DB calls were made.
-	mockStore.AssertNotCalled(t, "GetExecutionByID")
-	mockStore.AssertNotCalled(t, "TransitionExecutionStatus")
+	t.Run("authenticated returns 400", func(t *testing.T) {
+		mockStore := new(MockConfigStore)
+		mockAuth := new(MockAuthService)
+		mockAuth.On("ValidateSession", ctx, "sess-tok").Return(&Session{UserID: "user-1", Email: "u@example.com"}, nil)
+		h := &Handler{config: mockStore, auth: mockAuth}
+		req := &events.LambdaFunctionURLRequest{
+			RequestContext: events.LambdaFunctionURLRequestContext{
+				HTTP: events.LambdaFunctionURLRequestContextHTTPDescription{Method: "GET", Path: path},
+			},
+			Headers:               map[string]string{"authorization": "Bearer sess-tok"},
+			QueryStringParameters: map[string]string{"token": "revoke-token-abc"},
+		}
+		resp, err := h.HandleRequest(ctx, req)
+		require.NoError(t, err)
+		assert.Equal(t, 400, resp.StatusCode, resp.Body)
+		assert.NotContains(t, resp.Headers["Content-Type"], "text/html")
+		assert.NotContains(t, resp.Body, "<form")
+		mockStore.AssertNotCalled(t, "GetExecutionByID")
+	})
 }
 
 // TestRevokePurchase_POSTPerformsRevoke verifies that a POST to the revoke

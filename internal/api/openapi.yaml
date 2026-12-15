@@ -1452,58 +1452,18 @@ paths:
   /api/purchases/revoke/{id}:
     parameters:
       - $ref: '#/components/parameters/ResourceID'
-    get:
-      operationId: getRevokeConfirmationForm
-      tags: [Purchases]
-      summary: Render the revocation confirmation form for the email link
-      description: >
-        Legacy confirmation page; the revocation email now links to the SPA
-        deep link /purchases/revoke/{id}?token=..., which asks for confirmation
-        and POSTs with the signed-in session. Returns an HTML page with a form
-        that POSTs the token to this path; nothing is looked up or changed, so
-        mail prefetchers cannot trigger a revocation. The form submits a
-        plain browser form POST, which carries no Authorization or
-        X-CSRF-Token header.
-      security: []
-      parameters:
-        - name: token
-          in: query
-          required: false
-          description: >
-            Approval token from the email link. Embedded unchanged (HTML
-            escaped) in the form's hidden token field; it is not validated
-            here.
-          schema:
-            type: string
-      responses:
-        '200':
-          description: HTML confirmation page
-          content:
-            text/html:
-              schema:
-                type: string
-        '400':
-          description: The execution ID is not a valid UUID.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          $ref: '#/components/responses/RateLimited'
     post:
       operationId: revokePurchaseViaEmail
       tags: [Purchases]
       summary: Revoke a completed purchase from the email link
       description: >
         The revocation email links to the SPA deep link
-        /purchases/revoke/{id}?token=..., which POSTs here with the signed-in
-        session; a POST without a session is rejected with 401.
+        /purchases/revoke/{id}#token=..., which asks for confirmation and
+        POSTs here with the signed-in session; a POST without a session is
+        rejected with 401. GET is not routed.
 
         Records a revocation request for a completed or partially completed
-        purchase. The same path also answers GET with an unauthenticated HTML
-        confirmation form (no state change, so mail prefetchers cannot
-        trigger a revocation), documented as the GET operation on this path;
-        that form POSTs the token here.
+        purchase.
 
         Two modes. Session mode: session bearer token plus
         X-CSRF-Token, with cancel-any or cancel-own and account scope, as for

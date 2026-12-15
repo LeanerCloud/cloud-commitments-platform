@@ -67,7 +67,6 @@ const (
 // row, keyed by csrfRouteKey. Each entry says why. Add a route here only if it
 // never acts on the caller's session credential.
 var authPublicCSRFExempt = map[string]string{
-	"GET /api/purchases/revoke/*":           "renders the confirmation form only; revokeViaEmailToken returns before reading the session",
 	"POST /api/ri-exchange/reject/*":        "token-only; rejectRIExchange takes no request, so it cannot read a session",
 	"POST /api/purchases/approve/*/details": "read-only (moves no money); still runs validateCSRF before the lookup via requireSessionBeforeLookup, pinned by TestHandleRequest_ApprovalDetails_SessionAndCSRFBeforeLookup (#529)",
 	"POST /api/auth/login":                  "pre-session: issues the session, so there is no session to protect yet",
