@@ -1,11 +1,18 @@
 import * as api from '../api';
 import { loadDashboard } from '../dashboard';
-import { clearPurchaseModalRecommendations, clearFanOutBuckets, fanOutBucketAccountLabel, type FanOutBucket } from '../recommendations';
+import { clearPurchaseModalRecommendations, clearFanOutBuckets, getFanOutBuckets, fanOutBucketAccountLabel, type FanOutBucket } from '../recommendations';
 import { closePurchaseModal } from '../plans';
 import { showToast } from '../toast';
 import { formatPaymentAdjustmentNotice } from '../commitmentOptions';
 import { openArcheraOfferModal } from '../archera';
-import { showFanOutRetry, applyFanOutBucketOutcome, purchaseModalReplaced, type FanOutBucketOutcome } from '../fanout-retry';
+import {
+  showFanOutRetry,
+  applyFanOutBucketOutcome,
+  modalHoldsBuckets,
+  purchaseModalReplaced,
+  setFanOutOverrideSubmitting,
+  type FanOutBucketOutcome,
+} from '../fanout-retry';
 import { duplicateState, describeDuplicateSubmit } from './shared';
 import { parseQuantityRefusal, promptQuantityOverride, RECOMMENDATION_CHANGED_MESSAGE, type QuantityRefusal } from './quantityOverride';
 import { withoutNetSavings } from '../recsflow/headline';
@@ -49,59 +56,105 @@ function outcomeFromFulfilled(bucket: FanOutBucket, value: api.PurchaseResult): 
   return { bucket, ok: true, detail: `awaiting approval${to}` };
 }
 
+function toastOverrideSuccess(result: api.PurchaseResult): void {
+  if (result.duplicate) {
+    showToast({ message: describeDuplicateSubmit(result), kind: 'info', timeout: 15_000 });
+    return;
+  }
+  const recipient = result.approval_recipient;
+  showToast({
+    message: recipient
+      ? `Approval request sent to ${recipient}.`
+      : 'Purchase submitted - check your email to approve.',
+    kind: 'success',
+    timeout: 10_000,
+  });
+}
+
 async function retryFanOutBucketWithOverride(
   bucket: FanOutBucket,
   initialRefusal: Extract<QuantityRefusal, { kind: 'above_recommended' }>,
 ): Promise<void> {
+  const activeBuckets = getFanOutBuckets() ?? [bucket];
   let refusal = initialRefusal;
   let replacedPhrase = false;
   for (;;) {
+    const latestBucket = (getFanOutBuckets() ?? []).find((b) => b.id === bucket.id) ?? bucket;
     const confirmed = await promptQuantityOverride(refusal, {
-      contextLabel: fanOutBucketLabel(bucket),
+      contextLabel: fanOutBucketLabel(latestBucket),
       replacedPhrase,
     });
-    if (!confirmed) return;
+    if (!confirmed || !modalHoldsBuckets(activeBuckets)) return;
+
+    setFanOutOverrideSubmitting(true);
+    let result: api.PurchaseResult;
     try {
-      const result = await api.executePurchase(
-        bucketApiRecs(bucket),
-        bucket.capacityPercent,
+      result = await api.executePurchase(
+        bucketApiRecs(latestBucket),
+        latestBucket.capacityPercent,
         undefined,
         refusal.requiredConfirmation,
       );
-      const outcome = outcomeFromFulfilled(bucket, result);
-      const remaining = applyFanOutBucketOutcome(outcome);
-      if (outcome.ok && remaining === 0) {
-        closePurchaseModal();
-        clearFanOutBuckets();
-        clearPurchaseModalRecommendations();
-        const recipient = result.approval_recipient;
-        showToast({
-          message: recipient
-            ? `Approval request sent to ${recipient}.`
-            : 'Purchase submitted - check your email to approve.',
-          kind: 'success',
-          timeout: 10_000,
-        });
-        openArcheraOfferModal();
-      }
-      await loadDashboard();
-      return;
     } catch (err) {
+      if (modalHoldsBuckets(activeBuckets)) setFanOutOverrideSubmitting(false);
       const nextRefusal = parseQuantityRefusal(err);
       if (nextRefusal?.kind === 'above_recommended') {
+        if (!modalHoldsBuckets(activeBuckets)) {
+          showToast({
+            message: `${fanOutBucketAccountLabel(latestBucket)}: ${err instanceof Error ? err.message : String(err)}`,
+            kind: 'error',
+          });
+          return;
+        }
         refusal = nextRefusal;
         replacedPhrase = true;
         continue;
       }
       if (nextRefusal?.kind === 'recommendation_changed') {
-        applyFanOutBucketOutcome({ bucket, ok: false, detail: RECOMMENDATION_CHANGED_MESSAGE });
+        applyFanOutBucketOutcome({ bucket: latestBucket, ok: false, detail: RECOMMENDATION_CHANGED_MESSAGE }, activeBuckets);
         showToast({ message: RECOMMENDATION_CHANGED_MESSAGE, kind: 'warning', timeout: null });
         return;
       }
       const msg = err instanceof Error ? err.message : String(err);
-      applyFanOutBucketOutcome({ bucket, ok: false, detail: msg });
+      const { applied } = applyFanOutBucketOutcome({ bucket: latestBucket, ok: false, detail: msg }, activeBuckets);
+      if (!applied) {
+        showToast({ message: `${fanOutBucketAccountLabel(latestBucket)}: ${msg}`, kind: 'error' });
+      }
       return;
     }
+
+    const outcome = outcomeFromFulfilled(latestBucket, result);
+    const { applied, remaining } = applyFanOutBucketOutcome(outcome, activeBuckets);
+    const paymentNotice = formatPaymentAdjustmentNotice(result.payment_adjustments);
+
+    if (!applied) {
+      if (outcome.ok) {
+        toastOverrideSuccess(result);
+      } else {
+        showToast({ message: `${fanOutBucketAccountLabel(latestBucket)}: ${outcome.detail}`, kind: 'error' });
+      }
+      if (paymentNotice) {
+        showToast({ message: paymentNotice, kind: 'warning', timeout: null });
+      }
+      await loadDashboard();
+      return;
+    }
+
+    setFanOutOverrideSubmitting(false);
+    if (outcome.ok && remaining === 0) {
+      closePurchaseModal();
+      clearFanOutBuckets();
+      clearPurchaseModalRecommendations();
+      toastOverrideSuccess(result);
+      if (paymentNotice) {
+        showToast({ message: paymentNotice, kind: 'warning', timeout: null });
+      }
+      openArcheraOfferModal();
+    } else if (paymentNotice) {
+      showToast({ message: paymentNotice, kind: 'warning' });
+    }
+    await loadDashboard();
+    return;
   }
 }
 

@@ -236,5 +236,25 @@ describe('confirmDialog', () => {
       tab();
       expect(document.activeElement).toBe(confirmBtn);
     });
+
+    it('supports Escape, Cancel, custom requireTextLabel, and ignores whitespace-only requireText', async () => {
+      const pEsc = confirmDialog({
+        title: 'Override?',
+        body: 'b',
+        requireText: '  buy 5 instead of 3  ',
+        requireTextLabel: 'Custom prompt:',
+      });
+      expect(document.querySelector('.modal-confirm-require-label')?.textContent).toBe('Custom prompt:');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await expect(pEsc).resolves.toBe(false);
+
+      const pCancel = confirmDialog({ title: 'Override?', body: 'b', requireText: 'buy 5 instead of 3' });
+      document.querySelector<HTMLButtonElement>('.btn-secondary')!.click();
+      await expect(pCancel).resolves.toBe(false);
+
+      void confirmDialog({ title: 'Blank', body: 'b', requireText: '   ' });
+      expect(document.querySelector('.modal-confirm-require-input')).toBeNull();
+      expect(document.querySelector<HTMLButtonElement>('.btn-primary')!.disabled).toBe(false);
+    });
   });
 });

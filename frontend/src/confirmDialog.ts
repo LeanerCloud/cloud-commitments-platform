@@ -87,9 +87,9 @@ export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
     }
     dialog.appendChild(bodyEl);
 
+    const requiredPhrase = opts.requireText?.trim() ?? '';
     let requireInput: HTMLInputElement | null = null;
-    if (opts.requireText) {
-      const expected = opts.requireText;
+    if (requiredPhrase) {
       const inputId = `modal-confirm-require-${seq}`;
       const statusId = `modal-confirm-require-status-${seq}`;
 
@@ -104,7 +104,7 @@ export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
       } else {
         label.append('Type ');
         const code = document.createElement('code');
-        code.textContent = expected;
+        code.textContent = requiredPhrase;
         label.append(code, ' to confirm:');
       }
 
@@ -138,17 +138,16 @@ export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
     confirmBtn.className = opts.destructive ? 'btn btn-destructive' : 'btn btn-primary';
     confirmBtn.textContent = opts.confirmLabel ?? 'Confirm';
 
-    if (requireInput && opts.requireText) {
-      const expected = opts.requireText;
+    if (requireInput && requiredPhrase) {
       const status = dialog.querySelector<HTMLElement>('.modal-confirm-require-status');
       confirmBtn.disabled = true;
       const syncMatch = (): void => {
         const typed = requireInput!.value.trim();
-        const matches = typed === expected;
+        const matches = typed === requiredPhrase;
         confirmBtn.disabled = !matches;
         if (status) {
           status.textContent = typed.length > 0 && !matches
-            ? `Does not match "${expected}" (case-sensitive).`
+            ? `Does not match "${requiredPhrase}" (case-sensitive).`
             : '';
         }
       };

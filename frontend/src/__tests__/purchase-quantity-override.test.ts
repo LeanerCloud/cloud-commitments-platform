@@ -230,4 +230,153 @@ describe('T33 purchase quantity override', () => {
     expect(b1.querySelector('.fanout-bucket-override-btn')).toBeNull();
     expect(b1.querySelector('.fanout-bucket-result')?.textContent).toMatch(/Refresh recommendations/i);
   });
+
+  it('fan-out override: does not close or mutate a newly opened modal if replaced in flight', async () => {
+    fanOutBuckets = [
+      { id: 'b0', provider: 'aws', service: 'ec2', term: 1, payment: 'no-upfront', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'ec2', count: 2 }] },
+      { id: 'b1', provider: 'azure', service: 'vm', term: 1, payment: 'no-upfront', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'vm', count: 10 }] },
+    ];
+    document.body.innerHTML = `
+      <div id="purchase-modal" class="modal">
+        <div id="purchase-details">
+          <div id="fanout-summary"></div>
+          <section class="fanout-bucket" data-bucket-id="b0"><h4>ec2</h4><select class="fanout-bucket-payment"><option>no-upfront</option></select></section>
+          <section class="fanout-bucket" data-bucket-id="b1"><h4>vm</h4><select class="fanout-bucket-payment"><option>no-upfront</option></select></section>
+        </div>
+        <button id="execute-purchase-btn"></button>
+      </div>`;
+
+    apiRequest
+      .mockResolvedValueOnce({ execution_id: 'exec-aws', status: 'pending', email_sent: true })
+      .mockRejectedValueOnce(make422({
+        code: 'QUANTITY_ABOVE_RECOMMENDED',
+        required_confirmation: 'buy 10 instead of 4',
+        over_recommended: [{ index: 0, description: 'Azure VM', recommended: 4, requested: 10 }],
+      }));
+    await handleExecutePurchase();
+
+    let resolveOverride: (v: unknown) => void = () => undefined;
+    apiRequest.mockReturnValueOnce(new Promise((r) => { resolveOverride = r; }));
+
+    const execBtn = document.getElementById('execute-purchase-btn') as HTMLButtonElement;
+    const b1Select = document.querySelector<HTMLSelectElement>('section.fanout-bucket[data-bucket-id="b1"] select')!;
+    const overrideBtn = document.querySelector<HTMLButtonElement>('section.fanout-bucket[data-bucket-id="b1"] .fanout-bucket-override-btn')!;
+    overrideBtn.click();
+    await flush();
+
+    // While POST is in flight, execute button and failed bucket payment select are disabled.
+    expect(execBtn.disabled).toBe(true);
+    expect(b1Select.disabled).toBe(true);
+
+    // Replace modal with a brand-new bulk modal before the override POST settles.
+    fanOutBuckets = [{ id: 'next-0', provider: 'gcp', service: 'gce', term: 1, payment: 'monthly', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'gce', count: 1 }] }];
+    document.body.innerHTML = `
+      <div id="purchase-modal" class="modal">
+        <div id="purchase-details">
+          <div id="fanout-summary"></div>
+          <section class="fanout-bucket" data-bucket-id="next-0"><h4>gce</h4><select class="fanout-bucket-payment"><option>monthly</option></select></section>
+        </div>
+        <button id="execute-purchase-btn">Send for approval</button>
+      </div>`;
+
+    resolveOverride({ execution_id: 'exec-az', status: 'pending', email_sent: true });
+    await flush();
+
+    expect(closePurchaseModal).not.toHaveBeenCalled();
+    expect(clearFanOutBuckets).not.toHaveBeenCalled();
+    expect(fanOutBuckets.map((b) => b['id'])).toEqual(['next-0']);
+    expect((document.getElementById('execute-purchase-btn') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('fan-out override: respects updated payment, handles duplicate + payment_adjustments on final bucket', async () => {
+    fanOutBuckets = [
+      { id: 'b0', provider: 'aws', service: 'ec2', term: 1, payment: 'no-upfront', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'ec2', count: 2 }] },
+      { id: 'b1', provider: 'azure', service: 'vm', term: 1, payment: 'no-upfront', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'vm', count: 10 }] },
+    ];
+    document.body.innerHTML = `
+      <div id="purchase-modal" class="modal">
+        <div id="purchase-details">
+          <div id="fanout-summary"></div>
+          <section class="fanout-bucket" data-bucket-id="b0"><h4>ec2</h4><select class="fanout-bucket-payment"><option>no-upfront</option></select></section>
+          <section class="fanout-bucket" data-bucket-id="b1"><h4>vm</h4><select class="fanout-bucket-payment"><option>no-upfront</option></select></section>
+        </div>
+        <button id="execute-purchase-btn"></button>
+      </div>`;
+
+    apiRequest
+      .mockResolvedValueOnce({ execution_id: 'exec-aws', status: 'pending', email_sent: true })
+      .mockRejectedValueOnce(make422({
+        code: 'QUANTITY_ABOVE_RECOMMENDED',
+        required_confirmation: 'buy 10 instead of 4',
+        over_recommended: [{ index: 0, description: 'Azure VM', recommended: 4, requested: 10 }],
+      }));
+    await handleExecutePurchase();
+
+    // Simulate user changing b1's payment option before clicking Override.
+    fanOutBuckets![0]!['payment'] = 'all-upfront';
+    apiRequest.mockResolvedValueOnce({
+      execution_id: 'dup12345-0000',
+      status: 'pending',
+      duplicate: true,
+      payment_adjustments: [{ provider: 'azure', service: 'vm', requested_payment_option: 'all-upfront', applied_payment_option: 'monthly' }],
+    });
+
+    document.querySelector<HTMLButtonElement>('.fanout-bucket-override-btn')!.click();
+    await flush();
+
+    const sentBody = JSON.parse((apiRequest.mock.calls[2]![1] as { body: string }).body) as {
+      recommendations: Array<{ payment: string }>;
+    };
+    expect(sentBody.recommendations[0]!.payment).toBe('all-upfront');
+    const msgs = showToast.mock.calls.map((c) => (c[0] as { message: string }).message).join('\n');
+    expect(msgs).toContain('dup12345');
+    expect(msgs).toMatch(/existing execution/i);
+    expect(msgs).toMatch(/monthly/i);
+    expect(closePurchaseModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('fan-out override: replaces phrase on fresh 422 and keeps modal open when other failed buckets remain', async () => {
+    fanOutBuckets = [
+      { id: 'b0', provider: 'aws', service: 'ec2', term: 1, payment: 'no-upfront', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'ec2', count: 2 }] },
+      { id: 'b1', provider: 'azure', service: 'vm', term: 1, payment: 'no-upfront', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'vm', count: 10 }] },
+      { id: 'b2', provider: 'gcp', service: 'gce', term: 1, payment: 'monthly', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'gce', count: 5 }] },
+    ];
+    document.body.innerHTML = `
+      <div id="purchase-modal" class="modal">
+        <div id="purchase-details">
+          <div id="fanout-summary"></div>
+          <section class="fanout-bucket" data-bucket-id="b0"><h4>ec2</h4><select class="fanout-bucket-payment"><option>no-upfront</option></select></section>
+          <section class="fanout-bucket" data-bucket-id="b1"><h4>vm</h4><select class="fanout-bucket-payment"><option>no-upfront</option></select></section>
+          <section class="fanout-bucket" data-bucket-id="b2"><h4>gce</h4><select class="fanout-bucket-payment"><option>monthly</option></select></section>
+        </div>
+        <button id="execute-purchase-btn"></button>
+      </div>`;
+
+    apiRequest
+      .mockResolvedValueOnce({ execution_id: 'exec-aws', status: 'pending', email_sent: true })
+      .mockRejectedValueOnce(make422({
+        code: 'QUANTITY_ABOVE_RECOMMENDED',
+        required_confirmation: 'buy 10 instead of 4',
+        over_recommended: [{ index: 0, description: 'Azure VM', recommended: 4, requested: 10 }],
+      }))
+      .mockRejectedValueOnce(new Error('GCP quota'));
+    await handleExecutePurchase();
+
+    apiRequest
+      .mockRejectedValueOnce(make422({
+        code: 'QUANTITY_ABOVE_RECOMMENDED',
+        required_confirmation: 'buy 10 instead of 3',
+        over_recommended: [{ index: 0, description: 'Azure VM', recommended: 3, requested: 10 }],
+      }))
+      .mockResolvedValueOnce({ execution_id: 'exec-az', status: 'pending', email_sent: true });
+
+    document.querySelector<HTMLButtonElement>('section.fanout-bucket[data-bucket-id="b1"] .fanout-bucket-override-btn')!.click();
+    await flush();
+
+    expect((confirmDialog.mock.calls[2]![0] as { requireText: string }).requireText).toBe('buy 10 instead of 3');
+    expect(closePurchaseModal).not.toHaveBeenCalled();
+    expect(document.getElementById('execute-purchase-btn')!.textContent).toBe('Retry 1 failed');
+    expect((document.getElementById('execute-purchase-btn') as HTMLButtonElement).disabled).toBe(false);
+    expect(fanOutBuckets.map((b) => b['id'])).toEqual(['b2']);
+  });
 });
