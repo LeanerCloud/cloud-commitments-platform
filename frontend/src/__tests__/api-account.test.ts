@@ -94,13 +94,25 @@ describe('API Requests', () => {
   // be silently accepted via the unchecked `as` cast and cause downstream
   // logic to fall through to the form (or worse). Validate at the boundary.
   describe('getResetTokenStatus (runtime validation)', () => {
-    test('parses a valid response', async () => {
+    test('POSTs token in JSON body with content hash and parses a valid response', async () => {
       fetchMock.mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({ state: 'valid', flow: 'reset' })
       });
 
       await expect(getResetTokenStatus('tok')).resolves.toEqual({ state: 'valid', flow: 'reset' });
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/auth/reset-password/status',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: expect.objectContaining({
+            'Content-Type': 'application/json',
+            'x-amz-content-sha256': expect.stringMatching(/^[0-9a-f]{64}$/),
+          }),
+          body: JSON.stringify({ token: 'tok' }),
+        })
+      );
     });
 
     test('throws when state is not in the closed union', async () => {

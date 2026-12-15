@@ -26,6 +26,7 @@ jest.mock('../state', () => ({
 jest.mock('../auth', () => ({
   showLoginModal: jest.fn(),
   showAdminSetupModal: jest.fn(),
+  showResetPasswordModal: jest.fn(),
   updateUserUI: jest.fn()
 }));
 
@@ -89,6 +90,61 @@ describe('App Module', () => {
       await init();
 
       expect(api.initAuth).toHaveBeenCalled();
+    });
+
+    describe('reset-password deep-link parsing', () => {
+      let originalURL: string;
+
+      beforeEach(() => {
+        originalURL = window.location.href;
+      });
+
+      afterEach(() => {
+        window.history.replaceState(null, '', originalURL);
+      });
+
+      test('parses #token= fragment on /reset-password, strips URL, and opens modal', async () => {
+        window.history.replaceState(null, '', '/reset-password#token=frag-tok');
+
+        await init();
+
+        expect(auth.showResetPasswordModal).toHaveBeenCalledWith('frag-tok');
+        expect(window.location.pathname).toBe('/reset-password');
+        expect(window.location.search).toBe('');
+        expect(window.location.hash).toBe('');
+        expect(api.getCurrentUser).not.toHaveBeenCalled();
+      });
+
+      test('falls back to ?token= query on /reset-password and strips URL', async () => {
+        window.history.replaceState(null, '', '/reset-password?token=query-tok');
+
+        await init();
+
+        expect(auth.showResetPasswordModal).toHaveBeenCalledWith('query-tok');
+        expect(window.location.search).toBe('');
+        expect(window.location.hash).toBe('');
+        expect(api.getCurrentUser).not.toHaveBeenCalled();
+      });
+
+      test('prefers #token= fragment over ?token= query when both are present', async () => {
+        window.history.replaceState(null, '', '/reset-password?token=query-tok#token=frag-tok');
+
+        await init();
+
+        expect(auth.showResetPasswordModal).toHaveBeenCalledWith('frag-tok');
+        expect(window.location.search).toBe('');
+        expect(window.location.hash).toBe('');
+      });
+
+      test('ignores #token= on non-/reset-password paths', async () => {
+        window.history.replaceState(null, '', '/home#token=other-tok');
+        (api.getCurrentUser as jest.Mock).mockRejectedValue({ status: 401 });
+
+        await init();
+
+        expect(auth.showResetPasswordModal).not.toHaveBeenCalled();
+        expect(api.getCurrentUser).toHaveBeenCalled();
+      });
     });
 
     test('shows login modal when not authenticated', async () => {
