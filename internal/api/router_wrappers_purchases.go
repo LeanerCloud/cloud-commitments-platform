@@ -40,7 +40,7 @@ func resolveApprovalToken(req *events.LambdaFunctionURLRequest) string {
 		if err := json.Unmarshal([]byte(req.Body), &body); err == nil && body.Token != "" {
 			return body.Token
 		}
-		// Fall through to form-encoded body (used by the HTML confirmation form).
+		// Fall through to form-encoded body.
 		vals, err := url.ParseQuery(req.Body)
 		if err == nil {
 			if t := vals.Get("token"); t != "" {

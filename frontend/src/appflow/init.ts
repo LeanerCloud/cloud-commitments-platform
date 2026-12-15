@@ -33,12 +33,12 @@ async function initApp(): Promise<void> {
   api.initAuth();
 
   // Check if this is a password reset link. Must be scoped to the
-  // /reset-password path specifically — other deep-links (e.g. legacy
-  // purchase or RI-exchange links carrying ?token=…) also carry a `token`
-  // query param and would otherwise hijack into the reset-password modal. The backend emits exactly
-  // `${dashboardURL}/reset-password?token=…` in
-  // internal/auth/service_password.go:276, so pinning the check to
-  // that path matches the issuer contract.
+  // /reset-password path specifically: legacy purchase or RI-exchange
+  // deep-links can still carry a `token` query param and would otherwise
+  // hijack into the reset-password modal. The backend emits
+  // `${dashboardURL}/reset-password?token=...` in
+  // internal/auth/service_password_reset_request.go:117, so pinning the
+  // check to that path matches the issuer contract.
   const urlParams = new URLSearchParams(window.location.search);
   const resetToken = urlParams.get('token');
   if (resetToken && window.location.pathname.replace(/\/+$/, '') === '/reset-password') {

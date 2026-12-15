@@ -49,8 +49,8 @@ import (
 //     cancelPurchaseViaSession and tryRevokeViaSession sit behind that shared
 //     check, so removing only one of them leaves every row green. They are
 //     defense in depth; the guard deliberately pins the outer gate, not them.
-//   - authPublicCSRFExempt is a per-route claim (for example, the GET revoke
-//     and unsubscribe handlers don't read a session). If an exempt handler
+//   - authPublicCSRFExempt is a per-route claim (for example, the RI-exchange
+//     reject and unsubscribe handlers don't read a session). If an exempt handler
 //     later starts reading the session, this guard can't tell; the class
 //     check only forces the choice for routes that are new to the table.
 
