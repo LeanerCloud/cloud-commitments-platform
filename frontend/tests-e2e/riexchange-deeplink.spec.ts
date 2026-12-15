@@ -11,13 +11,14 @@ const RECORD = {
   created_at: '2026-10-20T10:00:00Z', updated_at: '2026-10-20T10:00:00Z',
 };
 
-async function fixture(page: Page): Promise<{ posts: string[] }> {
-  await seedAuth(page); await mockApi(page);
-  const posts: string[] = [];
+async function fixture(page: Page, signedIn = true): Promise<{ posts: { url: string; body: string | null }[] }> {
+  if (signedIn) await seedAuth(page);
+  await mockApi(page);
+  const posts: { url: string; body: string | null }[] = [];
   await page.route('**/api/ri-exchange/history**', route => route.fulfill({ json: { records: [RECORD] } }));
   await page.route(/\/api\/ri-exchange\/(approve|reject)\//, async route => {
     if (route.request().method() !== 'POST') return route.fulfill({ status: 405, json: { error: 'method not allowed' } });
-    posts.push(route.request().url());
+    posts.push({ url: route.request().url(), body: route.request().postData() });
     // The real bodies: approve executes then reports, reject cancels.
     const approve = route.request().url().includes('/approve/');
     return route.fulfill({ json: approve ? { status: 'completed', exchange_id: 'exch-1' } : { status: 'canceled' } });
@@ -29,41 +30,69 @@ for (const [action, label, toast] of [
   ['approve', 'Approve exchange', 'RI exchange approved and executed.'],
   ['reject', 'Reject exchange', 'RI exchange rejected.'],
 ] as const) {
-  test(`${action} link: confirm first, then POST the token and land on the RI Exchange tab`, async ({ page }) => {
-    const { posts } = await fixture(page);
-    await page.goto(`/inventory/ri-exchange/${action}/${ID}?token=tok-${action}`);
+  for (const [mode, suffix] of [
+    ['fragment', `#token=tok-${action}-frag`],
+    ['legacy query', `?token=tok-${action}`],
+  ] as const) {
+    const expectedToken = mode === 'fragment' ? `tok-${action}-frag` : `tok-${action}`;
+    test(`${action} (${mode}) link: confirm first, strip URL, then POST token in JSON body`, async ({ page }) => {
+      const { posts } = await fixture(page);
+      await page.goto(`/inventory/ri-exchange/${action}/${ID}${suffix}`);
 
-    const dialog = page.locator('.modal-confirm-backdrop');
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('2x m5.large -> 2x m6i.large in us-east-1');
-    expect(posts).toHaveLength(0);
+      const dialog = page.locator('.modal-confirm-backdrop');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('2x m5.large -> 2x m6i.large in us-east-1');
+      // Token is stripped from the URL before the confirm dialog opens.
+      expect(page.url()).not.toContain('token=');
+      expect(posts).toHaveLength(0);
 
-    await dialog.getByRole('button', { name: label }).click();
-    await expect(page.getByText(toast)).toBeVisible();
-    expect(posts).toHaveLength(1);
-    const url = new URL(posts[0]!);
-    expect(url.pathname).toBe(`/api/ri-exchange/${action}/${ID}`);
-    expect(url.searchParams.get('token')).toBe(`tok-${action}`);
-    await expect(page).toHaveURL(/\/inventory\/ri-exchange$/);
-    await expect(page.locator('#inventory-ri-exchange')).toBeVisible();
-  });
+      await dialog.getByRole('button', { name: label }).click();
+      await expect(page.getByText(toast)).toBeVisible();
+      expect(posts).toHaveLength(1);
+      const url = new URL(posts[0]!.url);
+      expect(url.pathname).toBe(`/api/ri-exchange/${action}/${ID}`);
+      expect(url.searchParams.get('token')).toBeNull();
+      expect(JSON.parse(posts[0]!.body!)).toEqual({ token: expectedToken });
+      await expect(page).toHaveURL(/\/inventory\/ri-exchange$/);
+      expect(page.url()).not.toContain('token=');
+      await expect(page.locator('#inventory-ri-exchange')).toBeVisible();
+    });
+  }
 }
 
 test('dismissing the dialog sends nothing', async ({ page }) => {
   const { posts } = await fixture(page);
-  await page.goto(`/inventory/ri-exchange/approve/${ID}?token=tok-1`);
+  await page.goto(`/inventory/ri-exchange/approve/${ID}#token=tok-1`);
   await page.locator('.modal-confirm-backdrop').getByRole('button', { name: 'Not now' }).click();
   await expect(page).toHaveURL(/\/inventory\/ri-exchange$/);
+  expect(page.url()).not.toContain('token=');
   expect(posts).toHaveLength(0);
 });
 
-test('a signed-out visitor keeps the deep link across the login prompt', async ({ page }) => {
-  await mockApi(page);
+test('a signed-out visitor keeps the #token= fragment across login and reload', async ({ page }) => {
+  const { posts } = await fixture(page, false);
   await page.route('**/api/info', route => route.fulfill({ json: { admin_exists: true } }));
-  await page.goto(`/inventory/ri-exchange/approve/${ID}?token=tok-1`);
+  await page.route('**/api/auth/login', async route => {
+    await seedAuth(page);
+    return route.fulfill({ json: { token: 'fresh-token', csrf_token: 'fresh-csrf' } });
+  });
+
+  await page.goto(`/inventory/ri-exchange/approve/${ID}#token=tok-reload`);
   await expect(page.locator('#login-form')).toBeVisible();
-  // The router must not rewrite the path before login, or the reload after
-  // signing in would lose the action and id.
+  // The router must not rewrite the path or strip the fragment before login.
   expect(new URL(page.url()).pathname).toBe(`/inventory/ri-exchange/approve/${ID}`);
-  expect(new URL(page.url()).searchParams.get('token')).toBe('tok-1');
+  expect(new URL(page.url()).hash).toBe('#token=tok-reload');
+
+  await page.locator('#login-email').fill('smoke@example.com');
+  await page.locator('#login-password').fill('correct horse battery');
+  await page.locator('#login-form button[type="submit"]').click();
+
+  const dialog = page.locator('.modal-confirm-backdrop');
+  await expect(dialog).toBeVisible();
+  expect(page.url()).not.toContain('token=');
+  await dialog.getByRole('button', { name: 'Approve exchange' }).click();
+  await expect(page.getByText('RI exchange approved and executed.')).toBeVisible();
+  expect(posts).toHaveLength(1);
+  expect(new URL(posts[0]!.url).searchParams.get('token')).toBeNull();
+  expect(JSON.parse(posts[0]!.body!)).toEqual({ token: 'tok-reload' });
 });

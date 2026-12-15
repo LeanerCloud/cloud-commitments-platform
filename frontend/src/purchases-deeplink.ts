@@ -22,6 +22,7 @@ import { apiRequest } from './api/client';
 import { showToast } from './toast';
 import { confirmDialog } from './confirmDialog';
 import { approvalDetailsUnavailableMessage, buildApprovalDetailsBody, isPermanentDetailsError } from './approval-details';
+import { stripTokenFromUrl } from './utils';
 
 type DeeplinkAction = 'approve' | 'cancel' | 'revoke';
 
@@ -76,6 +77,7 @@ export async function handlePurchaseDeeplink(): Promise<boolean> {
     window.history.replaceState({}, '', '/purchases');
     return true;
   }
+  stripTokenFromUrl();
 
   // Only one action button — "Approve purchase" / "Cancel purchase".
   // Dismissal is via the close-X, ESC, or a backdrop click, so a

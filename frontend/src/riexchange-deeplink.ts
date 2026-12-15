@@ -20,9 +20,9 @@
  *      the page with the same URL and the handler then runs.
  *   2. The user confirms in a dialog that spells out what the exchange
  *      does (from the history record, when the session can read it).
- *   3. We POST /api/ri-exchange/{approve,reject}/:id?token=…. The session
- *      headers ride along, so the backend can attribute an approval to the
- *      logged-in user.
+ *   3. We POST /api/ri-exchange/{approve,reject}/:id with the token in the
+ *      JSON body. The session headers ride along, so the backend can attribute
+ *      an approval to the logged-in user.
  *   4. The URL is replaced with the RI Exchange sub-tab, so a back
  *      navigation never re-enters the one-shot deep link.
  *
@@ -35,6 +35,7 @@ import type { RIExchangeHistoryRecord } from './api/types';
 import { confirmDialog } from './confirmDialog';
 import { showToast } from './toast';
 import { approveResultToast, parseRIExchangeApproveResult } from './riexchange-approve-outcome';
+import { stripTokenFromUrl } from './utils';
 
 type RIExchangeDeeplinkAction = 'approve' | 'reject';
 
@@ -51,12 +52,14 @@ export const RI_EXCHANGE_LANDING_PATH = '/inventory/ri-exchange';
  * Parse a URL as an RI-exchange action deep link. Returns null unless the
  * path is exactly `/inventory/ri-exchange/{approve,reject}/:id`.
  */
-export function parseRIExchangeDeeplink(pathname: string, search: string): ParsedRIExchangeDeeplink | null {
+export function parseRIExchangeDeeplink(pathname: string, search: string, hash = ''): ParsedRIExchangeDeeplink | null {
   const parts = pathname.split('/').filter(Boolean);
   if (parts.length !== 4 || parts[0] !== 'inventory' || parts[1] !== 'ri-exchange') return null;
   const [, , action, id] = parts;
   if ((action !== 'approve' && action !== 'reject') || !id) return null;
-  const token = new URLSearchParams(search).get('token') || '';
+  // Fragment is never sent to a server; query form stays for legacy mails.
+  const token = new URLSearchParams(hash.replace(/^#/, '')).get('token')
+    || new URLSearchParams(search).get('token') || '';
   return { action, id, token };
 }
 
@@ -95,7 +98,7 @@ function dialogBody(dl: ParsedRIExchangeDeeplink, rec: RIExchangeHistoryRecord |
  * sub-tab), false when there was nothing to do.
  */
 export async function handleRIExchangeDeeplink(): Promise<boolean> {
-  const dl = parseRIExchangeDeeplink(window.location.pathname, window.location.search);
+  const dl = parseRIExchangeDeeplink(window.location.pathname, window.location.search, window.location.hash);
   if (!dl) return false;
   const leave = (): true => {
     window.history.replaceState({}, '', RI_EXCHANGE_LANDING_PATH);
@@ -110,6 +113,7 @@ export async function handleRIExchangeDeeplink(): Promise<boolean> {
     });
     return leave();
   }
+  stripTokenFromUrl();
 
   const rec = await findExchangeRecord(dl.id);
   if (rec && rec.status.toLowerCase() !== 'pending') {
@@ -133,11 +137,12 @@ export async function handleRIExchangeDeeplink(): Promise<boolean> {
   });
   if (!ok) return leave();
 
-  // The backend reads the token from the query string only
-  // (router_wrappers_exchange.go approveRIExchangeHandler / rejectRIExchangeHandler).
-  const endpoint = `/ri-exchange/${dl.action}/${encodeURIComponent(dl.id)}?token=${encodeURIComponent(dl.token)}`;
+  const endpoint = `/ri-exchange/${dl.action}/${encodeURIComponent(dl.id)}`;
   try {
-    const body = await apiRequest<unknown>(endpoint, { method: 'POST' });
+    const body = await apiRequest<unknown>(endpoint, {
+      method: 'POST',
+      body: JSON.stringify({ token: dl.token }),
+    });
     showToast(approve
       ? approveResultToast(parseRIExchangeApproveResult(body))
       : { message: 'RI exchange rejected.', kind: 'success', timeout: 5_000 });

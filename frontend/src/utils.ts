@@ -9,6 +9,15 @@ export function reloadPage(): void {
 }
 
 /**
+ * Strip query string and fragment from the current URL via replaceState so
+ * one-time email tokens do not linger in the address bar or leak via
+ * same-origin Referer headers on subsequent fetches.
+ */
+export function stripTokenFromUrl(): void {
+  window.history.replaceState({}, '', window.location.pathname);
+}
+
+/**
  * Default number of fraction digits used by formatCurrency when the caller
  * doesn't pass an explicit `digits` value. Exported so downstream code (e.g.
  * the Opportunities-table filter precision logic in recommendations.ts) can

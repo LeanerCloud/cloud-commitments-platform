@@ -27,7 +27,17 @@ function dialogButton(label: string): HTMLButtonElement | undefined {
 const flush = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('parseRIExchangeDeeplink', () => {
-  it.each(['approve', 'reject'] as const)('parses a %s link with its token', action => {
+  it.each(['approve', 'reject'] as const)('parses a %s link with a fragment token', action => {
+    expect(parseRIExchangeDeeplink(`/inventory/ri-exchange/${action}/${ID}`, '', '#token=tok%2Bfrag'))
+      .toEqual({ action, id: ID, token: 'tok+frag' });
+  });
+
+  it('prefers the fragment token over a query token', () => {
+    expect(parseRIExchangeDeeplink(`/inventory/ri-exchange/approve/${ID}`, '?token=old-query', '#token=new-frag'))
+      .toEqual({ action: 'approve', id: ID, token: 'new-frag' });
+  });
+
+  it.each(['approve', 'reject'] as const)('parses a %s link with a legacy query token', action => {
     expect(parseRIExchangeDeeplink(`/inventory/ri-exchange/${action}/${ID}`, '?token=tok-1'))
       .toEqual({ action, id: ID, token: 'tok-1' });
   });
@@ -88,12 +98,61 @@ describe('handleRIExchangeDeeplink', () => {
 
     expect(apiRequest).toHaveBeenCalledTimes(1);
     expect(apiRequest).toHaveBeenCalledWith(
-      `/ri-exchange/approve/${ID}?token=tok%2Babc`,
-      expect.objectContaining({ method: 'POST' }),
+      `/ri-exchange/approve/${ID}`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ token: 'tok+abc' }),
+      }),
     );
     expect(document.querySelector('[role="status"]')?.textContent).toContain('RI exchange approved and executed.');
     expect(window.location.pathname).toBe(RI_EXCHANGE_LANDING_PATH);
     expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('');
+  });
+
+  it('reads #token= from the fragment, strips the URL before fetching history, and POSTs in the body', async () => {
+    let seenSearch = 'uncalled';
+    let seenHash = 'uncalled';
+    (api.getRIExchangeHistory as jest.Mock).mockImplementation(async () => {
+      seenSearch = window.location.search;
+      seenHash = window.location.hash;
+      return [RECORD];
+    });
+    window.history.replaceState({}, '', `/inventory/ri-exchange/approve/${ID}#token=frag%2Ftok`);
+
+    const done = handleRIExchangeDeeplink();
+    await flush();
+    expect(seenSearch).toBe('');
+    expect(seenHash).toBe('');
+    expect(window.location.hash).toBe('');
+
+    dialogButton('Approve exchange')!.click();
+    await expect(done).resolves.toBe(true);
+
+    expect(apiRequest).toHaveBeenCalledWith(
+      `/ri-exchange/approve/${ID}`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ token: 'frag/tok' }),
+      }),
+    );
+    expect(window.location.pathname).toBe(RI_EXCHANGE_LANDING_PATH);
+  });
+
+  it('strips a legacy ?token= from the URL before fetching history', async () => {
+    let seenSearch = 'uncalled';
+    (api.getRIExchangeHistory as jest.Mock).mockImplementation(async () => {
+      seenSearch = window.location.search;
+      return [RECORD];
+    });
+    window.history.replaceState({}, '', `/inventory/ri-exchange/approve/${ID}?token=legacy-tok`);
+
+    const done = handleRIExchangeDeeplink();
+    await flush();
+    expect(seenSearch).toBe('');
+    expect(window.location.search).toBe('');
+    dialogButton('Not now')!.click();
+    await expect(done).resolves.toBe(true);
   });
 
   it('POSTs to the reject route on reject', async () => {
@@ -105,7 +164,13 @@ describe('handleRIExchangeDeeplink', () => {
     dialogButton('Reject exchange')!.click();
     await done;
 
-    expect(apiRequest).toHaveBeenCalledWith(`/ri-exchange/reject/${ID}?token=tok-r`, expect.objectContaining({ method: 'POST' }));
+    expect(apiRequest).toHaveBeenCalledWith(
+      `/ri-exchange/reject/${ID}`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ token: 'tok-r' }),
+      }),
+    );
     expect(document.querySelector('[role="status"]')?.textContent).toContain('RI exchange rejected.');
   });
 
