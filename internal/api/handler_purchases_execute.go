@@ -26,6 +26,11 @@ type ExecutePurchaseRequest struct {
 	// validateExecutePurchaseRequest, so a client that sets this field
 	// without the privilege receives a 403 rather than silent fallback.
 	ExecuteMode string `json:"execute_mode,omitempty"`
+	// QuantityOverrideConfirmation carries the typed confirmation phrase when
+	// the caller explicitly authorizes buying more commitment units than
+	// recommended. Verified server-side in a follow-up; parsed and threaded
+	// here so validateExecutePurchaseRequest keeps its gocyclo score.
+	QuantityOverrideConfirmation string `json:"quantity_override_confirmation,omitempty"`
 	// Recommendations are matched against the stored recommendation set on
 	// (provider, cloud_account_id, service, region, resource_type, engine,
 	// term, payment). Only count, recommended_count and selected are taken
@@ -95,7 +100,7 @@ func (h *Handler) validateExecutePurchaseRequest(ctx context.Context, req *event
 	// client's own upfront_cost / monthly_cost / savings / details are never
 	// used (issue #1905): a purchaser under a MaxPurchaseAmount cap could
 	// otherwise state any number and buy at list price.
-	if err := h.priceAndEnforcePurchaseConstraints(ctx, session, execReq.Recommendations, execReq.CapacityPercent); err != nil {
+	if err := h.priceAndEnforcePurchaseConstraints(ctx, session, execReq.Recommendations, execReq.CapacityPercent, execReq.QuantityOverrideConfirmation); err != nil {
 		return ExecutePurchaseRequest{}, nil, nil, err
 	}
 	return execReq, session, adjustments, nil

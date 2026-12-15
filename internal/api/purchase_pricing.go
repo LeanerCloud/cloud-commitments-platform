@@ -18,8 +18,8 @@ import (
 // (issue #1905, audit A01-001). Wrapped in one call so
 // validateExecutePurchaseRequest keeps its gocyclo score (it is at the
 // pre-commit ceiling of 10).
-func (h *Handler) priceAndEnforcePurchaseConstraints(ctx context.Context, session *Session, recs []config.RecommendationRecord, capacityPercent int) error {
-	if err := h.priceRecommendationsFromStore(ctx, recs, capacityPercent); err != nil {
+func (h *Handler) priceAndEnforcePurchaseConstraints(ctx context.Context, session *Session, recs []config.RecommendationRecord, capacityPercent int, quantityOverrideConfirmation string) error {
+	if err := h.priceRecommendationsFromStore(ctx, session, recs, capacityPercent, quantityOverrideConfirmation); err != nil {
 		return err
 	}
 	return h.enforcePurchaseConstraints(ctx, session, "execute", recs)
@@ -32,16 +32,18 @@ func (h *Handler) priceAndEnforcePurchaseConstraints(ctx context.Context, sessio
 // term/payment change (#111, #197, #1903) resolve to the stored variant the
 // user actually chose: AWS stores every (term, payment) combination and
 // Azure stores both payment variants, each under its own id.
-func (h *Handler) priceRecommendationsFromStore(ctx context.Context, recs []config.RecommendationRecord, capacityPercent int) error {
+func (h *Handler) priceRecommendationsFromStore(ctx context.Context, session *Session, recs []config.RecommendationRecord, capacityPercent int, quantityOverrideConfirmation string) error {
 	byKey, byID, err := h.loadStoredRecommendationIndex(ctx, recs)
 	if err != nil {
 		return err
 	}
+	recKeys := make([]string, len(recs))
 	for i := range recs {
 		key, keyErr := config.RecIdentityKey(&recs[i])
 		if keyErr != nil {
 			return NewClientError(400, fmt.Sprintf("recommendation %d (%s): details are malformed: %v", i, describeRec(&recs[i]), keyErr))
 		}
+		recKeys[i] = key
 		match, ok := byKey[key]
 		if !ok {
 			return NewClientError(409, fmt.Sprintf(
@@ -76,7 +78,7 @@ func (h *Handler) priceRecommendationsFromStore(ctx context.Context, recs []conf
 		}
 		recs[i] = priced
 	}
-	return nil
+	return enforceRecommendedQuantities(session, recs, recKeys, byKey, quantityOverrideConfirmation)
 }
 
 // loadStoredRecommendationIndex reads the stored rows for every provider in
