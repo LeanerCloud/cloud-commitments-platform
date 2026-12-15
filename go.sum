@@ -64,8 +64,8 @@ github.com/AzureAD/microsoft-authentication-extensions-for-go/cache v0.1.1 h1:WJ
 github.com/AzureAD/microsoft-authentication-extensions-for-go/cache v0.1.1/go.mod h1:tCcJZ0uHAmvjsVYzEFivsRTN00oz5BEsRgQHu5JZ9WE=
 github.com/AzureAD/microsoft-authentication-library-for-go v1.10.1 h1:0O6j18nQDoIff6/mtosT5LNU2WehEwp+LqfX6699oqY=
 github.com/AzureAD/microsoft-authentication-library-for-go v1.10.1/go.mod h1:xdYAf5bjkOpsd3auA8riiJW4vneBubt9caavL7626jQ=
-github.com/LeanerCloud/cloud-commitments-go/pkg v0.0.0-20261214175341-5a7f2a399713 h1:tpSzeodd4+ZkQfsGZFCoHec9BT9O8BssUJVcleBT+iY=
-github.com/LeanerCloud/cloud-commitments-go/pkg v0.0.0-20261214175341-5a7f2a399713/go.mod h1:hRwpyP1t8DXkN1e1NrTPIr32TwtwhpWk+KsCtCSr/AY=
+github.com/LeanerCloud/cloud-commitments-go/pkg v0.0.0-20261215135830-c55fb39506a1 h1:VGIEUcVMLas9kQyiz8OelckJ4iA9gn1+m/v4RNgn2+Y=
+github.com/LeanerCloud/cloud-commitments-go/pkg v0.0.0-20261215135830-c55fb39506a1/go.mod h1:hRwpyP1t8DXkN1e1NrTPIr32TwtwhpWk+KsCtCSr/AY=
 github.com/LeanerCloud/cloud-commitments-go/providers/aws v0.0.0-20261214175341-5a7f2a399713 h1:vIhQL5Q/4BZowyOn22CKvztqfv04fu0n1kRHB0Go/gA=
 github.com/LeanerCloud/cloud-commitments-go/providers/aws v0.0.0-20261214175341-5a7f2a399713/go.mod h1:yYTyr2ZWfnspbzgzeZ7iDPkQ1lMOtGiqN/xnvBErX5Q=
 github.com/LeanerCloud/cloud-commitments-go/providers/azure v0.0.0-20261214175341-5a7f2a399713 h1:eulrgt60V7c5R19E+eX+vRsYPYJ7+5lRqFqqVphCA+M=
