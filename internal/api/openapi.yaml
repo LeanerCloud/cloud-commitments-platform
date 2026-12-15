@@ -4057,6 +4057,49 @@ paths:
           $ref: '#/components/responses/Unauthorized'
 
   /api/auth/reset-password/status:
+    post:
+      operationId: checkResetPasswordStatus
+      tags: [Auth]
+      summary: Check a password reset or invite token without consuming it
+      description: >
+        Accepts {"token": "..."} in the JSON body so the token stays out of
+        access logs. Returns 200 for every token state. `used` also covers
+        tokens that were never issued and accounts that are deactivated.
+        Shares the reset-password rate limit (10 requests per 15 minutes per IP).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  description: Reset or invite token from the email link
+      responses:
+        '200':
+          description: Token state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetPasswordStatusResponse'
+        '400':
+          description: The request body is invalid or the token field is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: The rate limiter is unavailable (fails closed).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     get:
       operationId: getResetPasswordStatus
       tags: [Auth]

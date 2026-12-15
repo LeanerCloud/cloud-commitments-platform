@@ -74,6 +74,7 @@ var authPublicCSRFExempt = map[string]string{
 	"POST /api/auth/setup-admin":            "pre-session: first-admin bootstrap",
 	"POST /api/auth/forgot-password":        "pre-session: sends a reset email",
 	"POST /api/auth/reset-password":         "pre-session: authorized by the reset token",
+	"POST /api/auth/reset-password/status":  "pre-session: token-only status check; never reads a session",
 	"GET /api/auth/reset-password/status":   "read-only",
 	"GET /api/notifications/unsubscribe":    "HMAC-signed token only; never reads the session and moves no money",
 	"POST /api/notifications/unsubscribe":   "HMAC-signed token only (RFC 8058); never reads the session and moves no money",
