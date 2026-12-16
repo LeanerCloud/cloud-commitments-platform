@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,6 +225,28 @@ func TestGetLadderTimelineRun(t *testing.T) {
 		detail, err := store.GetLadderTimelineRun(context.Background(), runID)
 		require.ErrorIs(t, err, ErrLadderTimelineRate)
 		require.Nil(t, detail)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("pre-177 schema substitutes empty family without latching", func(t *testing.T) {
+		pool, err := pgxmock.NewPool()
+		require.NoError(t, err)
+		defer pool.Close()
+		store := &PostgresStore{db: pool}
+		pre177Query := strings.Replace(ladderTimelineRunDetailQuery, "t.family", familyNotMigrated, 1)
+		for range 2 {
+			expectVersionRow(pool, 176, false)
+			pool.ExpectQuery(regexp.QuoteMeta(pre177Query)).
+				WithArgs(runID).
+				WillReturnRows(pgxmock.NewRows([]string{"account", "provider", "run", "tranches"}).
+					AddRow("acct-1", "aws", runRaw, tranchesRaw))
+
+			detail, getErr := store.GetLadderTimelineRun(context.Background(), runID)
+			require.NoError(t, getErr)
+			require.Len(t, detail.Tranches, 1)
+			require.Empty(t, detail.Tranches[0].Family)
+		}
+		require.Less(t, store.cleanVersion.Load(), int64(familyMigrationVersion), "pre-177 schema version must not latch past 177")
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 }

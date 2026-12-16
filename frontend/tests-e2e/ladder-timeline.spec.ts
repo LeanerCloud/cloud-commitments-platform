@@ -136,6 +136,7 @@ for (const width of [1280, 390]) {
 
     await expect(modal).toHaveCount(0);
     expect(resolves).toHaveLength(1);
+    expect(resolves[0]!.headers['x-csrf-token']).toBe('smoke-csrf');
     expect(resolves[0]!.body).toEqual({ outcome: 'failed', reason: 'verified no purchase in AWS console' });
     await expect(timeline.locator('[data-table]')).toContainText('Failed');
     await expect(timeline.locator('[data-resolve="fired-1"]')).toHaveCount(0);

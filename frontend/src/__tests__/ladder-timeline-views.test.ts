@@ -247,4 +247,80 @@ describe('timeline copy and fired tranche resolve (L-05)', () => {
     expect(modal.querySelector('#ladder-resolve-error')!.textContent).toContain('Conflict: tranche changed');
     expect(reason.value).toBe('verified no purchase exists in AWS console');
   });
+
+  test('Resolve modal close-X dismisses without console.error', async () => {
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      jest.mocked(getLadderEvents).mockResolvedValue([firedEvent]);
+      await initLadderTimeline(document.getElementById('timeline')!, [], false);
+      document.querySelector<HTMLButtonElement>('[data-reset]')!.click();
+      document.querySelector<HTMLButtonElement>('[data-resolve="fired-1"]')!.click();
+
+      const modal = document.querySelector('.ladder-tranche-resolver')!;
+      expect(modal.querySelector('#ladder-resolve-close-btn')).not.toBeNull();
+      modal.querySelector<HTMLButtonElement>('.modal-header .modal-close')!.click();
+      expect(document.querySelector('.ladder-tranche-resolver')).toBeNull();
+      expect(errSpy).not.toHaveBeenCalled();
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  test('Resolve modal rejects bad account/region, future checked_at, and ignores Escape while pending', async () => {
+    let rejectResolve!: (e: Error) => void;
+    jest.mocked(resolveLadderEvent).mockImplementation(() => new Promise((_, reject) => { rejectResolve = reject; }));
+    jest.mocked(getLadderEvents).mockResolvedValue([firedEvent]);
+    await initLadderTimeline(document.getElementById('timeline')!, [], false);
+    document.querySelector<HTMLButtonElement>('[data-reset]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-resolve="fired-1"]')!.click();
+
+    const modal = document.querySelector<HTMLElement>('.ladder-tranche-resolver')!;
+    const form = modal.querySelector<HTMLFormElement>('form')!;
+    const reason = modal.querySelector<HTMLTextAreaElement>('#ladder-resolve-reason')!;
+    const ack = modal.querySelector<HTMLInputElement>('#ladder-resolve-ack')!;
+    const acct = modal.querySelector<HTMLInputElement>('#ladder-resolve-account')!;
+    const region = modal.querySelector<HTMLInputElement>('#ladder-resolve-region')!;
+    const checkedAt = modal.querySelector<HTMLInputElement>('#ladder-resolve-checked-at')!;
+    const alert = modal.querySelector<HTMLElement>('#ladder-resolve-error')!;
+
+    reason.value = 'verified no purchase exists in AWS console';
+    ack.checked = true;
+    ack.dispatchEvent(new Event('change'));
+
+    // Invalid account ID
+    acct.value = 'bad account!';
+    region.value = 'us-east-1';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(alert.textContent).toContain('valid account ID');
+    expect(resolveLadderEvent).not.toHaveBeenCalled();
+
+    // Invalid region (uppercase/spaces)
+    acct.value = '123456789012';
+    region.value = 'US East';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(alert.textContent).toContain('valid account ID');
+    expect(resolveLadderEvent).not.toHaveBeenCalled();
+
+    // Future checked_at
+    region.value = 'us-east-1';
+    checkedAt.value = '2099-01-01T00:00:00';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(alert.textContent).toContain('not in the future');
+    expect(resolveLadderEvent).not.toHaveBeenCalled();
+
+    // Valid submit enters pending state and blocks Escape until settled
+    checkedAt.value = '2026-01-01T00:00:00';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(resolveLadderEvent).toHaveBeenCalledTimes(1);
+    const closeX = modal.querySelector<HTMLButtonElement>('.modal-header .modal-close')!;
+    expect(closeX.disabled).toBe(true);
+    modal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(document.querySelector('.ladder-tranche-resolver')).not.toBeNull();
+
+    rejectResolve(new Error('Server error'));
+    await flush();
+    expect(closeX.disabled).toBe(false);
+    modal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(document.querySelector('.ladder-tranche-resolver')).toBeNull();
+  });
 });

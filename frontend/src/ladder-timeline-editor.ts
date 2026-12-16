@@ -181,7 +181,7 @@ export function openLadderTrancheResolver(event: LadderEvent, defaultAccountId: 
         <input id="ladder-resolve-checked-at" type="datetime-local" step="1" value="${new Date().toISOString().slice(0, 19)}"></div>
     </div>
     <p id="ladder-resolve-error" role="alert"></p>
-    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-cancel>Cancel</button>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" id="ladder-resolve-close-btn" data-cancel>Cancel</button>
       <button type="submit" class="btn btn-danger">Resolve as failed</button></div>
     </form></div>`;
   document.body.append(modal);
