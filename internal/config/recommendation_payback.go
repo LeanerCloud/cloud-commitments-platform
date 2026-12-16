@@ -18,15 +18,19 @@ func isAWSSavingsPlan(provider, service string) bool {
 		(strings.HasPrefix(service, "savings-plans") || strings.HasPrefix(service, "savingsplans"))
 }
 
+func isFinite(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+func isFinitePositive(v float64) bool {
+	return v > 0 && isFinite(v)
+}
+
 func validBreakEven(r *RecommendationRecord) (float64, bool) {
-	if r.BreakEvenMonths == nil {
+	if r.BreakEvenMonths == nil || !isFinitePositive(*r.BreakEvenMonths) {
 		return 0, false
 	}
-	be := *r.BreakEvenMonths
-	if be <= 0 || math.IsNaN(be) || math.IsInf(be, 0) {
-		return 0, false
-	}
-	return be, true
+	return *r.BreakEvenMonths, true
 }
 
 // SavingsNetOfUpfront reports whether Savings already has the amortized
@@ -49,7 +53,7 @@ func SavingsNetOfUpfront(provider, service string) bool {
 // BreakEvenMonths).
 func (r *RecommendationRecord) HasUnverifiedPayback() bool {
 	_, hasBE := validBreakEven(r)
-	return !hasBE && isAWSSavingsPlan(r.Provider, r.Service) && r.UpfrontCost > 0
+	return !hasBE && isAWSSavingsPlan(r.Provider, r.Service) && isFinitePositive(r.UpfrontCost)
 }
 
 // AmortizedUpfrontMonthly is added to Savings to form the gross monthly savings
@@ -59,11 +63,18 @@ func (r *RecommendationRecord) HasUnverifiedPayback() bool {
 // for providers whose Savings is net of upfront.
 // Mirrors grossMonthlySavings (frontend/src/lib/payback.ts) and the SQL page aggregate.
 func (r *RecommendationRecord) AmortizedUpfrontMonthly() float64 {
-	if r.UpfrontCost <= 0 {
+	if !isFinitePositive(r.UpfrontCost) {
 		return 0
 	}
 	if be, ok := validBreakEven(r); ok {
-		return r.UpfrontCost/be - r.Savings
+		if !isFinite(r.Savings) {
+			return 0
+		}
+		amort := r.UpfrontCost/be - r.Savings
+		if !isFinite(amort) {
+			return 0
+		}
+		return amort
 	}
 	if !SavingsNetOfUpfront(r.Provider, r.Service) || r.Term <= 0 {
 		return 0
@@ -75,15 +86,19 @@ func (r *RecommendationRecord) AmortizedUpfrontMonthly() float64 {
 // whether a finite positive payback applies. A positive provider BreakEvenMonths
 // wins; otherwise upfront is divided by gross monthly savings.
 func (r *RecommendationRecord) PaybackMonths() (float64, bool) {
-	if r.UpfrontCost <= 0 {
+	if !isFinitePositive(r.UpfrontCost) || !isFinite(r.Savings) {
 		return 0, false
 	}
 	if be, ok := validBreakEven(r); ok {
 		return be, true
 	}
 	gross := r.Savings + r.AmortizedUpfrontMonthly()
-	if gross <= 0 {
+	if !isFinitePositive(gross) {
 		return 0, false
 	}
-	return r.UpfrontCost / gross, true
+	months := r.UpfrontCost / gross
+	if !isFinitePositive(months) {
+		return 0, false
+	}
+	return months, true
 }

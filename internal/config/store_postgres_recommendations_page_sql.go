@@ -175,12 +175,12 @@ var pageOverridePass = fmt.Sprintf(`CASE WHEN NOT (a.rule->>'c')::boolean THEN t
 
 // pageAmortizedUpfront is AmortizedUpfrontMonthly (and SavingsNetOfUpfront) in float8.
 var pageAmortizedUpfront = fmt.Sprintf(`CASE
-	WHEN a.n_be IS NOT NULL AND a.n_be > 0 AND %[1]s AND %[2]s > 0
+	WHEN a.n_be IS NOT NULL AND a.n_be > 0 AND %[1]s AND %[2]s > 0 AND %[4]s AND %[5]s
 		THEN ((%[2]s)::float8 / (a.n_be)::float8) - (%[3]s)::float8
 	WHEN (a.prov = 'azure' OR (a.prov = 'aws' AND a.svc NOT LIKE 'savings-plans%%' AND a.svc NOT LIKE 'savingsplans%%'))
 		AND %[1]s AND %[2]s > 0 AND a.n_term > 0 AND a.n_term = trunc(a.n_term) AND a.n_term <= 1e9
 		THEN (%[2]s)::float8 / ((a.n_term)::bigint * 12)::float8
-	ELSE 0 END`, pageSafe(pageUpfront), pageUpfront, pageSavings)
+	ELSE 0 END`, pageSafe(pageUpfront), pageUpfront, pageSavings, pageSafe("a.n_be"), pageSafe(pageSavings))
 
 // pagePaybackUnverified mirrors RecommendationRecord.HasUnverifiedPayback.
 var pagePaybackUnverified = fmt.Sprintf(`(a.prov = 'aws' AND (a.svc LIKE 'savings-plans%%' OR a.svc LIKE 'savingsplans%%')

@@ -68,6 +68,31 @@ func TestPostgresStoreDB_PageStoredRecommendations_FractionalTermFallsBack(t *te
 	assert.NotEmpty(t, page.Fallback)
 }
 
+func TestPostgresStoreDB_PageStoredRecommendations_ExtremeBreakEvenAndSavingsFallBack(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	store := &PostgresStore{db: testhelpers.RequireMigratedDatabase(ctx, t, getTestMigrationsPath()).DB}
+
+	for name, patch := range map[string]string{
+		"overflow break_even_months":  `jsonb_set(payload, '{break_even_months}', '1e400')`,
+		"underflow break_even_months": `jsonb_set(payload, '{break_even_months}', '1e-400')`,
+		"overflow savings":            `jsonb_set(payload, '{savings}', '1e400')`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			recs := []RecommendationRecord{
+				{ID: "a-" + name, Provider: "aws", Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", Term: 1, Payment: "all-upfront", Savings: 100, UpfrontCost: 1200, BreakEvenMonths: new(6.0)},
+			}
+			require.NoError(t, store.UpsertRecommendations(ctx, time.Now(), recs, nil))
+			_, err := store.db.Exec(ctx, `UPDATE recommendations SET payload = `+patch)
+			require.NoError(t, err)
+
+			page, err := store.PageStoredRecommendations(ctx, RecommendationPageQuery{Rules: pagePaybackRules(recs), Limit: 10})
+			require.NoError(t, err)
+			assert.NotEmpty(t, page.Fallback)
+		})
+	}
+}
+
 func pagePaybackRules(recs []RecommendationRecord) []RecommendationOverrideRule {
 	rules := make([]RecommendationOverrideRule, 0, len(recs))
 	for i := range recs {
