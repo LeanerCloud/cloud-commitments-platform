@@ -57,6 +57,9 @@ test('gate on: one request on click, figures and disclosures render as text', as
   await button.click();
   const panel = page.locator('.rec-archera-panel');
   await expect(panel.getByText('Not a guarantee (fixture).')).toBeVisible();
+  await expect(panel.getByText('comparison_basis_unproven')).toBeVisible();
+  await expect(panel.getByText('1.25')).toBeVisible();
+  await expect(panel.getByText('31536000')).toBeVisible();
   await expect(panel.getByText('912.50')).toBeVisible();
   await expect(panel.getByText(HOSTILE).first()).toBeVisible();
   expect(calls).toHaveLength(1);

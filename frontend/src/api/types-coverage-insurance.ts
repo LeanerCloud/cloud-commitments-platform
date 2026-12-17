@@ -140,11 +140,18 @@ export interface ArcheraRow {
   candidates: ArcheraOffer[];
 }
 
+export interface ArcheraComparisonFilters {
+  line_item_ids?: string[];
+  contract_terms?: string[];
+  payment_options?: string[];
+}
+
 export interface ArcheraComparison {
   title: string;
   plan_id: string;
   fetched_at: string;
   currency: string | null;
+  is_calculating?: boolean;
   currency_note: string;
   premium_included: boolean;
   basis_note: string;

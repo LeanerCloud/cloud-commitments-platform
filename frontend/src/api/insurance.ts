@@ -3,7 +3,12 @@
  */
 
 import { apiRequest } from './client';
-import type { ArcheraComparison, ArcheraRecommendationComparison, InsuranceStatus } from './types';
+import type {
+  ArcheraComparison,
+  ArcheraComparisonFilters,
+  ArcheraRecommendationComparison,
+  InsuranceStatus,
+} from './types';
 
 /** Reports whether the comparison is configured. Makes no vendor call. */
 export async function getInsuranceStatus(): Promise<InsuranceStatus> {
@@ -11,8 +16,22 @@ export async function getInsuranceStatus(): Promise<InsuranceStatus> {
 }
 
 /** Fetches the Archera comparison now. One vendor request per call, no caching. */
-export async function getInsuranceComparison(): Promise<ArcheraComparison> {
-  return apiRequest<ArcheraComparison>('/insurance/comparison');
+export async function getInsuranceComparison(filters?: ArcheraComparisonFilters): Promise<ArcheraComparison> {
+  const params = new URLSearchParams();
+  for (const id of filters?.line_item_ids ?? []) {
+    const trimmed = id.trim();
+    if (trimmed) params.append('line_item_ids', trimmed);
+  }
+  for (const term of filters?.contract_terms ?? []) {
+    const trimmed = term.trim();
+    if (trimmed) params.append('contract_terms', trimmed);
+  }
+  for (const opt of filters?.payment_options ?? []) {
+    const trimmed = opt.trim();
+    if (trimmed) params.append('payment_options', trimmed);
+  }
+  const qs = params.toString();
+  return apiRequest<ArcheraComparison>(qs ? `/insurance/comparison?${qs}` : '/insurance/comparison');
 }
 
 /**

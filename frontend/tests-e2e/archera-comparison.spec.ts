@@ -18,7 +18,7 @@ async function setup(page: Page, statusBody: unknown, statusCode = 200) {
   await seedAuth(page);
   await mockApi(page);
   await page.route('**/api/insurance/status', r => r.fulfill({ status: statusCode, json: statusBody }));
-  await page.route('**/api/insurance/comparison', r => {
+  await page.route('**/api/insurance/comparison**', r => {
     comparisonCalls.push(r.request().url());
     return r.fulfill({ json: golden });
   });
@@ -81,4 +81,23 @@ test('mobile width: comparison does not widen the page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: golden.title })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('is_calculating notice and optional filter query parameters', async ({ page }) => {
+  const { errors, comparisonCalls } = await setup(page, { configured: true, missing: [] });
+  const calculating = JSON.parse(JSON.stringify(golden));
+  calculating.is_calculating = true;
+  await page.route('**/api/insurance/comparison**', r => {
+    comparisonCalls.push(r.request().url());
+    return r.fulfill({ json: calculating });
+  });
+  await page.goto('/archera-insurance');
+  await page.locator('.archera-comparison-filters > summary').click();
+  await page.locator('input[name="contract_terms"]').fill('one_year');
+  await page.locator('input[name="payment_options"][value="no_upfront"]').check();
+  await page.getByRole('button', { name: 'Compare with Archera' }).click();
+  await expect(page.locator('.archera-calculating-notice')).toContainText('recalculating');
+  expect(comparisonCalls[0]).toContain('contract_terms=one_year');
+  expect(comparisonCalls[0]).toContain('payment_options=no_upfront');
+  expect(errors).toEqual([]);
 });

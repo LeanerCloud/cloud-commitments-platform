@@ -15,6 +15,7 @@
 import { getInsuranceComparison, getInsuranceStatus } from './api/insurance';
 import type {
   ArcheraComparison,
+  ArcheraComparisonFilters,
   ArcheraFinancials,
   ArcheraOffer,
   ArcheraTotals,
@@ -168,6 +169,11 @@ export function buildComparisonView(c: ArcheraComparison): HTMLElement {
   const root = el('div');
   root.appendChild(el('h2', c.title));
   root.appendChild(el('p', formatFetchedAt(c.fetched_at), 'archera-fetched-at'));
+  if (c.is_calculating === true) {
+    const calc = el('p', 'Archera is currently recalculating this plan; figures shown are not final yet.', 'archera-calculating-notice');
+    calc.setAttribute('role', 'status');
+    root.appendChild(calc);
+  }
   root.appendChild(el('p', 'Archera does not document a cache lifetime. Use Refresh to fetch again.'));
   for (const note of [c.currency_note, c.basis_note, c.delta_basis_note]) {
     root.appendChild(el('p', note, 'archera-note'));
@@ -233,6 +239,66 @@ function errorText(err: unknown): string {
   return base;
 }
 
+const PAYMENT_OPTIONS: Array<[string, string]> = [
+  ['no_upfront', 'No upfront'],
+  ['partial_upfront', 'Partial upfront'],
+  ['all_upfront', 'All upfront'],
+];
+
+function splitCsv(raw: string): string[] {
+  return raw.split(',').map(s => s.trim()).filter(Boolean);
+}
+
+function buildComparisonFilters(): { wrap: HTMLElement; read: () => ArcheraComparisonFilters | undefined } {
+  const details = el('details', undefined, 'archera-comparison-filters');
+  details.appendChild(el('summary', 'Filter comparison (optional)'));
+  const body = el('div', undefined, 'archera-comparison-filters-body');
+
+  const lineLabel = el('label', 'Line item IDs (comma-separated UUIDs)');
+  const lineInput = el('input');
+  lineInput.type = 'text';
+  lineInput.name = 'line_item_ids';
+  lineInput.placeholder = 'e.g. 22222222-2222-4222-8222-222222222222';
+  lineLabel.appendChild(lineInput);
+
+  const termLabel = el('label', 'Contract terms (comma-separated)');
+  const termInput = el('input');
+  termInput.type = 'text';
+  termInput.name = 'contract_terms';
+  termInput.placeholder = 'e.g. one_year, three_year';
+  termLabel.appendChild(termInput);
+
+  const payGroup = el('fieldset', undefined, 'archera-payment-filters');
+  payGroup.appendChild(el('legend', 'Payment options'));
+  const payBoxes = PAYMENT_OPTIONS.map(([value, label]) => {
+    const lbl = el('label');
+    const cb = el('input');
+    cb.type = 'checkbox';
+    cb.name = 'payment_options';
+    cb.value = value;
+    lbl.append(cb, document.createTextNode(` ${label}`));
+    payGroup.appendChild(lbl);
+    return cb;
+  });
+
+  body.append(lineLabel, termLabel, payGroup);
+  details.appendChild(body);
+  return {
+    wrap: details,
+    read: () => {
+      const line_item_ids = splitCsv(lineInput.value);
+      const contract_terms = splitCsv(termInput.value);
+      const payment_options = payBoxes.filter(cb => cb.checked).map(cb => cb.value);
+      if (!line_item_ids.length && !contract_terms.length && !payment_options.length) return undefined;
+      return {
+        ...(line_item_ids.length ? { line_item_ids } : {}),
+        ...(contract_terms.length ? { contract_terms } : {}),
+        ...(payment_options.length ? { payment_options } : {}),
+      };
+    },
+  };
+}
+
 /**
  * Renders the comparison action into `root` when the backend reports the
  * feature configured. Hidden for configured=false and for 404; any other
@@ -253,12 +319,13 @@ export async function renderComparisonSection(root: HTMLElement): Promise<void> 
 
   const section = el('section');
   section.setAttribute('aria-label', 'Archera plan comparison');
+  const filters = buildComparisonFilters();
   const button = el('button', 'Compare with Archera', 'btn');
   button.type = 'button';
   const live = el('div');
   live.setAttribute('aria-live', 'polite');
   const result = el('div');
-  section.append(button, live, result);
+  section.append(filters.wrap, button, live, result);
   root.appendChild(section);
 
   let inFlight = false;
@@ -269,7 +336,8 @@ export async function renderComparisonSection(root: HTMLElement): Promise<void> 
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
     live.textContent = 'Loading Archera comparison';
-    void getInsuranceComparison()
+    const selectedFilters = filters.read();
+    void (selectedFilters ? getInsuranceComparison(selectedFilters) : getInsuranceComparison())
       .then(c => {
         result.replaceChildren(buildComparisonView(c));
         live.textContent = 'Archera comparison loaded';

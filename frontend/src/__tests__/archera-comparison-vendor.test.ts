@@ -48,7 +48,10 @@ describe('vendor strings are text only', () => {
     expect(missing).toEqual([]);
     expect(root.querySelectorAll('img, script, svg, iframe, a').length).toBe(0);
     // Only the structural elements the component itself builds exist.
-    const allowed = new Set(['H2', 'H3', 'P', 'DIV', 'TABLE', 'CAPTION', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'SECTION', 'BUTTON']);
+    const allowed = new Set([
+      'H2', 'H3', 'P', 'DIV', 'TABLE', 'CAPTION', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'SECTION', 'BUTTON',
+      'DETAILS', 'SUMMARY', 'LABEL', 'INPUT', 'FIELDSET', 'LEGEND',
+    ]);
     root.querySelectorAll('*').forEach(n => expect(allowed.has(n.tagName)).toBe(true));
   });
 });
