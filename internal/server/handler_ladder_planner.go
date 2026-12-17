@@ -97,8 +97,8 @@ func (p *ladderRunPlanner) plan(rows []config.LadderInFlightRow) (*config.Ladder
 	}
 
 	// The plan is assembled and cap-checked by pkg/ladder.BuildPlan +
-	// ValidateRunCaps; its purchase amounts match the immediate tranches
-	// persisted below so it never authorizes more than netting sees.
+	// ValidateRunCaps; marshalLadderPlan then floors purchase amounts to the
+	// six-decimal stored tranche scale so plan_json matches the persisted rows.
 	plan, err := buildValidatedLadderPlan(p.now, allocResult, trancheResult, p.baseline, &p.engineCfg)
 	if err != nil {
 		return nil, nil, err

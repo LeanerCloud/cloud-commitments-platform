@@ -1281,6 +1281,32 @@ func TestBuildValidatedLadderPlan_DelayedFirstStepAndCapsRegression(t *testing.T
 	_, err = buildValidatedLadderPlan(now, allocRes, &pkgladder.TrancheResult{Tranches: []pkgladder.Tranche{trImmediate}}, testBaseline(), &engineCfg)
 	require.ErrorContains(t, err, "ValidateRunCaps")
 	require.ErrorContains(t, err, "max_actions_per_run")
+
+	// 3. Repeating rationals (1/3) and sub-microdollar tranches (9/10000000):
+	// marshalLadderPlan floors ActionPurchase amounts to 6 decimals and drops
+	// sub-microdollar purchases, keeping plan_json consistent with buildTrancheDBRows.
+	engineCfg.MaxActionsPerRun = 5
+	planner := &ladderRunPlanner{dbCfg: &dbCfg, baseline: testBaseline(), now: now}
+	trRepeating := flooringTestTranche("tr-third", pkgladder.LayerComputeSP, "1/3", now)
+	trTiny := flooringTestTranche("tr-tiny", pkgladder.LayerConvertibleRI, "9/10000000", now)
+	allocFloor := &pkgladder.AllocateResult{
+		NetExistingUSDPerHour: new(big.Rat),
+		Allocations: []pkgladder.Allocation{
+			{Layer: pkgladder.LayerComputeSP, OnDemandEquivalentUSDPerHour: big.NewRat(1, 3), Rationale: "third"},
+			{Layer: pkgladder.LayerConvertibleRI, OnDemandEquivalentUSDPerHour: big.NewRat(9, 10000000), Rationale: "tiny"},
+		},
+	}
+	floorPlan, err := buildValidatedLadderPlan(now, allocFloor, &pkgladder.TrancheResult{Tranches: []pkgladder.Tranche{trRepeating, trTiny}}, testBaseline(), &engineCfg)
+	require.NoError(t, err)
+	runRow, trRows, err := planner.buildRows("run-floor", floorPlan, &pkgladder.TrancheResult{Tranches: []pkgladder.Tranche{trRepeating, trTiny}})
+	require.NoError(t, err)
+	require.Len(t, trRows, 1)
+	assert.InDelta(t, 0.333333, trRows[0].AmountUSDHr, 1e-9)
+	var floorDTO ladderPlanJSONDTO
+	require.NoError(t, json.Unmarshal(runRow.Plan, &floorDTO))
+	require.Len(t, floorDTO.Actions, 1)
+	require.NotNil(t, floorDTO.Actions[0].AmountUSDHr)
+	assert.InDelta(t, trRows[0].AmountUSDHr, *floorDTO.Actions[0].AmountUSDHr, 1e-9)
 }
 
 // ============================================================
