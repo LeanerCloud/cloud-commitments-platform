@@ -17,6 +17,11 @@ import (
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/archera"
 )
 
+// insuranceComparisonTimeout bounds secret resolution, Comparison(), and Plan()
+// together so sequential vendor calls share one 20s deadline. A var so tests
+// can shorten it.
+var insuranceComparisonTimeout = 20 * time.Second
+
 // insuranceTimeoutMessage is the 504 text for a request whose deadline ended.
 const insuranceTimeoutMessage = "Archera comparison timed out"
 
@@ -55,19 +60,21 @@ func (h *Handler) getInsuranceComparison(ctx context.Context, req *events.Lambda
 	if err != nil {
 		return nil, err
 	}
-	client, err := h.insuranceClient(ctx)
+	cctx, cancel := context.WithTimeout(ctx, insuranceComparisonTimeout)
+	defer cancel()
+	client, err := h.insuranceClient(cctx)
 	if err != nil {
 		return nil, err
 	}
 	planID := h.insurance.PlanID()
 	cmpReq.PlanID = planID
-	cmp, err := client.Comparison(ctx, cmpReq)
+	cmp, err := client.Comparison(cctx, cmpReq)
 	if err != nil {
-		return nil, mapInsuranceCallError(err)
+		return nil, mapInsuranceCallError(cctx, err)
 	}
-	plan, err := client.Plan(ctx, planID)
+	plan, err := client.Plan(cctx, planID)
 	if err != nil {
-		return nil, mapInsuranceCallError(err)
+		return nil, mapInsuranceCallError(cctx, err)
 	}
 	dto, err := archera.BuildComparisonWithPlan(cmp, plan)
 	if err != nil {
@@ -155,10 +162,10 @@ func parsePaymentOptionFilters(req *events.LambdaFunctionURLRequest) ([]insuranc
 }
 
 // queryFilterValues reads repeated or comma-separated values for key from
-// RawQueryString (falling back to MultiValueQueryStringParameters /
-// QueryStringParameters when RawQueryString is empty, e.g. direct unit-test
-// requests). An empty element (e.g. "?contract_terms=" or "a,,b") is rejected
-// with 400 rather than silently ignored.
+// RawQueryString (falling back to QueryStringParameters when RawQueryString is
+// empty, e.g. direct unit-test requests). An empty element (e.g.
+// "?contract_terms=" or "a,,b") is rejected with 400 rather than silently
+// ignored.
 func queryFilterValues(req *events.LambdaFunctionURLRequest, key string) (vals []string, present bool, err error) {
 	rawVals, ok, err := rawQueryKeyValues(req, key)
 	if err != nil || !ok {
@@ -217,8 +224,8 @@ func (h *Handler) insuranceClient(ctx context.Context) (insurance.QuoteClient, e
 	return client, nil
 }
 
-func mapInsuranceCallError(err error) error {
-	if isContextEnded(err) {
+func mapInsuranceCallError(ctx context.Context, err error) error {
+	if ctx.Err() != nil || isContextEnded(err) {
 		return NewClientError(504, insuranceTimeoutMessage)
 	}
 	return mapInsuranceError(err)

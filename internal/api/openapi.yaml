@@ -6797,9 +6797,6 @@ components:
         economic_status: {type: string}
         fetched_at: {type: string, format: date-time}
         currency: {type: string, nullable: true, enum: [null]}
-        is_calculating:
-          type: boolean
-          description: True while Archera is still recomputing the plan; omitted when plan metadata is not attached.
         currency_note: {type: string}
         comparable_delta: {type: string, nullable: true, enum: [null]}
         premium_included: {type: boolean}

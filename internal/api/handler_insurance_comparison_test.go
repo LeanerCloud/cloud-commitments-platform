@@ -578,3 +578,46 @@ func TestInsuranceComparison_InvalidQueryFiltersReturn400WithoutVendorCall(t *te
 		})
 	}
 }
+
+type slowSequentialTransport struct {
+	calls     int
+	cmpDelay  time.Duration
+	planDelay time.Duration
+}
+
+func (s *slowSequentialTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	s.calls++
+	isCmp := strings.HasSuffix(r.URL.Path, "/comparison")
+	delay := s.planDelay
+	body := planBody
+	if isCmp {
+		delay = s.cmpDelay
+		body = cmpBody
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	case <-timer.C:
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	}
+}
+
+func TestInsuranceComparison_SharedTimeoutBudget(t *testing.T) {
+	prev := insuranceComparisonTimeout
+	insuranceComparisonTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { insuranceComparisonTimeout = prev })
+
+	// Each call alone is under 50ms, but together (30ms + 35ms) they exceed
+	// the shared 50ms budget and must return 504 on Plan().
+	st := &slowSequentialTransport{cmpDelay: 30 * time.Millisecond, planDelay: 35 * time.Millisecond}
+	p := archera.NewProvider(completeEnv(t), secrets.NewEnvResolver(), &http.Client{Transport: st})
+	h := NewHandler(HandlerConfig{Insurance: p})
+	_, err := h.getInsuranceComparison(adminCtx(), &events.LambdaFunctionURLRequest{})
+	ce, ok := IsClientError(err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, 504, ce.code)
+	assert.Equal(t, insuranceTimeoutMessage, ce.message)
+	assert.Equal(t, 2, st.calls)
+}
