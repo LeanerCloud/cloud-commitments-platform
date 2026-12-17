@@ -66,6 +66,19 @@ func (s Settings) Missing() []string {
 	return missing
 }
 
+// MissingForCatalog lists the absent settings the Beta catalog quote needs:
+// the key reference and the organization, not the plan.
+func (s Settings) MissingForCatalog() []string {
+	missing := []string{}
+	if s.KeySecretRef == "" {
+		missing = append(missing, EnvKeySecret)
+	}
+	if s.OrgID == "" {
+		missing = append(missing, EnvOrgID)
+	}
+	return missing
+}
+
 // Status reports whether the three settings are present. It resolves nothing
 // and never carries a value.
 type Status struct {
@@ -122,7 +135,36 @@ func (p *Provider) Client(ctx context.Context) (insurance.QuoteClient, error) {
 	if p == nil {
 		return nil, fmt.Errorf("%w: missing %v", ErrNotConfigured, Settings{}.Missing())
 	}
-	if missing := p.settings.Missing(); len(missing) > 0 {
+	c, err := p.clientFor(ctx, p.settings.Missing())
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// CatalogMissing lists the absent settings the Beta catalog quote needs.
+func (p *Provider) CatalogMissing() []string {
+	if p == nil {
+		return Settings{}.MissingForCatalog()
+	}
+	return p.settings.MissingForCatalog()
+}
+
+// CatalogClient is Client for the Beta catalog quote: it needs only the key
+// and the organization, so an unset plan ID does not block it.
+func (p *Provider) CatalogClient(ctx context.Context) (insurance.BetaCatalogClient, error) {
+	if p == nil {
+		return nil, fmt.Errorf("%w: missing %v", ErrNotConfigured, Settings{}.MissingForCatalog())
+	}
+	c, err := p.clientFor(ctx, p.settings.MissingForCatalog())
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+func (p *Provider) clientFor(ctx context.Context, missing []string) (*insurance.Client, error) {
+	if len(missing) > 0 {
 		return nil, fmt.Errorf("%w: missing %v", ErrNotConfigured, missing)
 	}
 	if c := p.client.Load(); c != nil {

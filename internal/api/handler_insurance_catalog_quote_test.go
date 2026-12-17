@@ -205,6 +205,39 @@ func TestCatalogQuote_RequiresInsuranceAccess(t *testing.T) {
 	assert.Empty(t, ct.reqs)
 }
 
+func TestCatalogQuote_WorksWithPlanIDUnset(t *testing.T) {
+	ct := newCatalogTransport(t)
+	completeEnv(t)
+	t.Setenv(archera.EnvPlanID, "")
+	h := NewHandler(HandlerConfig{Insurance: archera.NewProvider(archera.SettingsFromEnv(), secrets.NewEnvResolver(), &http.Client{Transport: ct})})
+	t.Setenv(EnvArcheraBetaCatalogEnabled, "true")
+
+	out, err := h.getInsuranceCatalogQuote(adminCtx(), catalogReq())
+	require.NoError(t, err)
+	assert.Equal(t, "quote", out.Status)
+}
+
+func TestCatalogQuote_MissingKeyOrOrgIs503NamingOnlyThose(t *testing.T) {
+	for _, name := range []string{archera.EnvKeySecret, archera.EnvOrgID} {
+		t.Run(name, func(t *testing.T) {
+			ct := newCatalogTransport(t)
+			completeEnv(t)
+			t.Setenv(archera.EnvPlanID, "")
+			t.Setenv(name, "")
+			h := NewHandler(HandlerConfig{Insurance: archera.NewProvider(archera.SettingsFromEnv(), secrets.NewEnvResolver(), &http.Client{Transport: ct})})
+			t.Setenv(EnvArcheraBetaCatalogEnabled, "true")
+
+			_, err := h.getInsuranceCatalogQuote(adminCtx(), catalogReq())
+			ce, ok := IsClientError(err)
+			require.True(t, ok)
+			assert.Equal(t, 503, ce.code)
+			assert.Contains(t, ce.message, name)
+			assert.NotContains(t, ce.message, archera.EnvPlanID)
+			assert.Empty(t, ct.reqs)
+		})
+	}
+}
+
 func TestCatalogQuote_NotConfigured503(t *testing.T) {
 	h := NewHandler(HandlerConfig{})
 	t.Setenv(EnvArcheraBetaCatalogEnabled, "true")

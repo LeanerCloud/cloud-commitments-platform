@@ -13,6 +13,8 @@ import (
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/common"
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/insurance"
+
+	"github.com/LeanerCloud/cloud-commitments-platform/internal/archera"
 )
 
 // EnvArcheraBetaCatalogEnabled gates GET /api/insurance/catalog-quote (default
@@ -75,19 +77,40 @@ func (h *Handler) getInsuranceCatalogQuote(ctx context.Context, req *events.Lamb
 	}
 	cctx, cancel := context.WithTimeout(ctx, insuranceRecommendationTimeout)
 	defer cancel()
-	client, err := h.insuranceClient(cctx)
+	bc, err := h.catalogClient(cctx)
 	if err != nil {
 		return nil, err
-	}
-	bc, ok := client.(insurance.BetaCatalogClient)
-	if !ok {
-		return nil, NewClientError(503, "Archera Beta catalog is not supported by the configured client")
 	}
 	q, err := insurance.QuoteCatalogRecommendation(cctx, bc, rec)
 	if err != nil {
 		return nil, quoteFailureError(cctx, err)
 	}
 	return catalogQuoteResponse(q)
+}
+
+// catalogQuoteProvider is the optional provider surface for the catalog quote,
+// which needs the key and organization but not the plan ID.
+type catalogQuoteProvider interface {
+	CatalogMissing() []string
+	CatalogClient(ctx context.Context) (insurance.BetaCatalogClient, error)
+}
+
+func (h *Handler) catalogClient(ctx context.Context) (insurance.BetaCatalogClient, error) {
+	cp, ok := h.insurance.(catalogQuoteProvider)
+	if h.insurance == nil || !ok {
+		return nil, NewClientError(503, "Archera Beta catalog is not supported by the configured provider")
+	}
+	if missing := cp.CatalogMissing(); len(missing) > 0 {
+		return nil, NewClientError(503, "Archera Beta catalog quote is not configured; missing settings: "+strings.Join(missing, ", "))
+	}
+	c, err := cp.CatalogClient(ctx)
+	if err != nil {
+		if isContextEnded(err) {
+			return nil, NewClientError(504, insuranceTimeoutMessage)
+		}
+		return nil, NewClientError(503, "Archera API key could not be resolved from "+archera.EnvKeySecret)
+	}
+	return c, nil
 }
 
 func catalogQuoteResponse(q *insurance.CatalogRecommendationQuote) (*CatalogQuoteResponse, error) {
