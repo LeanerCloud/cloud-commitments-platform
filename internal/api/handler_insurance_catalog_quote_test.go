@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LeanerCloud/cloud-commitments-go/pkg/insurance"
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -191,6 +192,7 @@ func TestCatalogQuote_VendorErrorIsFixedAndLeaksNothing(t *testing.T) {
 	ce, ok := IsClientError(err)
 	require.True(t, ok)
 	assert.Equal(t, 502, ce.code)
+	assert.Equal(t, "Archera service error", ce.message)
 	assert.NotContains(t, ce.message, "VENDOR-INTERNAL")
 	assert.NotContains(t, ce.message, insTestKey)
 }
@@ -236,6 +238,31 @@ func TestCatalogQuote_MissingKeyOrOrgIs503NamingOnlyThose(t *testing.T) {
 			assert.Empty(t, ct.reqs)
 		})
 	}
+}
+
+func TestCatalogQuote_VendorNotFoundDoesNotMentionAPlan(t *testing.T) {
+	ct := newCatalogTransport(t)
+	ct.status = 404
+	h := catalogHandler(t, ct)
+	t.Setenv(EnvArcheraBetaCatalogEnabled, "true")
+
+	_, err := h.getInsuranceCatalogQuote(adminCtx(), catalogReq())
+	ce, ok := IsClientError(err)
+	require.True(t, ok)
+	assert.Equal(t, 502, ce.code)
+	assert.Equal(t, "Archera organization was not found", ce.message)
+}
+
+func TestCatalogQuoteResponse_RejectsInconsistentResult(t *testing.T) {
+	_, err := catalogQuoteResponse(&insurance.CatalogRecommendationQuote{Status: insurance.QuoteStatusQuote})
+	ce, ok := IsClientError(err)
+	require.True(t, ok)
+	assert.Equal(t, 502, ce.code)
+
+	_, err = catalogQuoteResponse(&insurance.CatalogRecommendationQuote{
+		Status: insurance.QuoteStatusAmbiguous, Quote: &insurance.CatalogRecommendationDTO{}})
+	_, ok = IsClientError(err)
+	assert.True(t, ok)
 }
 
 func TestCatalogQuote_NotConfigured503(t *testing.T) {
