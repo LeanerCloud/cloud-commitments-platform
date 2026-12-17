@@ -82,16 +82,44 @@ paths:
       description: >
         Requires view:recommendations and unrestricted account scope; scoped
         sessions receive 404. Disabled until ARCHERA_ORG_ID, ARCHERA_PLAN_ID and
-        ARCHERA_API_KEY_SECRET are present. Resolves the key lazily and requests
-        the configured plan without recommendation filters. This read-only result
-        does not purchase, bind insurance or change recommendation eligibility.
-        Vendor errors are mapped to fixed client messages, without implicit retries.
+        ARCHERA_API_KEY_SECRET are present. Resolves the key lazily and fetches
+        both the plan comparison and plan metadata (for is_calculating). Optional
+        query filters (line_item_ids, contract_terms, payment_options) accept
+        repeated or comma-separated values. This read-only result does not
+        purchase, bind insurance or change recommendation eligibility. Vendor
+        errors are mapped to fixed client messages, without implicit retries.
+      parameters:
+        - name: line_item_ids
+          in: query
+          required: false
+          description: Optional Archera line item UUIDs to include (max 200; repeated or comma-separated).
+          schema:
+            type: array
+            maxItems: 200
+            items: {type: string, format: uuid}
+        - name: contract_terms
+          in: query
+          required: false
+          description: Optional Archera contract_term values to compare (max 74; repeated or comma-separated).
+          schema:
+            type: array
+            maxItems: 74
+            items: {type: string}
+        - name: payment_options
+          in: query
+          required: false
+          description: Optional Archera payment options to compare (max 3; repeated or comma-separated).
+          schema:
+            type: array
+            maxItems: 3
+            items: {type: string, enum: [no_upfront, partial_upfront, all_upfront]}
       responses:
         '200':
           description: Plan-wide comparison with exact decimal strings and disclosures.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ArcheraComparison'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -113,6 +141,11 @@ paths:
               schema: {$ref: '#/components/schemas/Error'}
         '503':
           description: Missing configuration or the configured key could not be resolved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '504':
+          description: Archera comparison or plan lookup timed out.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -6739,6 +6772,9 @@ components:
         plan_id: {type: string}
         fetched_at: {type: string, format: date-time}
         currency: {type: string, nullable: true, enum: [null]}
+        is_calculating:
+          type: boolean
+          description: True while Archera is still recomputing the plan; omitted when plan metadata is not attached.
         currency_note: {type: string}
         premium_included: {type: boolean}
         basis_note: {type: string}
@@ -6761,6 +6797,9 @@ components:
         economic_status: {type: string}
         fetched_at: {type: string, format: date-time}
         currency: {type: string, nullable: true, enum: [null]}
+        is_calculating:
+          type: boolean
+          description: True while Archera is still recomputing the plan; omitted when plan metadata is not attached.
         currency_note: {type: string}
         comparable_delta: {type: string, nullable: true, enum: [null]}
         premium_included: {type: boolean}

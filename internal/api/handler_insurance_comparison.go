@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -23,26 +24,52 @@ const insuranceTimeoutMessage = "Archera comparison timed out"
 // comparison fails loudly rather than dropping rows.
 const maxComparisonResponseBytes = 5 << 20
 
+const (
+	maxComparisonLineItemIDs    = 200
+	maxComparisonContractTerms  = 74
+	maxComparisonPaymentOptions = 3
+)
+
+var validArcheraContractTerms = func() map[string]struct{} {
+	terms := insurance.ContractTerms()
+	m := make(map[string]struct{}, len(terms))
+	for _, t := range terms {
+		m[t] = struct{}{}
+	}
+	return m
+}()
+
 // getInsuranceComparison runs the explicit, read-only Archera comparison for
 // the configured plan. Same gate as the status route. Only mapped, fixed-text
 // errors leave this function; vendor text and the key never reach the response
 // or the log.
+//
+// Both Comparison() and Plan() are fetched and fail loud under the same error
+// contract so is_calculating is never silently omitted when Archera is still
+// recomputing the plan.
 func (h *Handler) getInsuranceComparison(ctx context.Context, req *events.LambdaFunctionURLRequest) (*archera.ComparisonDTO, error) {
 	if err := h.requireInsuranceAccess(ctx, req); err != nil {
+		return nil, err
+	}
+	cmpReq, err := parseComparisonFilters(req)
+	if err != nil {
 		return nil, err
 	}
 	client, err := h.insuranceClient(ctx)
 	if err != nil {
 		return nil, err
 	}
-	cmp, err := client.Comparison(ctx, insurance.ComparisonRequest{PlanID: h.insurance.PlanID()})
+	planID := h.insurance.PlanID()
+	cmpReq.PlanID = planID
+	cmp, err := client.Comparison(ctx, cmpReq)
 	if err != nil {
-		if isContextEnded(err) {
-			return nil, NewClientError(504, insuranceTimeoutMessage)
-		}
-		return nil, mapInsuranceError(err)
+		return nil, mapInsuranceCallError(err)
 	}
-	dto, err := archera.BuildComparison(cmp)
+	plan, err := client.Plan(ctx, planID)
+	if err != nil {
+		return nil, mapInsuranceCallError(err)
+	}
+	dto, err := archera.BuildComparisonWithPlan(cmp, plan)
 	if err != nil {
 		logging.Warnf("archera comparison: a vendor value has no exact decimal form")
 		return nil, NewClientError(502, "Archera returned a value that cannot be shown exactly")
@@ -52,6 +79,120 @@ func (h *Handler) getInsuranceComparison(ctx context.Context, req *events.Lambda
 		return nil, NewClientError(502, "comparison too large to return")
 	}
 	return dto, nil
+}
+
+func parseComparisonFilters(req *events.LambdaFunctionURLRequest) (insurance.ComparisonRequest, error) {
+	lineItemIDs, err := parseLineItemIDFilters(req)
+	if err != nil {
+		return insurance.ComparisonRequest{}, err
+	}
+	contractTerms, err := parseContractTermFilters(req)
+	if err != nil {
+		return insurance.ComparisonRequest{}, err
+	}
+	paymentOptions, err := parsePaymentOptionFilters(req)
+	if err != nil {
+		return insurance.ComparisonRequest{}, err
+	}
+	return insurance.ComparisonRequest{
+		LineItemIDs:    lineItemIDs,
+		ContractTerms:  contractTerms,
+		PaymentOptions: paymentOptions,
+	}, nil
+}
+
+func parseLineItemIDFilters(req *events.LambdaFunctionURLRequest) ([]string, error) {
+	vals, ok, err := queryFilterValues(req, "line_item_ids")
+	if err != nil || !ok {
+		return nil, err
+	}
+	if len(vals) > maxComparisonLineItemIDs {
+		return nil, NewClientError(400, fmt.Sprintf("line_item_ids must contain at most %d values", maxComparisonLineItemIDs))
+	}
+	for _, id := range vals {
+		if err := validateUUID(id); err != nil {
+			return nil, NewClientError(400, "invalid line_item_ids: every value must be a valid UUID")
+		}
+	}
+	return vals, nil
+}
+
+func parseContractTermFilters(req *events.LambdaFunctionURLRequest) ([]string, error) {
+	vals, ok, err := queryFilterValues(req, "contract_terms")
+	if err != nil || !ok {
+		return nil, err
+	}
+	if len(vals) > maxComparisonContractTerms {
+		return nil, NewClientError(400, fmt.Sprintf("contract_terms must contain at most %d values", maxComparisonContractTerms))
+	}
+	for _, term := range vals {
+		if _, valid := validArcheraContractTerms[term]; !valid {
+			return nil, NewClientError(400, "invalid contract_terms: unsupported contract term")
+		}
+	}
+	return vals, nil
+}
+
+func parsePaymentOptionFilters(req *events.LambdaFunctionURLRequest) ([]insurance.PaymentOption, error) {
+	vals, ok, err := queryFilterValues(req, "payment_options")
+	if err != nil || !ok {
+		return nil, err
+	}
+	if len(vals) > maxComparisonPaymentOptions {
+		return nil, NewClientError(400, fmt.Sprintf("payment_options must contain at most %d values", maxComparisonPaymentOptions))
+	}
+	out := make([]insurance.PaymentOption, 0, len(vals))
+	for _, v := range vals {
+		opt := insurance.PaymentOption(v)
+		switch opt {
+		case insurance.PaymentNoUpfront, insurance.PaymentPartialUpfront, insurance.PaymentAllUpfront:
+			out = append(out, opt)
+		default:
+			return nil, NewClientError(400, "invalid payment_options: must be no_upfront, partial_upfront, or all_upfront")
+		}
+	}
+	return out, nil
+}
+
+// queryFilterValues reads repeated or comma-separated values for key from
+// RawQueryString (falling back to MultiValueQueryStringParameters /
+// QueryStringParameters when RawQueryString is empty, e.g. direct unit-test
+// requests). An empty element (e.g. "?contract_terms=" or "a,,b") is rejected
+// with 400 rather than silently ignored.
+func queryFilterValues(req *events.LambdaFunctionURLRequest, key string) (vals []string, present bool, err error) {
+	rawVals, ok, err := rawQueryKeyValues(req, key)
+	if err != nil || !ok {
+		return nil, ok, err
+	}
+	var out []string
+	for _, rv := range rawVals {
+		for _, part := range strings.Split(rv, ",") {
+			trimmed := strings.TrimSpace(part)
+			if trimmed == "" {
+				return nil, false, NewClientError(400, fmt.Sprintf("invalid %s: empty value is not allowed", key))
+			}
+			out = append(out, trimmed)
+		}
+	}
+	return out, true, nil
+}
+
+func rawQueryKeyValues(req *events.LambdaFunctionURLRequest, key string) (vals []string, present bool, err error) {
+	if req == nil {
+		return nil, false, nil
+	}
+	if req.RawQueryString != "" {
+		parsed, err := url.ParseQuery(req.RawQueryString)
+		if err != nil {
+			return nil, false, NewClientError(400, "invalid query string")
+		}
+		vals, ok := parsed[key]
+		return vals, ok, nil
+	}
+	if v, ok := req.QueryStringParameters[key]; ok {
+		return []string{v}, true, nil
+	}
+	return nil, false, nil
 }
 
 // insuranceClient resolves the Archera client, or a fixed client error. The raw
@@ -74,6 +215,13 @@ func (h *Handler) insuranceClient(ctx context.Context) (insurance.QuoteClient, e
 		return nil, NewClientError(503, "Archera API key could not be resolved from "+archera.EnvKeySecret)
 	}
 	return client, nil
+}
+
+func mapInsuranceCallError(err error) error {
+	if isContextEnded(err) {
+		return NewClientError(504, insuranceTimeoutMessage)
+	}
+	return mapInsuranceError(err)
 }
 
 // isContextEnded reports whether err carries a context deadline or

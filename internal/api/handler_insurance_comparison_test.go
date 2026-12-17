@@ -27,31 +27,48 @@ const (
 	cmpFin    = `{"commitment_cost":{"total":110,"breakdown":{"cloud_provider_cost":{"total":100},"archera_premium":10}},"commitment_savings":{"net":-5.5,"gross":4.5},"covered_ondemand_cost":104.5}`
 	cmpOffer  = `{"is_current":true,"offer_id":"11111111-1111-4111-8111-111111111111","offer_org_id":"public","offer":{"provider":"aws","type":"aws/AmazonEC2","region":"us-east-1","guaranteed_display_name":null},"lease_menu_item_id":null,"selected_amount":3,"commitment_type":"aws/AmazonEC2","contract_term":null,"payment_option":null,"discount_rate":0.3,"breakeven_days":null,"commitment_upfront_cost":1200,"commitment_financials_monthly_rate":` + cmpFin + `,"delta_vs_current":{"monthly_net_savings":0,"upfront_cost":0,"discount_rate":0,"breakeven_days":null}}`
 	cmpBody   = `{"current_totals":{"commitment_financials_monthly_rate":` + cmpFin + `,"commitment_upfront_cost":1200},"hypothetical_totals":[],"data":[{"line_item_id":"` + cmpLineID + `","current":` + cmpOffer + `,"candidates":[]}]}`
+	planBody  = `{"id":"` + insTestPlan + `","name":"p","status":"reviewed","is_calculating":false,"fee_hourly":0.25,"savings_hourly":1.5,"commitment_coverage":0.8,"monthly_savings":1095}`
 )
 
 type vendorTransport struct {
-	t       *testing.T
-	headers http.Header
-	lastReq *http.Request
-	body    string
-	calls   int
-	status  int
+	t          *testing.T
+	lastReq    *http.Request
+	headers    http.Header
+	body       string
+	planBody   string
+	reqs       []*http.Request
+	calls      int
+	status     int
+	planStatus int
 }
 
 func (v *vendorTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	v.calls++
 	v.lastReq = r
+	v.reqs = append(v.reqs, r)
 	assert.Equal(v.t, "https", r.URL.Scheme)
 	assert.Equal(v.t, "api.archera.ai", r.URL.Host)
 	h := v.headers
 	if h == nil {
 		h = http.Header{}
 	}
+	isComparison := strings.HasSuffix(r.URL.Path, "/comparison")
 	code := v.status
+	respBody := v.body
+	if !isComparison {
+		if v.planStatus != 0 {
+			code = v.planStatus
+		}
+		if v.planBody != "" {
+			respBody = v.planBody
+		} else if code == 0 || (code >= 200 && code <= 299) {
+			respBody = planBody
+		}
+	}
 	if code == 0 {
 		code = 200
 	}
-	return &http.Response{StatusCode: code, Header: h, Body: io.NopCloser(strings.NewReader(v.body)), Request: r}, nil
+	return &http.Response{StatusCode: code, Header: h, Body: io.NopCloser(strings.NewReader(respBody)), Request: r}, nil
 }
 
 func adminCtx() context.Context {
@@ -92,16 +109,23 @@ func TestInsuranceComparison_Composition(t *testing.T) {
 	res, err := NewRouter(h).Route(adminCtx(), "GET", "/api/insurance/comparison", &events.LambdaFunctionURLRequest{})
 	require.NoError(t, err)
 
-	require.Equal(t, 1, vt.calls)
-	assert.Equal(t, http.MethodGet, vt.lastReq.Method)
-	assert.Equal(t, "/v1/org/"+insTestOrg+"/commitment-plans/"+insTestPlan+"/comparison", vt.lastReq.URL.Path)
-	assert.Equal(t, insTestKey, vt.lastReq.Header.Get("x-api-key"))
-	assert.Empty(t, vt.lastReq.URL.RawQuery, "no filters are passed")
+	require.Equal(t, 2, vt.calls)
+	cmpReq := vt.reqs[0]
+	planReq := vt.reqs[1]
+	assert.Equal(t, http.MethodGet, cmpReq.Method)
+	assert.Equal(t, "/v1/org/"+insTestOrg+"/commitment-plans/"+insTestPlan+"/comparison", cmpReq.URL.Path)
+	assert.Equal(t, insTestKey, cmpReq.Header.Get("x-api-key"))
+	assert.Empty(t, cmpReq.URL.RawQuery, "no filters are passed")
+	assert.Equal(t, http.MethodGet, planReq.Method)
+	assert.Equal(t, "/v1/org/"+insTestOrg+"/commitment-plans/"+insTestPlan, planReq.URL.Path)
+	assert.Equal(t, insTestKey, planReq.Header.Get("x-api-key"))
 
 	dto, ok := res.(*archera.ComparisonDTO)
 	require.True(t, ok)
 	assert.Equal(t, insTestPlan, dto.PlanID)
 	assert.True(t, dto.PremiumIncluded)
+	require.NotNil(t, dto.IsCalculating)
+	assert.False(t, *dto.IsCalculating)
 	assert.Equal(t, "supported", dto.Rows[0].Current.ProductSupport.Status)
 	assert.Equal(t, "110", *dto.Current.CommitmentCostTotal)
 }
@@ -445,5 +469,112 @@ func TestInsuranceComparison_EndedVendorCallIsTheDeadlineStatus(t *testing.T) {
 				assert.NotContains(t, logs.String(), "archera comparison failed")
 			})
 		}
+	}
+}
+
+func TestInsuranceComparison_IsCalculatingTrueAndPlanErrors(t *testing.T) {
+	vt := &vendorTransport{
+		t:        t,
+		body:     cmpBody,
+		planBody: strings.Replace(planBody, `"is_calculating":false`, `"is_calculating":true`, 1),
+	}
+	h := cmpHandler(t, completeEnv(t), vt)
+	dto, err := h.getInsuranceComparison(adminCtx(), &events.LambdaFunctionURLRequest{})
+	require.NoError(t, err)
+	require.NotNil(t, dto.IsCalculating)
+	assert.True(t, *dto.IsCalculating)
+
+	for _, tc := range []struct {
+		name       string
+		planStatus int
+		wantCode   int
+	}{
+		{name: "plan 429", planStatus: 429, wantCode: 429},
+		{name: "plan 500", planStatus: 500, wantCode: 502},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			vtErr := &vendorTransport{t: t, body: cmpBody, planStatus: tc.planStatus}
+			hErr := cmpHandler(t, completeEnv(t), vtErr)
+			_, err := hErr.getInsuranceComparison(adminCtx(), &events.LambdaFunctionURLRequest{})
+			ce, ok := IsClientError(err)
+			require.True(t, ok, "%v", err)
+			assert.Equal(t, tc.wantCode, ce.code)
+		})
+	}
+}
+
+func TestInsuranceComparison_QueryFiltersForwarded(t *testing.T) {
+	id1 := "22222222-2222-4222-8222-222222222222"
+	id2 := "33333333-3333-4333-8333-333333333333"
+	cases := []struct {
+		req  *events.LambdaFunctionURLRequest
+		name string
+	}{
+		{
+			name: "repeated raw query params",
+			req: &events.LambdaFunctionURLRequest{
+				RawQueryString: "line_item_ids=" + id1 + "&line_item_ids=" + id2 +
+					"&contract_terms=one_year&contract_terms=three_year&payment_options=no_upfront&payment_options=all_upfront",
+			},
+		},
+		{
+			name: "comma-separated QueryStringParameters",
+			req: &events.LambdaFunctionURLRequest{
+				QueryStringParameters: map[string]string{
+					"line_item_ids":   id1 + "," + id2,
+					"contract_terms":  "one_year,three_year",
+					"payment_options": "no_upfront,all_upfront",
+				},
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			vt := &vendorTransport{t: t, body: cmpBody}
+			h := cmpHandler(t, completeEnv(t), vt)
+			_, err := h.getInsuranceComparison(adminCtx(), tc.req)
+			require.NoError(t, err)
+			require.Equal(t, 2, vt.calls)
+			q := vt.reqs[0].URL.Query()
+			assert.Equal(t, []string{id1, id2}, q["line_item_ids"])
+			assert.Equal(t, []string{"one_year", "three_year"}, q["contract_terms"])
+			assert.Equal(t, []string{"no_upfront", "all_upfront"}, q["payment_options"])
+		})
+	}
+}
+
+func TestInsuranceComparison_InvalidQueryFiltersReturn400WithoutVendorCall(t *testing.T) {
+	tooManyIDs := make([]string, maxComparisonLineItemIDs+1)
+	for i := range tooManyIDs {
+		tooManyIDs[i] = cmpLineID
+	}
+	tooManyTerms := make([]string, maxComparisonContractTerms+1)
+	for i := range tooManyTerms {
+		tooManyTerms[i] = "one_year"
+	}
+	tooManyPayments := []string{"no_upfront", "partial_upfront", "all_upfront", "no_upfront"}
+
+	cases := []struct {
+		req  *events.LambdaFunctionURLRequest
+		name string
+	}{
+		{name: "bad uuid", req: &events.LambdaFunctionURLRequest{QueryStringParameters: map[string]string{"line_item_ids": "not-a-uuid"}}},
+		{name: "too many line_item_ids", req: &events.LambdaFunctionURLRequest{QueryStringParameters: map[string]string{"line_item_ids": strings.Join(tooManyIDs, ",")}}},
+		{name: "unsupported contract_term", req: &events.LambdaFunctionURLRequest{QueryStringParameters: map[string]string{"contract_terms": "ten_year"}}},
+		{name: "too many contract_terms", req: &events.LambdaFunctionURLRequest{QueryStringParameters: map[string]string{"contract_terms": strings.Join(tooManyTerms, ",")}}},
+		{name: "invalid payment_option", req: &events.LambdaFunctionURLRequest{QueryStringParameters: map[string]string{"payment_options": "monthly_installments"}}},
+		{name: "too many payment_options", req: &events.LambdaFunctionURLRequest{QueryStringParameters: map[string]string{"payment_options": strings.Join(tooManyPayments, ",")}}},
+		{name: "empty filter value", req: &events.LambdaFunctionURLRequest{RawQueryString: "contract_terms="}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			vt := &vendorTransport{t: t, body: cmpBody}
+			h := cmpHandler(t, completeEnv(t), vt)
+			_, err := h.getInsuranceComparison(adminCtx(), tc.req)
+			ce, ok := IsClientError(err)
+			require.True(t, ok, "%v", err)
+			assert.Equal(t, 400, ce.code)
+			assert.Zero(t, vt.calls)
+		})
 	}
 }
