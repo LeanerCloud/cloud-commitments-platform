@@ -96,13 +96,13 @@ func (p *ladderRunPlanner) plan(rows []config.LadderInFlightRow) (*config.Ladder
 		return nil, nil, fmt.Errorf("BuildTranches: %w", err)
 	}
 
-	// The plan is display only: its purchase amounts are the immediate tranches
-	// persisted below, so it never authorizes more than the rows netting sees.
-	immediate, err := immediateTrancheAmounts(trancheResult.Tranches, p.now)
+	// The plan is assembled and cap-checked by pkg/ladder.BuildPlan +
+	// ValidateRunCaps; its purchase amounts match the immediate tranches
+	// persisted below so it never authorizes more than netting sees.
+	plan, err := buildValidatedLadderPlan(p.now, allocResult, trancheResult, p.baseline, &p.engineCfg)
 	if err != nil {
 		return nil, nil, err
 	}
-	plan := assembleLadderPlan(p.engineCfg.Scope, p.now, allocResult, immediate, p.baseline, p.engineCfg.TargetCoveragePct, p.term, p.paymentOpt)
 	p.allocations, p.tranches, p.holds = len(allocResult.Allocations), len(trancheResult.Tranches), len(allocResult.Holds)
 	return p.buildRows(runID, plan, trancheResult)
 }
