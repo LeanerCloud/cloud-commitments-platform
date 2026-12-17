@@ -150,6 +150,79 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
 
+  /api/insurance/catalog-quote:
+    get:
+      operationId: getInsuranceCatalogQuote
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      tags: [Insurance]
+      summary: Quote an EC2 Reserved Instance shape against the Archera Beta catalog
+      description: >
+        Disabled by default: responds 404 unless the server sets
+        ARCHERA_BETA_CATALOG_ENABLED=true (the Beta v1 catalog contract is
+        spec-derived and awaits #798 live verification and privacy sign-off).
+        Requires view:recommendations and unrestricted account scope, same
+        gate as the plan comparison, and spends the per-user insurance quote
+        limit. Read-only and hypothetical: no cloud account, platform or user
+        identifier is sent, nothing is purchased or bound, and the figures are
+        not a bindable quote. Money is exact decimal text or null; no currency
+        is stated by the API. Vendor errors are mapped to fixed client messages.
+      parameters:
+        - {name: region, in: query, required: true, description: AWS region code, schema: {type: string, maxLength: 128}}
+        - {name: instance_type, in: query, required: true, description: EC2 instance type, schema: {type: string, maxLength: 128}}
+        - {name: count, in: query, required: true, description: Number of instances to quote, schema: {type: integer, minimum: 1, maximum: 100000}}
+        - {name: term_years, in: query, required: true, schema: {type: integer, enum: [1, 3]}}
+        - {name: payment_option, in: query, required: true, schema: {type: string, enum: [all-upfront, partial-upfront, no-upfront]}}
+        - name: platform
+          in: query
+          required: false
+          description: Defaults to Linux/UNIX when omitted; an unknown value is a 400.
+          schema: {type: string, enum: [Linux/UNIX, 'Linux/UNIX (Amazon VPC)', Windows, 'Windows (Amazon VPC)']}
+        - name: tenancy
+          in: query
+          required: false
+          description: Defaults to default when omitted; an unknown value is a 400.
+          schema: {type: string, enum: [default, dedicated]}
+      responses:
+        '200':
+          description: Catalog quote, or an unavailable, ambiguous or ineligible status with no figures.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArcheraCatalogQuote'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: The Beta catalog flag is off, or the session is scoped to specific accounts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429':
+          description: Per-user insurance quote limit (Retry-After 60 seconds) or a vendor rate limit.
+          headers:
+            Retry-After:
+              description: Seconds before retrying; no automatic retry is performed.
+              schema: {type: integer, minimum: 1}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '502':
+          description: Vendor authentication, service or transport failure, an inexact decimal, or an inconsistent result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Missing configuration, unsupported vendor client, or the configured key could not be resolved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '504':
+          description: The vendor reads did not finish before the deadline.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+
   /api/insurance/recommendations/{id}:
     get:
       operationId: getInsuranceRecommendation
@@ -6784,6 +6857,24 @@ components:
         rows: {type: array, items: {$ref: '#/components/schemas/ArcheraRow'}}
         non_gating_disclosure: {type: string}
         sponsorship_disclosure: {type: string}
+
+    ArcheraCatalogQuote:
+      type: object
+      description: Returned by GET /api/insurance/catalog-quote. Spec-derived Beta v1 contract pending #798 live verification; not a bindable quote.
+      required: [quote, status, reason, message, non_gating_disclosure, sponsorship_disclosure, spec_derived_notice]
+      properties:
+        quote:
+          type: object
+          nullable: true
+          description: Present only when status is "quote". Money fields are exact decimal strings or null.
+          additionalProperties: true
+        status: {type: string, enum: [quote, unavailable, ambiguous, ineligible]}
+        reason: {type: string}
+        pricing_status: {type: string}
+        message: {type: string}
+        non_gating_disclosure: {type: string}
+        sponsorship_disclosure: {type: string}
+        spec_derived_notice: {type: string}
 
     ArcheraRecommendationComparison:
       type: object

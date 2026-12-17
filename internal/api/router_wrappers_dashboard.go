@@ -52,6 +52,10 @@ func (r *Router) getInsuranceComparisonHandler(ctx context.Context, req *events.
 	return r.h.getInsuranceComparison(ctx, req)
 }
 
+func (r *Router) getInsuranceCatalogQuoteHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
+	return r.h.getInsuranceCatalogQuote(ctx, req)
+}
+
 func (r *Router) getInsuranceRecommendationHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
 	return r.h.getInsuranceRecommendation(ctx, req, params["id"])
 }

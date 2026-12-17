@@ -336,6 +336,8 @@ The explicit "Compare with Archera" feature is off by default. It is enabled onl
 | `archera_plan_id` | `ARCHERA_PLAN_ID` | Archera commitment plan UUID (an Archera ID, not a CUDly plan ID) |
 | `archera_api_key_secret_arn` (AWS), `archera_api_key_secret_id` (GCP), `archera_api_key_secret_name` (Azure) | `ARCHERA_API_KEY_SECRET` | Reference to the secret holding the Archera API key |
 
+The Beta catalog quote (`GET /api/insurance/catalog-quote`) is a separate, default-off feature: it answers 404 unless the runtime environment sets `ARCHERA_BETA_CATALOG_ENABLED=true`. Its contract is spec-derived and pending live verification (#798); there is no Terraform variable for it yet, so set it directly on the runtime.
+
 Create the secret yourself, outside Terraform, so the key never enters Terraform state; Terraform only passes the reference. The platform resolves the key lazily on the first comparison request through the configured secret provider.
 
 Runtime access is scoped to that one secret:
