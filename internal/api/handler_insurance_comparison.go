@@ -239,6 +239,9 @@ func isContextEnded(err error) bool {
 	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
+// archeraOrgOrPlanNotFound is the fixed 502 text for a vendor 404.
+const archeraOrgOrPlanNotFound = "Archera organization or plan was not found"
+
 func notConfiguredError(missing []string) error {
 	return NewClientError(503, "Archera comparison is not configured; missing settings: "+strings.Join(missing, ", "))
 }
@@ -257,7 +260,7 @@ func mapInsuranceError(err error) error {
 	case he.StatusCode == 401 || he.StatusCode == 403:
 		return NewClientError(502, "Archera rejected the configured credentials")
 	case he.StatusCode == 404:
-		return NewClientError(502, "Archera organization or plan was not found")
+		return NewClientError(502, archeraOrgOrPlanNotFound)
 	case he.StatusCode == 429:
 		if he.RetryAfter <= 0 {
 			return NewClientError(429, "Archera rate limit reached; retry-after not given")

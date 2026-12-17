@@ -83,7 +83,7 @@ func (h *Handler) getInsuranceCatalogQuote(ctx context.Context, req *events.Lamb
 	}
 	q, err := insurance.QuoteCatalogRecommendation(cctx, bc, rec)
 	if err != nil {
-		return nil, quoteFailureError(cctx, err)
+		return nil, catalogFailureError(cctx, err)
 	}
 	return catalogQuoteResponse(q)
 }
@@ -101,7 +101,7 @@ func (h *Handler) catalogClient(ctx context.Context) (insurance.BetaCatalogClien
 		return nil, NewClientError(503, "Archera Beta catalog is not supported by the configured provider")
 	}
 	if missing := cp.CatalogMissing(); len(missing) > 0 {
-		return nil, NewClientError(503, "Archera Beta catalog quote is not configured; missing settings: "+strings.Join(missing, ", "))
+		return nil, notConfiguredError(missing)
 	}
 	c, err := cp.CatalogClient(ctx)
 	if err != nil {
@@ -111,6 +111,16 @@ func (h *Handler) catalogClient(ctx context.Context) (insurance.BetaCatalogClien
 		return nil, NewClientError(503, "Archera API key could not be resolved from "+archera.EnvKeySecret)
 	}
 	return c, nil
+}
+
+// catalogFailureError maps a failed quote like the recommendation route, but a
+// vendor 404 cannot name a plan: the catalog call never uses one.
+func catalogFailureError(ctx context.Context, err error) error {
+	mapped := quoteFailureError(ctx, err)
+	if ce, ok := IsClientError(mapped); ok && ce.message == archeraOrgOrPlanNotFound {
+		return NewClientError(502, "Archera organization was not found")
+	}
+	return mapped
 }
 
 func catalogQuoteResponse(q *insurance.CatalogRecommendationQuote) (*CatalogQuoteResponse, error) {
