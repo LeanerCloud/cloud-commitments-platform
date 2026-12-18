@@ -1,12 +1,13 @@
 import { escapeHtml } from './utils';
 import { draftDateDay } from './lib/plan-draft-dates';
 
+const MIN_WIDTH = 640;
 export interface SchedulePlotPoint { step: number; date: string; target: number }
 export interface SchedulePlotFrame { width: number; startDay: number; span: number }
 export function schedulePlotFrame(dates: readonly string[]): SchedulePlotFrame {
   if (dates.length === 0) throw new Error('No dated steps to plot.');
   const days = dates.map(draftDateDay), first = Math.min(...days), last = Math.max(...days);
-  return { width: Math.max(640, dates.length * 48 + 96), startDay: first - 3, span: last - first + 8 };
+  return { width: Math.max(MIN_WIDTH, dates.length * 48 + 96), startDay: first - 3, span: last - first + 8 };
 }
 export function schedulePlotX(date: string, frame: SchedulePlotFrame): number {
   return 48 + (draftDateDay(date) - frame.startDay) / frame.span * (frame.width - 96);
@@ -27,7 +28,9 @@ export function renderSchedulePlot(points: readonly SchedulePlotPoint[], frame: 
   const path = staircase(points, frame);
   // The read-only plot has no Start/End handle row, so it ends below the date labels.
   const height = interactive ? 370 : 310;
-  return `<svg viewBox="0 0 ${width} ${height}" width="${width}" role="${interactive ? "group" : "img"}" aria-label="Hypothetical purchase dates">
+  // A read-only plot at the minimum width scales to its pane; wider ones keep 48px per step and scroll.
+  const fit = !interactive && width === MIN_WIDTH ? ' class="preview-fit"' : '';
+  return `<svg${fit} viewBox="0 0 ${width} ${height}" width="${width}" role="${interactive ? "group" : "img"}" aria-label="Hypothetical purchase dates">
                 ${[0, 20, 40, 60, 80, 100].map(value => `<path class="preview-grid" d="M 48 ${y(value)} H ${width - 24}"/><text x="40" y="${y(value) + 4}" text-anchor="end">${value}%</text>`).join('')}
                 <path class="preview-staircase" d="${path}"/>
                 ${points.map((point, index) => `<g ${interactive ? `role="button" tabindex="${point.step - 1 === selected ? 0 : -1}"` : ""} data-preview-step="${point.step - 1}" ${point.step - 1 === selected ? 'data-selected' : ''} ${interactive ? `aria-pressed="${point.step - 1 === selected}"` : ""}${interactive ? ` aria-label="Step ${point.step}, ${escapeHtml(point.date)}, target ${point.target}%"` : ""}>
