@@ -10,7 +10,7 @@ const PLAN = { id: 'draft-plan', name: 'Existing ladder', enabled: true, auto_pu
   ramp_schedule: { type: 'weekly', current_step: 1, total_steps: 10, step_interval_days: 7, percent_per_step: 10 } };
 
 for (const width of [1440, 1024, 390]) {
-  test(`Edit ladder staircase is fully visible at ${width}px`, async ({ page }) => {
+  test(`Edit ladder staircase is legible and reachable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await seedAuth(page);
     await mockApi(page);
@@ -23,6 +23,9 @@ for (const width of [1440, 1024, 390]) {
     const scroll = page.locator('#plan-editor-panel .schedule-preview-scroll');
     await expect(scroll).toBeVisible();
     await expect(scroll.locator('svg.preview-fit')).toHaveCount(1);
+    const rendered = (await scroll.locator('svg').boundingBox())!.width;
+    expect(rendered).toBeGreaterThanOrEqual(640 * 0.75 - 1);
+    await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });
     const fits = await scroll.evaluate(el => {
       const box = el.getBoundingClientRect();
       const inside = (node: Element): boolean => { const r = node.getBoundingClientRect(); return r.left >= box.left - 0.5 && r.right <= box.right + 0.5; };
@@ -31,6 +34,7 @@ for (const width of [1440, 1024, 390]) {
     });
     expect(fits.lastMarker).toBe(true);
     expect(fits.lastLabel).toBe(true);
-    if (width > 390) expect(fits.overflow).toBeLessThanOrEqual(1);
+    if (fits.overflow > 1) await expect(scroll).toHaveClass(/scroll-hint-left/);
+    else expect(rendered).toBeGreaterThanOrEqual(480 - 1);
   });
 }

@@ -297,7 +297,7 @@ label.ramp-option {
 
 .schedule-preview-scroll { display: flex; align-items: flex-start; overflow: auto; max-width: 100%; border: 1px solid var(--cudly-border); border-radius: 8px; }
 .schedule-preview-scroll svg { display: block; flex: 1 0 auto; max-width: none; height: auto; }
-.schedule-preview-scroll svg.preview-fit { flex: 1 1 auto; width: 100%; min-width: 360px; max-width: 100%; }
+.schedule-preview-scroll svg.preview-fit { flex: 1 1 auto; width: 100%; min-width: 480px; max-width: 100%; }
 .schedule-preview-scroll text { fill: var(--cudly-text-muted); font: 12px system-ui; font-variant-numeric: tabular-nums; pointer-events: none; }
 .preview-grid { stroke: var(--cudly-border); fill: none; pointer-events: none; }
 .preview-staircase { stroke: var(--cudly-primary); stroke-width: 2; fill: none; pointer-events: none; }
