@@ -204,7 +204,7 @@ export function openArcheraPage(): void {
 
   const backBtn = container.querySelector<HTMLElement>('.archera-page-back') ?? undefined;
   if (wasHidden) {
-    openModal(container, { initialFocus: backBtn, onClose: clearPageContent });
+    openModal(container, { initialFocus: backBtn, onClose: onPageClosed });
   } else {
     backBtn?.focus();
   }
@@ -213,6 +213,19 @@ export function openArcheraPage(): void {
 function clearPageContent(): void {
   const container = document.getElementById('archera-page-container');
   while (container?.firstChild) container.removeChild(container.firstChild);
+}
+
+function onPageClosed(): void {
+  clearPageContent();
+  // Opened by an /archera-insurance deep-link: once dismissed, the URL must
+  // describe the page underneath so a reload does not reopen the overlay.
+  if (isArcheraPath(window.location.pathname)) {
+    window.history.replaceState(
+      window.history.state,
+      '',
+      '/home' + window.location.search + window.location.hash,
+    );
+  }
 }
 
 /** Close the education overlay and clear its content. */
@@ -238,16 +251,18 @@ export function closeArcheraPage(): void {
  * source of truth for the URLs used in email templates (ArcheraEducationURL).
  */
 export function handleArcheraDeeplink(): boolean {
-  const path = window.location.pathname.replace(/\/+$/, '');
-  if (
+  if (!isArcheraPath(window.location.pathname)) return false;
+  openArcheraPage();
+  return true;
+}
+
+function isArcheraPath(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '');
+  return (
     path === ARCHERA_PAGE_A_PATH ||
     path === ARCHERA_PAGE_B_PATH ||
     path.startsWith(ARCHERA_PAGE_A_PATH + '/')
-  ) {
-    openArcheraPage();
-    return true;
-  }
-  return false;
+  );
 }
 
 // ---------------------------------------------------------------------------

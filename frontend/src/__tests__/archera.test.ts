@@ -139,6 +139,15 @@ describe('openArcheraPage', () => {
     opener.remove();
   });
 
+  it('rewrites an /archera-insurance URL to /home when dismissed', () => {
+    window.history.replaceState(null, '', '/archera-insurance?x=1');
+    openArcheraPage();
+    closeArcheraPage();
+    expect(window.location.pathname).toBe('/home');
+    expect(window.location.search).toBe('?x=1');
+    window.history.replaceState(null, '', '/');
+  });
+
   it('re-rendering replaces content rather than stacking', () => {
     openArcheraPage();
     openArcheraPage();

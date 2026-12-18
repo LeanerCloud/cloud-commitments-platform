@@ -203,6 +203,18 @@ describe('App Module', () => {
       expect(auth.updateUserUI).toHaveBeenCalled();
     });
 
+    test('keeps an Archera deep-link URL so a reload reopens the overlay', async () => {
+      (api.getCurrentUser as jest.Mock).mockResolvedValue({ id: 'user-1', email: 'test@example.com' });
+      (navigation.applyTabFromPath as jest.Mock).mockReturnValue('dashboard');
+      window.history.replaceState(null, '', '/archera-insurance?utm=email');
+
+      await init();
+
+      expect(window.location.pathname).toBe('/archera-insurance');
+      expect(window.location.search).toBe('?utm=email');
+      window.history.replaceState(null, '', '/');
+    });
+
     test('highlights the nav from the URL before any async fetch resolves (#187)', async () => {
       (api.getCurrentUser as jest.Mock).mockReturnValue(new Promise(() => {}));
       (navigation.applyTabFromPath as jest.Mock).mockReturnValue('opportunities');

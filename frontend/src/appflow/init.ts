@@ -125,15 +125,19 @@ async function initApp(): Promise<void> {
     // Archera education deep-links (/archera-insurance, /archera-insurance/
     // how-it-works) open the overlay panel on top of the dashboard. Normal
     // tab routing still runs underneath so the app is fully functional.
-    handleArcheraDeeplink();
+    const archeraOpen = handleArcheraDeeplink();
     const target = applyTabFromPath();
     // switchTab below re-reads the sub-tab from the URL, so this rewrite must
     // keep the segment of a deep-linked /inventory/<subtab> or /admin/<subtab>.
-    window.history.replaceState(
-      { tab: target, id: 0 },
-      '',
-      canonicalTabPath(target) + window.location.search + window.location.hash,
-    );
+    // An open Archera overlay keeps its /archera-insurance URL so a reload
+    // lands on it again; closeArcheraPage rewrites the URL when it is dismissed.
+    if (!archeraOpen) {
+      window.history.replaceState(
+        { tab: target, id: 0 },
+        '',
+        canonicalTabPath(target) + window.location.search + window.location.hash,
+      );
+    }
     switchTab(target, { push: false });
     setupEventListeners();
     updateUserUI();
