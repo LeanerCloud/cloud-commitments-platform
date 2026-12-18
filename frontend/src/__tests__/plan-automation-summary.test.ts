@@ -261,6 +261,44 @@ describe('armed summary', () => {
       expect(el('plan-modal').className).not.toContain('plan-footer-has-dates');
     });
 
+    it('quotes the first step that buys when earlier steps buy nothing', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced({ steps: okResponse.steps.map((s, i) => (i === 0 ? { ...s, no_purchase_reason: 'target_met' as const } : s)) }));
+      expect(summary()).toContain(`First purchase on or after ${formatDate(okResponse.steps[1]!.date)} (UTC)`);
+    });
+
+    it('says no step buys anything instead of quoting a date, when the preview has none', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced({ steps: okResponse.steps.map(s => ({ ...s, no_purchase_reason: 'stalled_after_failure' as const })) }));
+      expect(summary()).toBe('Will buy automatically up to $5,000 per step. No step in this preview buys anything.');
+      expect(warning()).toBe('');
+    });
+
+    it('drops the steps 1 and 2 gap warning when step 1 buys nothing', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced({ steps: [
+        { ...okResponse.steps[0]!, date: '2026-12-12', no_purchase_reason: 'target_met' as const },
+        { ...okResponse.steps[1]!, date: '2026-12-13' },
+        ...okResponse.steps.slice(2),
+      ] }));
+      expect(summary()).toContain('First purchase on or after Dec 13, 2026 (UTC)');
+      expect(warning()).toBe('');
+    });
+
+    it('drops the steps 1 and 2 gap warning when step 2 buys nothing', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced({ steps: [
+        { ...okResponse.steps[0]!, date: '2026-12-12' },
+        { ...okResponse.steps[1]!, date: '2026-12-13', no_purchase_reason: 'target_met' as const },
+        ...okResponse.steps.slice(2),
+      ] }));
+      expect(warning()).toBe('');
+    });
+
     it('quotes the preview step dates in the summary and warns only if step 1 delay compresses the gap', async () => {
       await openArmed();
       chooseRamp('weekly-25pct');

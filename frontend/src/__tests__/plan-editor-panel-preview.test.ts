@@ -81,6 +81,26 @@ describe('priced preview', () => {
     expect(q('status').textContent).toBe('Preview: 4 steps, first purchase Dec 9, 2026 (UTC).');
   });
 
+  it('quotes the first step that buys in the live status, not the first step date', async () => {
+    const steps = okResponse.steps.map((s, i) => (i < 2 ? { ...s, no_purchase_reason: 'target_met' as const } : s));
+    (previewPlan as jest.Mock).mockResolvedValue({ ...okResponse, steps });
+    await mount();
+    expect(q('status').textContent).toBe(`Preview: 2 of 4 steps buy, first purchase Dec 23, 2026 (UTC).`);
+  });
+
+  it('says when no step buys anything', async () => {
+    const steps = okResponse.steps.map(s => ({ ...s, no_purchase_reason: 'target_met' as const }));
+    (previewPlan as jest.Mock).mockResolvedValue({ ...okResponse, steps });
+    await mount();
+    expect(q('status').textContent).toBe('Preview: 4 steps, none buys anything.');
+  });
+
+  it('reads naturally for a one-step preview that buys nothing', async () => {
+    (previewPlan as jest.Mock).mockResolvedValue({ ...okResponse, steps: [{ ...okResponse.steps[0]!, no_purchase_reason: 'target_met' as const }] });
+    await mount();
+    expect(q('status').textContent).toBe('Preview: 1 step, it buys nothing.');
+  });
+
   it('announces the reason when no amounts show', async () => {
     body = { ...BODY, target_accounts: [] };
     await mount();

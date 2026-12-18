@@ -34,8 +34,20 @@ describe('planPreviewTiles', () => {
   test('steps that buy nothing are not counted as purchases', () => {
     const steps = okResponse.steps.map((s, i) => (i === 3 ? { ...s, no_purchase_reason: 'target_met' as const } : s));
     const r = ok({ steps });
-    expect(value(r, 'steps')).toBe('3');
+    expect(value(r, 'steps')).toBe('3 of 4');
     expect(value(r, 'last-purchase')).toBe('Dec 23, 2026');
+  });
+
+  test('when no step buys, the tile says 0 of N and shows no purchase dates', () => {
+    const steps = okResponse.steps.map(s => ({ ...s, no_purchase_reason: 'stalled_after_failure' as const }));
+    const r = ok({ steps });
+    expect(value(r, 'steps')).toBe('0 of 4');
+    expect(value(r, 'first-purchase')).toBe('-');
+    expect(value(r, 'last-purchase')).toBe('-');
+  });
+
+  test('the steps tile is a plain count when every step buys, so it never reads as "4 of 4"', () => {
+    expect(value(ok(), 'steps')).toBe('4');
   });
 
   test('the upfront tile uses the response currency symbol', () => {

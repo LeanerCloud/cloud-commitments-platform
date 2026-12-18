@@ -6,6 +6,7 @@ import type { PlanPreviewRequest } from './api/types-plans-history';
 import { createPlanPreviewController, PLAN_ACCOUNTS_CHANGED, type PlanPreviewController, type PlanPreviewState } from './plan-preview-data';
 import { formatDate } from './utils';
 import { createPlanPreviewView, type PlanPreviewView } from './plan-preview-view';
+import { planPreviewBuyingSteps } from './plan-preview-chart';
 
 export function readPlanScheduleInput(form: HTMLFormElement): PlanScheduleIntentInput {
   const value = (id: string): string => form.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)?.value ?? '';
@@ -231,8 +232,10 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
     notice.textContent = chartShown ? previewNotice : baseNotice;
     summary!.hidden = chartShown;
     if (chartShown && state.kind === 'ok') {
-      const steps = state.response.steps;
-      const text = `Preview: ${steps.length} ${steps.length === 1 ? 'step' : 'steps'}, first purchase ${formatDate(steps[0]!.date)} (UTC).`;
+      const steps = state.response.steps, buying = planPreviewBuyingSteps(state.response);
+      const count = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
+      const text = buying.length === 0 ? `Preview: ${steps.length === 1 ? '1 step, it buys nothing' : `${count}, none buys anything`}.`
+        : `Preview: ${buying.length === steps.length ? count : `${buying.length} of ${count} buy`}, first purchase ${formatDate(buying[0]!.date)} (UTC).`;
       if (status!.textContent !== text) status!.textContent = text;
     } else if (!chartShown) {
       // The one live region also carries the reason, so a screen reader hears why no amounts show.

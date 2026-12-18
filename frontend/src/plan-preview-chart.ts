@@ -43,8 +43,13 @@ export function planPreviewMoneyAvailable(r: PlanPreviewResponse): boolean {
     && r.steps.every(s => s.achieved_percent !== null && s.monthly_savings !== null && s.on_demand_monthly !== null);
 }
 
+/** The steps that buy something; the server flags every other step with a no_purchase_reason. */
+export function planPreviewBuyingSteps(r: PlanPreviewResponse): PlanPreviewStep[] {
+  return r.steps.filter(s => !s.no_purchase_reason);
+}
+
 const REASON_TEXT = {
-  target_met: () => 'No purchase: target already met.',
+  target_met: () => 'No purchase: the scheduler finds nothing new to buy at this step.',
   grace_deadline: (s: PlanPreviewStep) => `May stall: the Savings Plans hold lasts until ${formatDate(s.hidden_until)}, about when the scheduler stops retrying this step.`,
   stalled_after_failure: () => 'No purchase: an earlier step may stall, so this one may not run.',
 } as const;

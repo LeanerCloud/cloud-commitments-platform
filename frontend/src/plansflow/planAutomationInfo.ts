@@ -4,7 +4,7 @@ import { firstStepDates, stepsAreCompressed, type RampTiming } from '../lib/plan
 import { formatCurrency, formatDate } from '../utils';
 import type { PlanPreviewResponse } from '../api/types-plans-history';
 import type { PlanPreviewState } from '../plan-preview-data';
-import { planPreviewMoneyAvailable } from '../plan-preview-chart';
+import { planPreviewBuyingSteps, planPreviewMoneyAvailable } from '../plan-preview-chart';
 import { plansState } from './plansState';
 import { currentRampShape, parsePlanStepCap, planAutomationBlocks, wholeNumberInput } from './planRanges';
 
@@ -85,8 +85,14 @@ function summaryTexts(cap: number): SummaryTexts {
   const second = previewed?.steps[1]?.date ?? null;
   const dates = first === undefined ? firstStepDates(timing, notice)
     : { first, second, gapDays: second === null ? null : daysBetween(first, second) };
-  const summary = `${lead} First purchase on or after ${formatDate(dates.first)} (UTC), after a ${notice}-day notice.`;
-  if (dates.second === null || dates.gapDays === null || !stepsAreCompressed(timing, dates)) return { summary, warning: '' };
+  // The first step can buy nothing, so quote the first step that does; with none, there is no purchase date to quote.
+  const buying = previewed === null ? null : planPreviewBuyingSteps(previewed);
+  if (buying !== null && buying.length === 0) return { summary: `${lead} No step in this preview buys anything.`, warning: '' };
+  const firstBuy = buying?.[0]?.date;
+  const summary = `${lead} First purchase on or after ${formatDate(firstBuy ?? dates.first)} (UTC), after a ${notice}-day notice.`;
+  // A delayed step 1 or 2 that buys nothing makes the gap between them irrelevant.
+  const idle = previewed?.steps.slice(0, 2).some(step => step.no_purchase_reason) ?? false;
+  if (idle || dates.second === null || dates.gapDays === null || !stepsAreCompressed(timing, dates)) return { summary, warning: '' };
   return {
     summary,
     warning: `Steps 1 and 2 buy only ${dayLabel(dates.gapDays)} apart (${formatDate(dates.first)}, ${formatDate(dates.second)}) because step 1 is delayed.`,
