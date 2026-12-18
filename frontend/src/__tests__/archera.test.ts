@@ -110,6 +110,35 @@ describe('openArcheraPage', () => {
     expect(container.classList.contains('hidden')).toBe(true);
   });
 
+  it('keeps Tab inside the overlay and wraps from last to first focusable', () => {
+    openArcheraPage();
+    const container = document.getElementById('archera-page-container')!;
+    const focusables = Array.from(
+      container.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+    );
+    const last = focusables[focusables.length - 1]!;
+    last.focus();
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    last.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(focusables[0]);
+  });
+
+  it('closes on Escape and restores focus to the opener', () => {
+    document.body.insertAdjacentHTML('beforeend', '<button id="opener">open</button>');
+    const opener = document.getElementById('opener')!;
+    opener.focus();
+    openArcheraPage();
+    const container = document.getElementById('archera-page-container')!;
+    (document.activeElement as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    expect(container.classList.contains('hidden')).toBe(true);
+    expect(container.childNodes.length).toBe(0);
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
   it('re-rendering replaces content rather than stacking', () => {
     openArcheraPage();
     openArcheraPage();
