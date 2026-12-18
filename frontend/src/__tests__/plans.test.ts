@@ -466,5 +466,42 @@ describe('Ladders Module', () => {
       expect(list?.innerHTML).toContain('Failed to load ladders');
     });
 
+    describe('load error wording by status', () => {
+      const fail = async (status: number, extra: object = {}) => {
+        (api.getPlans as jest.Mock).mockRejectedValue(Object.assign(new Error('server said no'), { status }, extra));
+        (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
+        console.error = jest.fn();
+        await loadPlans();
+        const list = document.getElementById('plans-list')!;
+        return { text: list.textContent ?? '', retry: list.querySelector('.error-callout-retry'), alert: list.querySelector('[role="alert"]') };
+      };
+
+      test('403 says permission and offers no retry', async () => {
+        const { text, retry, alert } = await fail(403);
+        expect(text).toContain('you do not have permission');
+        expect(text).not.toContain('Try again');
+        expect(retry).toBeNull();
+        expect(alert).not.toBeNull();
+      });
+
+      test('429 with Retry-After names the wait and keeps retry', async () => {
+        const { text, retry, alert } = await fail(429, { retryAfterSeconds: 30 });
+        expect(text).toContain('Wait 30 seconds, then try again.');
+        expect(retry).not.toBeNull();
+        expect(alert).not.toBeNull();
+      });
+
+      test('429 without Retry-After says to wait a moment', async () => {
+        const { text } = await fail(429);
+        expect(text).toContain('Wait a moment, then try again.');
+      });
+
+      test('other statuses keep the generic hint and retry', async () => {
+        const { text, retry } = await fail(503);
+        expect(text).toContain('Try again; if the problem continues');
+        expect(retry).not.toBeNull();
+      });
+    });
+
   });
 });

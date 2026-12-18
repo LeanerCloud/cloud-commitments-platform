@@ -79,11 +79,23 @@ export async function loadPlans(): Promise<void> {
     const list = document.getElementById('plans-list');
     if (list) {
       teardownSkeleton(list);
-      const err = error as Error;
-      renderErrorCallout(list, {
-        message: `Failed to load ladders: ${err.message}`,
-        onRetry: () => void loadPlans(),
-      });
+      const err = error as Error & { status?: number; retryAfterSeconds?: number };
+      const retry = () => void loadPlans();
+      if (err.status === 403) {
+        renderErrorCallout(list, {
+          message: 'Failed to load ladders: you do not have permission to view them.',
+          hint: 'Retrying will not help. Ask your administrator for access.',
+        });
+      } else if (err.status === 429) {
+        const wait = err.retryAfterSeconds ? `${err.retryAfterSeconds} second${err.retryAfterSeconds === 1 ? '' : 's'}` : 'a moment';
+        renderErrorCallout(list, {
+          message: `Failed to load ladders: ${err.message}`,
+          hint: `Too many requests. Wait ${wait}, then try again.`,
+          onRetry: retry,
+        });
+      } else {
+        renderErrorCallout(list, { message: `Failed to load ladders: ${err.message}`, onRetry: retry });
+      }
     }
   }
 
