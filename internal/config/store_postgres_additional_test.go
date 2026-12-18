@@ -685,7 +685,7 @@ func TestPurchasePlan_ValidateNameBoundary(t *testing.T) {
 	plan.Name = string(name) + "x"
 	err = plan.Validate()
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "plan name is too long")
+	assert.Contains(t, err.Error(), "ladder name is too long")
 }
 
 func TestPurchasePlan_ValidateNotificationDaysBoundaries(t *testing.T) {

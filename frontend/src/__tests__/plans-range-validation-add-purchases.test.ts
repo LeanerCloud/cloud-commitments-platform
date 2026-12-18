@@ -207,6 +207,17 @@ describe('Add Purchases modal: inline range validation (#771)', () => {
   });
 });
 
+describe('Add Purchases modal: Escape', () => {
+  it('removes the dialog from the DOM, as Cancel does', async () => {
+    document.body.replaceChildren();
+    await openAddPurchasesModal('plan-xyz', 'My Test Ladder', 3);
+
+    document.getElementById('add-purchases-start-date')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+    expect(document.getElementById('add-purchases-modal')).toBeNull();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Add Purchases modal: start-date picker min attribute (QA 5.6)
 // ---------------------------------------------------------------------------

@@ -66,6 +66,39 @@ export function updateScrollHint(el: HTMLElement): void {
   setVar(el, '--scroll-hint-sb-h', `${Math.max(0, sbHeight)}px`);
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+const SCROLL_FOCUS_ATTR = 'data-scroll-focus';
+
+function scrollerName(table: HTMLTableElement, scroller: HTMLElement): string {
+  const caption = table.caption?.textContent?.trim();
+  if (caption) return caption;
+  const label = table.getAttribute('aria-label');
+  if (label) return label;
+  const heading = scroller.querySelector('h2, h3, h4')?.textContent?.trim();
+  return heading ? `${heading} table` : 'Scrollable table';
+}
+
+/** A container that scrolls sideways and holds nothing focusable is
+ * unreachable by keyboard (axe scrollable-region-focusable): while it
+ * overflows, make it a focusable, named region. Only attributes added here
+ * are removed again, and the table itself never becomes a region. */
+export function updateScrollFocus(scroller: HTMLElement, table: HTMLTableElement): void {
+  const added = scroller.hasAttribute(SCROLL_FOCUS_ATTR);
+  const overflows = scroller.scrollWidth - scroller.clientWidth > 1;
+  const focusable = scroller.querySelector(FOCUSABLE) !== null;
+  if (added && (!overflows || focusable)) {
+    scroller.removeAttribute(SCROLL_FOCUS_ATTR);
+    scroller.removeAttribute('tabindex');
+    scroller.removeAttribute('role');
+    scroller.removeAttribute('aria-label');
+  } else if (!added && overflows && !focusable && scroller !== table && !scroller.hasAttribute('tabindex')) {
+    scroller.setAttribute(SCROLL_FOCUS_ATTR, '');
+    scroller.tabIndex = 0;
+    scroller.setAttribute('role', 'region');
+    scroller.setAttribute('aria-label', scrollerName(table, scroller));
+  }
+}
+
 function stripAfter(table: HTMLElement): HTMLElement | null {
   const next = table.nextElementSibling;
   return next instanceof HTMLElement && next.classList.contains(STRIP_CLASS) ? next : null;
@@ -130,8 +163,12 @@ export function anchorInView(anchor: HTMLElement): boolean {
 export function refreshTableScroll(root: ParentNode = document): void {
   root.querySelectorAll<HTMLTableElement>('table').forEach((table) => {
     const scroller = scrollerFor(table);
-    if (scroller) updateScrollHint(scroller);
+    if (scroller) {
+      updateScrollHint(scroller);
+      updateScrollFocus(scroller, table);
+    }
   });
+  root.querySelectorAll<HTMLElement>('.schedule-preview-scroll').forEach(updateScrollHint);
   root.querySelectorAll<HTMLElement>(STRIPPED_TABLE).forEach((table) => {
     syncScrollStrip(table);
   });

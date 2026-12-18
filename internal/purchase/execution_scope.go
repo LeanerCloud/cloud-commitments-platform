@@ -181,6 +181,20 @@ func (m *Manager) normalizePurchaseSource(exec *config.PurchaseExecution) string
 	return normalized
 }
 
+// azureRecPurchaseSource is the source handed to the library for one rec.
+// Azure purchases are refused before any Azure call when the source is empty,
+// and platform-originated executions (scheduler, plan steps, ladder) carry no
+// source. They are stamped PurchaseSourceWeb because the platform server runs
+// them; the library has no scheduler source. Only Azure recs are defaulted so
+// AWS/GCP purchase tags are unchanged. An explicit but invalid source stays ""
+// and is refused by the library guard.
+func azureRecPurchaseSource(exec *config.PurchaseExecution, rec config.RecommendationRecord, normalized string) string {
+	if normalized == "" && exec.Source == "" && rec.Provider == string(common.ProviderAzure) {
+		return common.PurchaseSourceWeb
+	}
+	return normalized
+}
+
 // selectedIndices returns the positions of recs with Selected=true,
 // preserving slice order so the aggregator's pass over the fan-out
 // results writes back to exec.Recommendations deterministically.

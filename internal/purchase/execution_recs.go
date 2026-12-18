@@ -112,6 +112,7 @@ func (m *Manager) processPurchaseRecommendations(ctx context.Context, exec *conf
 			recOpts := opts
 			recOpts.IdempotencyToken = common.DeriveIdempotencyToken(idempotencyLineageKey(exec), i)
 			recOpts.AttemptJournal = m.attemptJournal
+			recOpts.Source = azureRecPurchaseSource(exec, rec, opts.Source)
 			purchaseResult, err := m.executeSinglePurchase(ctx, rec, provCfg, recOpts, ownNames)
 			return recPurchaseOutcome{index: i, purchase: purchaseResult, err: err}, nil
 		}, getMaxAccountParallelism())

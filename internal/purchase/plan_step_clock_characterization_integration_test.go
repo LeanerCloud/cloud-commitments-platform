@@ -80,7 +80,7 @@ func newB3C1Fixture(t *testing.T, automatic, targetMet bool, root b3C1Root) *b3C
 	f.formula = f.now.Add(84 * time.Hour)
 	plan := f.plan()
 	plan.AutoPurchase, plan.NotificationDaysBefore = automatic, 3
-	plan.RampSchedule.StartDate = f.formula.AddDate(0, 0, -14)
+	plan.RampSchedule.StartDate = f.formula.AddDate(0, 0, -21)
 	initial := f.now.Add(60 * time.Hour)
 	plan.NextExecutionDate = &initial
 	require.NoError(t, f.store.UpdatePurchasePlan(f.ctx, plan))

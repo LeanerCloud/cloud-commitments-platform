@@ -6,6 +6,7 @@ import type { PlanPreviewRequest } from './api/types-plans-history';
 import { createPlanPreviewController, PLAN_ACCOUNTS_CHANGED, type PlanPreviewController, type PlanPreviewState } from './plan-preview-data';
 import { formatDate } from './utils';
 import { createPlanPreviewView, type PlanPreviewView } from './plan-preview-view';
+import { planPreviewBuyingSteps } from './plan-preview-chart';
 
 export function readPlanScheduleInput(form: HTMLFormElement): PlanScheduleIntentInput {
   const value = (id: string): string => form.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)?.value ?? '';
@@ -216,7 +217,14 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
     build(false);
   };
   const showPreview = (state: PlanPreviewState): void => {
-    if (state.kind === 'loading') { leavePriced(); options.preview!.onState?.(state); return; }
+    if (state.kind === 'loading') {
+      leavePriced();
+      previewView!.render(state, 100);
+      const reason = field('reason');
+      if (!reason.hidden) status!.textContent = reason.textContent;
+      options.preview!.onState?.(state);
+      return;
+    }
     const was = chartShown;
     const coverageInput = Number(form.querySelector<HTMLInputElement>('#plan-coverage')?.value);
     chartShown = previewView!.render(state, Number.isFinite(coverageInput) && coverageInput > 0 ? coverageInput : 100);
@@ -224,8 +232,10 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
     notice.textContent = chartShown ? previewNotice : baseNotice;
     summary!.hidden = chartShown;
     if (chartShown && state.kind === 'ok') {
-      const steps = state.response.steps;
-      const text = `Preview: ${steps.length} ${steps.length === 1 ? 'step' : 'steps'}, first purchase ${formatDate(steps[0]!.date)} (UTC).`;
+      const steps = state.response.steps, buying = planPreviewBuyingSteps(state.response);
+      const count = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
+      const text = buying.length === 0 ? `Preview: ${steps.length === 1 ? '1 step, it buys nothing' : `${count}, none buys anything`}.`
+        : `Preview: ${buying.length === steps.length ? count : `${buying.length} of ${count} buy`}, first purchase ${formatDate(buying[0]!.date)} (UTC).`;
       if (status!.textContent !== text) status!.textContent = text;
     } else if (!chartShown) {
       // The one live region also carries the reason, so a screen reader hears why no amounts show.
@@ -246,8 +256,7 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   const retrigger = (event: Event): void => {
     const id = (event.target as HTMLElement | null)?.id ?? '';
     if (!previewController || previewIgnoredIds.includes(id)) return;
-    leavePriced();
-    options.preview?.onState?.({ kind: 'loading' });
+    showPreview({ kind: 'loading' });
     previewController.trigger();
   };
   document.addEventListener(PLAN_ACCOUNTS_CHANGED, retrigger);

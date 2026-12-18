@@ -43,7 +43,7 @@ func (h *Handler) validatePlanAccountProviders(ctx context.Context, planID strin
 		// The key is stored data, not the caller's input; log it and keep
 		// the plan UUID out of the response, as the 500s above do.
 		logging.Errorf("validatePlanAccountProviders: %v", err)
-		return NewClientError(500, "failed to validate plan accounts")
+		return NewClientError(500, "failed to validate ladder accounts")
 	}
 	if len(expected) == 0 {
 		return nil
@@ -65,7 +65,7 @@ func (h *Handler) validatePlanAccountProviders(ctx context.Context, planID strin
 			// Map to a 404 if the store reports not-found, else a structured
 			// 500 that logs only the derived providers + account count.
 			return mapCreatePlanStorageError(getErr,
-				"account not found", "failed to validate plan accounts",
+				"account not found", "failed to validate ladder accounts",
 				"validatePlanAccountProviders: GetCloudAccount failed (providers=%v accounts=%d)",
 				expected, len(accountIDs))
 		}
@@ -85,7 +85,7 @@ func (h *Handler) validatePlanAccountProviders(ctx context.Context, planID strin
 		parts[i] = fmt.Sprintf("account %q has provider=%q, expected one of %v",
 			m.Name, m.Provider, expected)
 	}
-	return NewClientError(400, "plan provider mismatch: "+strings.Join(parts, "; "))
+	return NewClientError(400, "ladder provider mismatch: "+strings.Join(parts, "; "))
 }
 
 func (h *Handler) getPlanForAccountProviderValidation(ctx context.Context, planID string) (*config.PurchasePlan, error) {
@@ -96,11 +96,11 @@ func (h *Handler) getPlanForAccountProviderValidation(ctx context.Context, planI
 		// error string (issue #965). Map to 404 on ErrNotFound; else log a
 		// structured 500 without the DB error or the plan UUID.
 		return nil, mapCreatePlanStorageError(err,
-			"plan not found", "failed to validate plan",
+			"ladder not found", "failed to validate ladder",
 			"getPlanForAccountProviderValidation: GetPurchasePlan failed")
 	}
 	if plan == nil {
-		return nil, NewClientError(404, fmt.Sprintf("plan not found: %s", planID))
+		return nil, NewClientError(404, fmt.Sprintf("ladder not found: %s", planID))
 	}
 	return plan, nil
 }
@@ -186,7 +186,10 @@ func mapSetPlanAccountsError(err error) error {
 		return ce
 	}
 	if errors.Is(err, config.ErrNotFound) {
-		return NewClientError(404, err.Error())
+		if strings.Contains(err.Error(), "account") {
+			return NewClientError(404, err.Error())
+		}
+		return NewClientError(404, "ladder not found")
 	}
 	if errors.Is(err, config.ErrEditorReconciliationRequired) {
 		return editorReconciliationError()
@@ -209,7 +212,7 @@ func mapSetPlanAccountsError(err error) error {
 // createPlan also gets past here.
 func validatePlanAccountIDs(ids []string) error {
 	if len(ids) == 0 {
-		return NewClientError(400, "account_ids is required: a plan must be tied to at least one account")
+		return NewClientError(400, "account_ids is required: a ladder must be tied to at least one account")
 	}
 	for _, aid := range ids {
 		if err := validateUUID(aid); err != nil {

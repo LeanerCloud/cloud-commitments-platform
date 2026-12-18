@@ -208,9 +208,9 @@ func (h *Handler) deletePlannedPurchase(ctx context.Context, req *events.LambdaF
 // execution and its plan, so the 403 confirms nothing new except that the
 // plan reaches accounts it cannot act on, which it needs to know.
 var errPlannedCancelPlanOutOfScope = NewClientError(403,
-	"permission denied: canceling this scheduled purchase also disables its plan, "+
-		"which requires access to every account on the plan; nothing was changed. "+
-		"Ask an administrator with access to all of the plan's accounts to disable it")
+	"permission denied: canceling this scheduled purchase also disables its ladder, "+
+		"which requires access to every account on the ladder; nothing was changed. "+
+		"Ask an administrator with access to all of the ladder's accounts to disable it")
 
 // requirePlannedCancelPlanScope runs before anything is written. Canceling a
 // planned purchase also disables its plan, and a single-account child passes
@@ -301,9 +301,9 @@ func (h *Handler) disablePlanAfterCancel(ctx context.Context, session *Session, 
 	err := h.requirePlanMutationAccess(ctx, session, planID)
 	if IsNotFoundError(err) {
 		return NewClientError(409,
-			"this scheduled purchase was canceled, but its plan was not disabled: "+
-				"the plan changed during the request and now requires access to accounts outside yours. "+
-				"Ask an administrator with access to all of the plan's accounts to disable it")
+			"this scheduled purchase was canceled, but its ladder was not disabled: "+
+				"the ladder changed during the request and now requires access to accounts outside yours. "+
+				"Ask an administrator with access to all of the ladder's accounts to disable it")
 	}
 	if err != nil {
 		return err
@@ -368,14 +368,14 @@ func (h *Handler) disablePlan(ctx context.Context, planID string) error {
 	plan, err := h.config.GetPurchasePlan(ctx, planID)
 	if err != nil {
 		if errors.Is(err, config.ErrNotFound) {
-			return NewClientError(404, fmt.Sprintf("disable plan: plan %s not found", planID))
+			return NewClientError(404, fmt.Sprintf("disable ladder: ladder %s not found", planID))
 		}
 		// Do NOT wrap err with the raw plan UUID: a non-ClientError propagates
 		// to the router's logging.Errorf("API error: %v"), leaking the plan
 		// UUID and the raw DB error string (issue #965, same shape as the
 		// validatePlanAccountProviders fix).
 		return mapCreatePlanStorageError(err,
-			"plan not found", "failed to disable plan",
+			"ladder not found", "failed to disable ladder",
 			"disablePlan: GetPurchasePlan failed")
 	}
 	if plan.Enabled {
@@ -384,7 +384,7 @@ func (h *Handler) disablePlan(ctx context.Context, planID string) error {
 			// Same rationale: avoid leaking planID + raw DB error through the
 			// router's API error log.
 			return mapCreatePlanStorageError(err,
-				"plan not found", "failed to disable plan",
+				"ladder not found", "failed to disable ladder",
 				"disablePlan: UpdatePurchasePlan failed")
 		}
 	}

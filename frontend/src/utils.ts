@@ -9,6 +9,15 @@ export function reloadPage(): void {
 }
 
 /**
+ * Strip query string and fragment from the current URL via replaceState so
+ * one-time email tokens do not linger in the address bar or leak via
+ * same-origin Referer headers on subsequent fetches.
+ */
+export function stripTokenFromUrl(): void {
+  window.history.replaceState({}, '', window.location.pathname);
+}
+
+/**
  * Default number of fraction digits used by formatCurrency when the caller
  * doesn't pass an explicit `digits` value. Exported so downstream code (e.g.
  * the Opportunities-table filter precision logic in recommendations.ts) can
@@ -217,23 +226,6 @@ export function debounce<T extends (...args: unknown[]) => unknown>(
 }
 
 /**
- * Throttle a function call
- */
-export function throttle<T extends (...args: unknown[]) => unknown>(
-  fn: T,
-  limit: number
-): (...args: Parameters<T>) => void {
-  let inThrottle = false;
-  return function (this: unknown, ...args: Parameters<T>): void {
-    if (!inThrottle) {
-      fn.apply(this, args);
-      inThrottle = true;
-      setTimeout(() => (inThrottle = false), limit);
-    }
-  };
-}
-
-/**
  * Escape HTML to prevent XSS in text content (between tags).
  * Escapes &, <, >, ", and ' so the result is safe in both text and attribute contexts.
  */
@@ -254,35 +246,6 @@ export function escapeHtml(str: string | null | undefined): string {
  */
 export function escapeHtmlAttr(str: string | null | undefined): string {
   return escapeHtml(str);
-}
-
-/**
- * Parse URL query parameters
- */
-export function parseQueryParams(queryString: string): Record<string, string> {
-  const params: Record<string, string> = {};
-  const searchParams = new URLSearchParams(queryString);
-  for (const [key, value] of searchParams) {
-    params[key] = value;
-  }
-  return params;
-}
-
-/**
- * Build URL with query parameters
- */
-export function buildUrl(baseUrl: string, params: Record<string, string | number | boolean | null | undefined>): string {
-  try {
-    const url = new URL(baseUrl, window.location.origin);
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        url.searchParams.set(key, String(value));
-      }
-    });
-    return url.toString();
-  } catch {
-    return baseUrl;
-  }
 }
 
 /**

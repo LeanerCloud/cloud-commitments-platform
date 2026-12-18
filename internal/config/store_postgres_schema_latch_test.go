@@ -136,7 +136,7 @@ func TestLadderTxSchemaGates_BeforeFamilyColumn(t *testing.T) {
 			"approval_token_hash", "approval_token_expires_at",
 			"approved_by", "canceled_by", "fire_at", "created_at", "updated_at",
 		}).AddRow("r1", &cfgID, now, nil, ladder.RunStatusPlanned, nil, nil, nil, nil, nil, nil, []byte("{}"), 0.0, 0.0, 0.0, nil, nil, nil, nil, nil, now, now))
-	mock.ExpectExec(`UPDATE ladder_tranches`).WithArgs(anyArgs(4)...).WillReturnResult(pgxmock.NewResult("UPDATE", 0))
+	mock.ExpectQuery(`WITH canceled AS`).WithArgs(anyArgs(4)...).WillReturnRows(pgxmock.NewRows([]string{"run_id"}))
 	expectVersionRow(mock, 176, false)
 	mock.ExpectExec(`settled_at, amount_basis, commitment_rate, created_at`).WithArgs(anyArgs(13)...).
 		WillReturnResult(pgxmock.NewResult("INSERT", 1))
@@ -158,8 +158,9 @@ func TestLadderTxSchemaGates_BeforeFamilyColumn(t *testing.T) {
 func TestFamilyAndTerminalAtMigrationVersionsNameTheMigrationFiles(t *testing.T) {
 	t.Parallel()
 	for v, suffix := range map[int]string{
-		familyMigrationVersion:     "ladder_tranches_family.up.sql",
-		terminalAtMigrationVersion: "marketplace_listing_terminal_at.up.sql",
+		familyMigrationVersion:           "ladder_tranches_family.up.sql",
+		terminalAtMigrationVersion:       "marketplace_listing_terminal_at.up.sql",
+		quantityOverrideMigrationVersion: "purchase_execution_quantity_override.up.sql",
 	} {
 		name := fmt.Sprintf("%06d_%s", v, suffix)
 		_, err := os.Stat(filepath.Join("..", "database", "postgres", "migrations", name))

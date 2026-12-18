@@ -14,7 +14,8 @@ beforeEach(() => {
 
 describe('golden drift', () => {
   it('golden keys equal the TS DTO keys', () => {
-    expect(Object.keys(golden).sort()).toEqual(Object.keys(TOP_KEYS).sort());
+    const optionalTop = new Set(['is_calculating']);
+    expect(Object.keys(golden).sort()).toEqual(Object.keys(TOP_KEYS).filter(k => !optionalTop.has(k)).sort());
     const ps = firstOffer(golden).archera_product_support;
     expect(Object.keys(ps).sort()).toEqual(Object.keys(SUPPORT_KEYS).sort());
   });
@@ -64,6 +65,37 @@ describe('rendering the golden response', () => {
     expect(root.querySelector('.archera-fetched-at')!.textContent).toContain('Fetched at');
     expect(root.querySelector('.archera-fetched-at')!.textContent).toContain('9 Oct 2026');
     expect(txt).not.toContain('org_id');
+  });
+
+  it('shows is_calculating notice only when is_calculating is true', async () => {
+    const calc = clone();
+    calc.is_calculating = true;
+    const root = await mount();
+    await clickAndLoad(root, calc);
+    expect(root.querySelector('.archera-calculating-notice')?.textContent).toContain('recalculating');
+
+    const done = clone();
+    done.is_calculating = false;
+    await clickAndLoad(root, done);
+    expect(root.querySelector('.archera-calculating-notice')).toBeNull();
+  });
+
+  it('passes optional filters when set and keeps default call unfiltered', async () => {
+    const root = await mount();
+    const details = root.querySelector<HTMLDetailsElement>('.archera-comparison-filters')!;
+    expect(details.open).toBe(false);
+    await clickAndLoad(root, golden);
+    expect(comparison).toHaveBeenLastCalledWith();
+
+    root.querySelector<HTMLInputElement>('input[name="line_item_ids"]')!.value = 'uuid-1, uuid-2';
+    root.querySelector<HTMLInputElement>('input[name="contract_terms"]')!.value = 'one_year';
+    root.querySelector<HTMLInputElement>('input[name="payment_options"][value="all_upfront"]')!.checked = true;
+    await clickAndLoad(root, golden);
+    expect(comparison).toHaveBeenLastCalledWith({
+      line_item_ids: ['uuid-1', 'uuid-2'],
+      contract_terms: ['one_year'],
+      payment_options: ['all_upfront'],
+    });
   });
 
   it('renders disclosures from the response, not a hardcoded copy', async () => {
@@ -305,6 +337,17 @@ describe('captions, notes, live text and unknown money in every cell', () => {
     button.click();
     await flush();
     expect(button.textContent).toBe('Refresh');
+  });
+
+  it('a failed Refresh clears the previous result instead of leaving it unlabelled', async () => {
+    const root = await mount();
+    await clickAndLoad(root, golden);
+    expect(root.querySelector('table')).not.toBeNull();
+    comparison.mockRejectedValueOnce(Object.assign(new Error('x'), { status: 502 }));
+    root.querySelector('button')!.click();
+    await flush();
+    expect(root.querySelector('table')).toBeNull();
+    expect(root.textContent).not.toContain('Archera does not document a cache lifetime');
   });
 
   function nullMoney(node: unknown, key = ''): unknown {

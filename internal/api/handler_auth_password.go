@@ -76,6 +76,10 @@ func isResetPasswordClientError(err error) bool {
 // password form so it can show an "expired" or "already used" view
 // instead of a form that can never submit (issues #460, #461).
 //
+// POST reads {"token": "..."} from the JSON body so the token stays out
+// of access logs; GET ?token=... remains as a 30-day fallback for old
+// links.
+//
 // Response shape is uniform: 200 with {state, flow} for every state,
 // including "used" (covers both consumed and never-issued tokens; the
 // row is wiped on consumption, so the store can't distinguish them).
@@ -91,12 +95,9 @@ func (h *Handler) resetPasswordStatus(ctx context.Context, req *events.LambdaFun
 		return nil, err
 	}
 
-	token := ""
-	if req != nil {
-		token = req.QueryStringParameters["token"]
-	}
-	if token == "" {
-		return nil, NewClientError(400, "token is required")
+	token, err := extractResetStatusToken(req)
+	if err != nil {
+		return nil, err
 	}
 
 	state, flow, err := h.auth.ResetTokenStatus(ctx, token)
@@ -108,6 +109,32 @@ func (h *Handler) resetPasswordStatus(ctx context.Context, req *events.LambdaFun
 		"state": state,
 		"flow":  flow,
 	}, nil
+}
+
+func extractResetStatusToken(req *events.LambdaFunctionURLRequest) (string, error) {
+	if req == nil {
+		return "", NewClientError(400, "token is required")
+	}
+	if req.RequestContext.HTTP.Method == "POST" {
+		if req.Body == "" {
+			return "", NewClientError(400, "token is required")
+		}
+		var body struct {
+			Token string `json:"token"`
+		}
+		if err := json.Unmarshal([]byte(req.Body), &body); err != nil {
+			return "", NewClientError(400, "invalid request body")
+		}
+		if body.Token == "" {
+			return "", NewClientError(400, "token is required")
+		}
+		return body.Token, nil
+	}
+	token := req.QueryStringParameters["token"]
+	if token == "" {
+		return "", NewClientError(400, "token is required")
+	}
+	return token, nil
 }
 
 func (h *Handler) resetPassword(ctx context.Context, req *events.LambdaFunctionURLRequest) (any, error) {

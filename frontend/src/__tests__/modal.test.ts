@@ -93,7 +93,7 @@ function mountPlanModalDOM(): HTMLButtonElement {
 
   const h2 = document.createElement('h2');
   h2.id = 'plan-modal-title';
-  h2.textContent = 'Create ladder';
+  h2.textContent = 'New ladder';
   content.appendChild(h2);
 
   const form = document.createElement('form');
@@ -325,6 +325,67 @@ describe('modal focus-trap helper', () => {
       const evt = dispatchKey(modal, 'Escape');
       expect(evt.defaultPrevented).toBe(true);
       expect(modal.classList.contains('hidden')).toBe(true);
+    });
+
+    test('Escape closes the modal when focus is on body', () => {
+      const { modal } = buildModal();
+      openModal(modal);
+      (document.activeElement as HTMLElement).blur();
+      expect(document.activeElement).toBe(document.body);
+
+      dispatchKey(document.body, 'Escape');
+      expect(modal.classList.contains('hidden')).toBe(true);
+    });
+
+    test('Escape closes only the topmost of stacked modals, then the next', () => {
+      const a = buildModal().modal;
+      const b = buildModal().modal;
+      openModal(a);
+      openModal(b);
+
+      dispatchKey(b.querySelector('button') as Element, 'Escape');
+      expect(b.classList.contains('hidden')).toBe(true);
+      expect(a.classList.contains('hidden')).toBe(false);
+
+      dispatchKey(document.body, 'Escape');
+      expect(a.classList.contains('hidden')).toBe(true);
+    });
+
+    test('Escape from body honours the dialog capture-phase busy guard', () => {
+      const { modal } = buildModal();
+      openModal(modal);
+      let pending = true;
+      modal.addEventListener('keydown', e => {
+        if (pending && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); }
+      }, true);
+      (document.activeElement as HTMLElement).blur();
+
+      dispatchKey(document.body, 'Escape');
+      expect(modal.classList.contains('hidden')).toBe(false);
+
+      pending = false;
+      dispatchKey(document.body, 'Escape');
+      expect(modal.classList.contains('hidden')).toBe(true);
+    });
+
+    test('a modal removed from the DOM without closeModal does not block the next one', () => {
+      const gone = buildModal().modal;
+      openModal(gone);
+      gone.remove();
+      const next = buildModal().modal;
+      openModal(next);
+
+      dispatchKey(document.body, 'Escape');
+      expect(next.classList.contains('hidden')).toBe(true);
+    });
+
+    test('an Escape already handled (defaultPrevented) does not close the modal', () => {
+      const { modal } = buildModal();
+      openModal(modal);
+      const evt = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      document.body.addEventListener('keydown', e => e.preventDefault(), { once: true });
+      document.body.dispatchEvent(evt);
+      expect(modal.classList.contains('hidden')).toBe(false);
     });
 
     test('non-Escape, non-Tab keys are ignored', () => {

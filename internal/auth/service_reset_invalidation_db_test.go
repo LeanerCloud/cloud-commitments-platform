@@ -145,7 +145,11 @@ func TestIntegration_InvitedUserForgotPasswordReissuesLink(t *testing.T) {
 
 	link, err := url.Parse(otherMail.resetURLs[0])
 	require.NoError(t, err)
-	token := link.Query().Get("token")
+	assert.Empty(t, link.RawQuery, "reset link must not put token in query string")
+	fragParams, err := url.ParseQuery(link.Fragment)
+	require.NoError(t, err)
+	token := fragParams.Get("token")
+	require.NotEmpty(t, token, "reset link must carry token in URL fragment")
 	require.Equal(t, hashSessionToken(token), stored.PasswordResetToken, "the mailed link must be the stored token")
 
 	require.NoError(t, svc.ConfirmPasswordReset(ctx, PasswordResetConfirm{Token: token, NewPassword: credentialRaceNew}))

@@ -36,37 +36,37 @@ func toLadderMicros(v float64) int64 { return int64(math.Round(v * ladderMicros)
 // value and therefore impose a stricter ceiling until the next run. A run
 // without a full snapshot refuses a raise. Must run inside
 // withLadderConfigLock so the sums cannot move under it.
-func (s *PostgresStore) checkLadderConfigCeiling(ctx context.Context, tx pgx.Tx, configID string, amended lockedLadderTranche, newAmount string) error {
+func (s *PostgresStore) checkLadderConfigCeiling(ctx context.Context, tx pgx.Tx, configID string, amended lockedLadderTranche, newAmount string) ([]string, error) {
 	var raise bool
 	if err := tx.QueryRow(ctx, `SELECT $1::numeric>$2::numeric`, newAmount, amended.amount).Scan(&raise); err != nil {
-		return err
+		return nil, err
 	}
 	if !raise {
-		return nil
+		return nil, nil
 	}
 	snap, err := loadLadderCeiling(ctx, tx, configID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// Same sweep as the planner: a scheduled row past the grace window is neither
 	// counted nor claimable, so cancel it here or a later claim with an older asOf
 	// could still fire it on top of the raise.
 	now := time.Now()
-	err = cancelOverdueLadderTranchesTx(ctx, tx, &configID, now)
+	canceledRuns, err := cancelOverdueLadderTranchesTx(ctx, tx, &configID, now)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	committed, err := s.ladderCommittedWithAmend(ctx, tx, configID, now, ladderSettleAnchor(snap.anchor), amended, newAmount)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if snap.ceiling > ladderMaxUSDHr {
-		return fmt.Errorf("%w: amount beyond %.0f USD/hr", ErrLadderAmendInvalid, ladderMaxUSDHr)
+		return nil, fmt.Errorf("%w: amount beyond %.0f USD/hr", ErrLadderAmendInvalid, ladderMaxUSDHr)
 	}
 	if committed.Cmp(big.NewRat(toLadderMicros(snap.ceiling), ladderMicros)) > 0 {
-		return ErrLadderAmendInvalid
+		return nil, ErrLadderAmendInvalid
 	}
-	return nil
+	return canceledRuns, nil
 }
 
 // ladderCommittedWithAmend is the on-demand-equivalent committed total with the

@@ -119,20 +119,27 @@ func splitEC2SPHourly(total float64, fams []ec2SPFamily) ([]ec2SPFamily, error) 
 		fams[i].hourly = total * fams[i].weight / sum
 	}
 	kept := mergeEC2SPDust(fams)
-	var floored float64
+	var flooredUnits int64
 	for i := range kept {
 		h, err := floorSPHourly(kept[i].hourly)
 		if err != nil {
 			return nil, err
 		}
 		kept[i].hourly = h
-		floored += h
+		flooredUnits += int64(math.Round(h * spPrecisionUnits))
 	}
-	if floored > total {
-		return nil, fmt.Errorf("family parts sum to %g, above the tranche amount %g", floored, total)
+	// Compare in whole 1e-5 units: the float sum of exact parts can land one
+	// ULP above an equal tranche amount.
+	if partsExceedTotal(flooredUnits, total) {
+		return nil, fmt.Errorf("family parts sum to %d units of 1e-5, above the tranche amount %g", flooredUnits, total)
 	}
 	slices.SortFunc(kept, func(a, b ec2SPFamily) int { return cmp.Compare(a.family, b.family) })
 	return kept, nil
+}
+
+// partsExceedTotal reports whether parts, in whole 1e-5 units, exceed total.
+func partsExceedTotal(units int64, total float64) bool {
+	return units > int64(math.Round(total*spPrecisionUnits))
 }
 
 // buildEC2InstanceSPRecs builds one EC2 Instance Savings Plan record per family.

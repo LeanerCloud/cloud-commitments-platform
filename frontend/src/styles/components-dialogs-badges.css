@@ -54,6 +54,41 @@
     font-size: var(--cudly-fs-md);
 }
 
+.modal-confirm-require-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 1.25rem;
+}
+
+.modal-confirm-require-label {
+    font-size: var(--cudly-fs-sm);
+    color: var(--cudly-text-strong);
+}
+
+.modal-confirm-require-label code {
+    font-family: var(--cudly-font-mono);
+    background: var(--cudly-surface-subtle);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+}
+
+.modal-confirm-require-input {
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--cudly-border-strong);
+    border-radius: 6px;
+    font-size: var(--cudly-fs-md);
+    font-family: var(--cudly-font-mono);
+    box-sizing: border-box;
+}
+
+.modal-confirm-require-status {
+    min-height: 1.25rem;
+    font-size: var(--cudly-fs-xs);
+    color: var(--cudly-error-fg);
+}
+
 .modal-confirm-actions {
     display: flex;
     justify-content: flex-end;

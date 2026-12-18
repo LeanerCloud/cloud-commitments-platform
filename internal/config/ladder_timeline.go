@@ -88,7 +88,15 @@ type LadderTimelineRunPage struct {
 	TotalCount int64               `json:"total_count"`
 }
 
+type LadderTimelineRunDetail struct {
+	Tranches  []LadderTimelineEvent `json:"tranches"`
+	AccountID string                `json:"-"`
+	Provider  string                `json:"-"`
+	LadderTimelineRun
+}
+
 type LadderTimelineStore interface {
 	ListLadderTimeline(context.Context, string, string, *LadderTimelineCursor) (*LadderTimelinePage, error)
 	ListLadderTimelineRuns(context.Context, string, string, *LadderTimelineCursor) (*LadderTimelineRunPage, error)
+	GetLadderTimelineRun(context.Context, string) (*LadderTimelineRunDetail, error)
 }

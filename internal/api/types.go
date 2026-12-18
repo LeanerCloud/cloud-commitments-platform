@@ -162,10 +162,12 @@ type DeletePlannedPurchaseResponse struct {
 
 // RecommendationsSummary holds aggregate statistics for recommendations.
 type RecommendationsSummary struct {
-	TotalCount          int     `json:"total_count"`
+	PaybackNote         string  `json:"payback_note,omitempty"`
 	TotalMonthlySavings float64 `json:"total_monthly_savings"`
 	TotalUpfrontCost    float64 `json:"total_upfront_cost"`
 	AvgPaybackMonths    float64 `json:"avg_payback_months"`
+	TotalCount          int     `json:"total_count"`
+	PaybackUnverified   bool    `json:"payback_unverified,omitempty"`
 }
 
 // RecommendationsResponse holds the recommendations response.

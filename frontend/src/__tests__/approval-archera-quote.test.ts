@@ -201,6 +201,7 @@ describe('result', () => {
     await flush();
     expect(text()).toContain(NO_QUOTE);
     expect(text()).not.toContain('73.00');
+    expect(text()).not.toContain('bindable quote');
   });
 
   test('hostile vendor text is inert', async () => {
@@ -242,6 +243,7 @@ describe('failures are quiet and never touch the approval', () => {
     buttons()[0]!.click();
     await flush();
     expect(document.querySelector('.approval-archera-status')!.textContent).toBe(MSG_UNAVAILABLE);
+    expect(document.body.textContent).not.toContain('bindable quote');
     expect(buttons()[0]!.disabled).toBe(false);
   });
 
@@ -253,6 +255,7 @@ describe('failures are quiet and never touch the approval', () => {
     const s = document.querySelector('.approval-archera-status')!.textContent;
     expect(s).toBe(NO_QUOTE);
     expect(s).not.toContain('unavailable');
+    expect(document.body.textContent).not.toContain('bindable quote');
   });
 
   test.each([[401], [403]])('HTTP %i removes the control and shows nothing', async (code) => {

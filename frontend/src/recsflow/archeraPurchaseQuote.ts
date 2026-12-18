@@ -101,8 +101,9 @@ export function toOutcome(q: ArcheraRecommendationComparison | null | undefined)
 
 /** Status line and figures for an answered quote: figures only when the quoted identity equals the row's. */
 export function describeOutcome(row: RowIdentity, o: Outcome, basis: string): { status: string; nodes: HTMLElement[] } {
-  if (o.kind === 'none') return { status: NO_QUOTE, nodes: [el('p', MSG_CAVEAT, 'archera-note')] };
-  if (o.kind === 'failed') return { status: MSG_UNAVAILABLE, nodes: [el('p', MSG_CAVEAT, 'archera-note')] };
+  // The caveat is about Archera's figures, so it only accompanies figures.
+  if (o.kind === 'none') return { status: NO_QUOTE, nodes: [] };
+  if (o.kind === 'failed') return { status: MSG_UNAVAILABLE, nodes: [] };
   if (!matches(row, o.current)) return { status: MSG_MISMATCH, nodes: [] };
   return {
     status: `Archera quote loaded. Quoted hourly commitment ${o.current.hourly_selected_commitment ?? ''}, ${basis} ${row.hourly}.`,

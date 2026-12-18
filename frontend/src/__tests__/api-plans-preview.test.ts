@@ -38,7 +38,7 @@ describe('previewPlan', () => {
   test('parses the 4-step weekly response from the Go side', async () => {
     const out: PlanPreviewResponse = await previewPlan(body);
     expect(out.amount_status).toBe('ok');
-    expect(out.steps.map(s => s.date)).toEqual(['2026-12-09', '2026-12-12', '2026-12-16', '2026-12-23']);
+    expect(out.steps.map(s => s.date)).toEqual(['2026-12-09', '2026-12-16', '2026-12-23', '2026-12-30']);
     expect(out.steps.map(s => s.monthly_savings)).toEqual([600, 1200, 1800, 2400]);
     expect(out.steps[3]?.achieved_percent).toBe(80);
     expect(out.break_even_date).toBe('2027-10-09');

@@ -12,7 +12,7 @@ import (
 const MaxBoundIdentitiesPerGroup = 1000
 
 // ErrInvalidBoundGroup marks a bound plan whose config groups conflict.
-var ErrInvalidBoundGroup = errors.New("invalid bound plan group")
+var ErrInvalidBoundGroup = errors.New("invalid bound ladder group")
 
 // EffectiveGroupID is the entry's group id: GroupID when set, otherwise its
 // services map key (a legacy entry is its own one-entry group).

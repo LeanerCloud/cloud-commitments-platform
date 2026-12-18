@@ -340,11 +340,15 @@ func (r *RampSchedule) GetCurrentCoverage(baseCoverage float64) float64 {
 }
 
 // GetNextPurchaseDate calculates when the next purchase step should occur.
+// CurrentStep is the number of completed steps (0 before step 1), so step
+// CurrentStep+1 falls at StartDate + (CurrentStep+1)*StepIntervalDays,
+// matching FirstExecutionDate and spacing non-immediate ramps a full interval
+// between every step.
 func (r *RampSchedule) GetNextPurchaseDate() time.Time {
 	if r.StartDate.IsZero() {
 		return time.Now()
 	}
-	return r.StartDate.AddDate(0, 0, r.CurrentStep*r.StepIntervalDays)
+	return r.StartDate.AddDate(0, 0, (r.CurrentStep+1)*r.StepIntervalDays)
 }
 
 // FirstExecutionDate is create's first NextExecutionDate: tomorrow for immediate,

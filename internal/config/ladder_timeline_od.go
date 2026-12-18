@@ -61,8 +61,12 @@ func fillLadderTimelineOnDemand(page *LadderTimelinePage, scopeRaw []byte) error
 		total.Add(total, micro)
 	}
 	page.TotalODUSDHr = formatLadderMicro(total)
-	for i := range page.Events {
-		e := &page.Events[i]
+	return fillLadderEventsOnDemand(page.Events)
+}
+
+func fillLadderEventsOnDemand(events []LadderTimelineEvent) error {
+	for i := range events {
+		e := &events[i]
 		micro, err := ladderTimelineODMicro(e.AmountUSDHr, e.AmountBasis, e.CommitmentRate)
 		if err != nil {
 			return err

@@ -16,6 +16,17 @@ describe('insurance api', () => {
     expect(apiRequest).toHaveBeenCalledWith('/insurance/comparison');
   });
 
+  it('comparison encodes optional filters in query string when provided', async () => {
+    await getInsuranceComparison({
+      line_item_ids: ['id-1', 'id-2'],
+      contract_terms: ['one_year'],
+      payment_options: ['no_upfront', 'all_upfront'],
+    });
+    expect(apiRequest).toHaveBeenCalledWith(
+      '/insurance/comparison?line_item_ids=id-1&line_item_ids=id-2&contract_terms=one_year&payment_options=no_upfront&payment_options=all_upfront',
+    );
+  });
+
   it('recommendation quote is a GET on the encoded id and forwards the signal', async () => {
     const ac = new AbortController();
     await getInsuranceRecommendation('a/b c', ac.signal);

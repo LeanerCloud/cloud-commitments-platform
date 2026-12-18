@@ -20,6 +20,7 @@ import {
   _resetRampHandlersForTest,
 } from '../plans';
 
+import { setPlanFieldsLocked } from '../plansflow/planModal';
 import * as api from '../api';
 import * as state from '../state';
 import { flushPromises } from './flush-promises';
@@ -32,7 +33,7 @@ describe('Ladders Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create ladder</h3>
+        <h3 id="plan-modal-title">New ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -267,6 +268,32 @@ describe('Ladders Module', () => {
 
       expect(() => closePlanModal()).not.toThrow();
     });
+
+    test('closePlanModal clears leftover edit state even when no dialog is open', () => {
+      const provider = document.getElementById('plan-provider') as HTMLSelectElement;
+      setPlanFieldsLocked(true, true);
+      sessionStorage.setItem('cudly:plan-form-draft', '{}');
+      expect(document.getElementById('plan-modal')!.classList.contains('hidden')).toBe(true);
+
+      closePlanModal();
+
+      expect(provider.disabled).toBe(false);
+      expect(sessionStorage.getItem('cudly:plan-form-draft')).toBeNull();
+    });
+
+    test('Escape runs the same cleanup as Cancel: unlocks fields and clears the draft', () => {
+      openNewPlanModal();
+      const provider = document.getElementById('plan-provider') as HTMLSelectElement;
+      setPlanFieldsLocked(true, true);
+      sessionStorage.setItem('cudly:plan-form-draft', '{}');
+      expect(provider.disabled).toBe(true);
+
+      document.getElementById('plan-name')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+      expect(document.getElementById('plan-modal')!.classList.contains('hidden')).toBe(true);
+      expect(provider.disabled).toBe(false);
+      expect(sessionStorage.getItem('cudly:plan-form-draft')).toBeNull();
+    });
   });
 
   test.each([openNewPlanModal, openCreatePlanModal])('collapses Advanced per open and removes its native-invalid listener on close (%#)', open => {
@@ -457,7 +484,7 @@ describe('Ladders Module', () => {
       expect(modal?.classList.contains('hidden')).toBe(false);
     });
 
-    test('sets "Create ladder" title when a snapshot is passed', () => {
+    test('sets "New ladder" title when a snapshot is passed', () => {
       // #273 CR follow-up: title now keys off the snapshot the caller
       // passes (the resolved-target captured at button-click time)
       // rather than the live selection state, which would otherwise be
@@ -468,7 +495,7 @@ describe('Ladders Module', () => {
       openCreatePlanModal(snapshot);
 
       const title = document.getElementById('plan-modal-title');
-      expect(title?.textContent).toBe('Create ladder');
+      expect(title?.textContent).toBe('New ladder');
     });
 
     test('clears ladder ID for new ladder', () => {

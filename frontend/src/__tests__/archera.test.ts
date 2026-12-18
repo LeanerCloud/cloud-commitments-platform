@@ -19,6 +19,7 @@ import {
 } from './archera-harness';
 import {
   openArcheraPage,
+  focusArcheraPageIfOpen,
   closeArcheraPage,
   openArcheraOfferModal,
   closeArcheraOfferModal,
@@ -45,6 +46,24 @@ afterEach(() => {
 describe('openArcheraPage', () => {
   beforeEach(() => {
     buildArcheraContainer();
+  });
+
+  it('sets the document title while open and restores it on close', () => {
+    document.title = 'CUDly — Home';
+    openArcheraPage();
+    expect(document.title).toBe('CUDly — Archera Insurance');
+    closeArcheraPage();
+    expect(document.title).toBe('CUDly — Home');
+  });
+
+  it('keeps the Archera title when routing under a deep-linked overlay resets it', () => {
+    document.title = 'CUDly - Cloud Commitment Optimizer';
+    openArcheraPage();
+    document.title = 'CUDly — Home';
+    focusArcheraPageIfOpen();
+    expect(document.title).toBe('CUDly — Archera Insurance');
+    closeArcheraPage();
+    expect(document.title).toBe('CUDly — Home');
   });
 
   it('makes #archera-page-container visible', () => {
@@ -108,6 +127,65 @@ describe('openArcheraPage', () => {
     back.click();
     const container = document.getElementById('archera-page-container')!;
     expect(container.classList.contains('hidden')).toBe(true);
+  });
+
+  it('keeps Tab inside the overlay and wraps from last to first focusable', () => {
+    openArcheraPage();
+    const container = document.getElementById('archera-page-container')!;
+    const focusables = Array.from(
+      container.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+    );
+    const last = focusables[focusables.length - 1]!;
+    last.focus();
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    last.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(focusables[0]);
+  });
+
+  it('closes on Escape and restores focus to the opener', () => {
+    document.body.insertAdjacentHTML('beforeend', '<button id="opener">open</button>');
+    const opener = document.getElementById('opener')!;
+    opener.focus();
+    openArcheraPage();
+    const container = document.getElementById('archera-page-container')!;
+    (document.activeElement as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    expect(container.classList.contains('hidden')).toBe(true);
+    expect(container.childNodes.length).toBe(0);
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it('rewrites an /archera-insurance URL to /home when dismissed', () => {
+    window.history.replaceState(null, '', '/archera-insurance?x=1');
+    openArcheraPage();
+    closeArcheraPage();
+    expect(window.location.pathname).toBe('/home');
+    expect(window.location.search).toBe('?x=1');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('focusArcheraPageIfOpen pulls focus back into an open overlay that lost it', () => {
+    openArcheraPage();
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    focusArcheraPageIfOpen();
+    expect(document.activeElement?.classList.contains('archera-page-back')).toBe(true);
+  });
+
+  it('names the dialog by an h1 with the id the container references', () => {
+    openArcheraPage();
+    expect(document.querySelector('#archera-page-container h1')!.id).toBe('archera-page-title');
+  });
+
+  it('focusArcheraPageIfOpen leaves focus alone when it is already inside the overlay', () => {
+    openArcheraPage();
+    const link = document.querySelector<HTMLElement>('#archera-page-container a[href]')!;
+    link.focus();
+    focusArcheraPageIfOpen();
+    expect(document.activeElement).toBe(link);
   });
 
   it('re-rendering replaces content rather than stacking', () => {

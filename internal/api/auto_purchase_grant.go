@@ -355,4 +355,4 @@ var errPlanMovedUnderGate = errors.New("plan changed under the arming gate")
 // planGateAttempts bounds the re-checks after errPlanMovedUnderGate.
 const planGateAttempts = 3
 
-var errPlanGateContended = NewClientError(409, "plan changed; refresh the plan and try again")
+var errPlanGateContended = NewClientError(409, "ladder changed; refresh the ladder and try again")

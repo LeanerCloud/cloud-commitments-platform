@@ -82,16 +82,44 @@ paths:
       description: >
         Requires view:recommendations and unrestricted account scope; scoped
         sessions receive 404. Disabled until ARCHERA_ORG_ID, ARCHERA_PLAN_ID and
-        ARCHERA_API_KEY_SECRET are present. Resolves the key lazily and requests
-        the configured plan without recommendation filters. This read-only result
-        does not purchase, bind insurance or change recommendation eligibility.
-        Vendor errors are mapped to fixed client messages, without implicit retries.
+        ARCHERA_API_KEY_SECRET are present. Resolves the key lazily and fetches
+        both the plan comparison and plan metadata (for is_calculating). Optional
+        query filters (line_item_ids, contract_terms, payment_options) accept
+        repeated or comma-separated values. This read-only result does not
+        purchase, bind insurance or change recommendation eligibility. Vendor
+        errors are mapped to fixed client messages, without implicit retries.
+      parameters:
+        - name: line_item_ids
+          in: query
+          required: false
+          description: Optional Archera line item UUIDs to include (max 200; repeated or comma-separated).
+          schema:
+            type: array
+            maxItems: 200
+            items: {type: string, format: uuid}
+        - name: contract_terms
+          in: query
+          required: false
+          description: Optional Archera contract_term values to compare (max 74; repeated or comma-separated).
+          schema:
+            type: array
+            maxItems: 74
+            items: {type: string}
+        - name: payment_options
+          in: query
+          required: false
+          description: Optional Archera payment options to compare (max 3; repeated or comma-separated).
+          schema:
+            type: array
+            maxItems: 3
+            items: {type: string, enum: [no_upfront, partial_upfront, all_upfront]}
       responses:
         '200':
           description: Plan-wide comparison with exact decimal strings and disclosures.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ArcheraComparison'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -113,6 +141,84 @@ paths:
               schema: {$ref: '#/components/schemas/Error'}
         '503':
           description: Missing configuration or the configured key could not be resolved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '504':
+          description: Archera comparison or plan lookup timed out.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+
+  /api/insurance/catalog-quote:
+    get:
+      operationId: getInsuranceCatalogQuote
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      tags: [Insurance]
+      summary: Quote an EC2 Reserved Instance shape against the Archera Beta catalog
+      description: >
+        Disabled by default: responds 404 unless the server sets
+        ARCHERA_BETA_CATALOG_ENABLED=true (the Beta v1 catalog contract is
+        spec-derived and awaits #798 live verification and privacy sign-off).
+        Requires view:recommendations and unrestricted account scope, same
+        gate as the plan comparison, and spends the per-user insurance quote
+        limit. Read-only and hypothetical: no cloud account, platform or user
+        identifier is sent, nothing is purchased or bound, and the figures are
+        not a bindable quote. Money is exact decimal text or null; no currency
+        is stated by the API. Vendor errors are mapped to fixed client messages.
+      parameters:
+        - {name: region, in: query, required: true, description: AWS region code, schema: {type: string, maxLength: 128}}
+        - {name: instance_type, in: query, required: true, description: EC2 instance type, schema: {type: string, maxLength: 128}}
+        - {name: count, in: query, required: true, description: Number of instances to quote, schema: {type: integer, minimum: 1, maximum: 100000}}
+        - {name: term_years, in: query, required: true, schema: {type: integer, enum: [1, 3]}}
+        - {name: payment_option, in: query, required: true, schema: {type: string, enum: [all-upfront, partial-upfront, no-upfront]}}
+        - name: platform
+          in: query
+          required: false
+          description: Defaults to Linux/UNIX when omitted; an unknown value is a 400.
+          schema: {type: string, enum: [Linux/UNIX, 'Linux/UNIX (Amazon VPC)', Windows, 'Windows (Amazon VPC)']}
+        - name: tenancy
+          in: query
+          required: false
+          description: Defaults to default when omitted; an unknown value is a 400.
+          schema: {type: string, enum: [default, dedicated]}
+      responses:
+        '200':
+          description: Catalog quote, or an unavailable, ambiguous or ineligible status with no figures.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArcheraCatalogQuote'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: The Beta catalog flag is off, or the session is scoped to specific accounts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429':
+          description: Per-user insurance quote limit (Retry-After 60 seconds) or a vendor rate limit.
+          headers:
+            Retry-After:
+              description: Seconds before retrying; no automatic retry is performed.
+              schema: {type: integer, minimum: 1}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '502':
+          description: Vendor authentication, service or transport failure, an inexact decimal, or an inconsistent result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Missing configuration, unsupported vendor client, or the configured key could not be resolved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '504':
+          description: The vendor reads did not finish before the deadline.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -770,6 +876,13 @@ paths:
         per minute per user; the 429 carries Retry-After. Plans the preview cannot price
         (already started, no veto window, unsupported settings) answer 200 with
         amount_status unsupported and no steps.
+        plan_id previews a stored ladder built from selected recommendations
+        (the Edit form cannot describe its services): the stored services and
+        progress are used, ramp, notification days and target accounts come from
+        the body, and dates count from today. It also requires view:plans and
+        access to the ladder (404 otherwise, as for an unknown id), is refused
+        for any other ladder (400) and cannot be combined with groups, provider,
+        service, term, payment or target_coverage (400).
       parameters:
         - $ref: '#/components/parameters/CSRFToken'
       requestBody:
@@ -902,7 +1015,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The plan changed concurrently, the request changes the ramp schedule of a plan that has already completed a step (keep the schedule, or create a new plan), the request omits ramp_schedule on a plan with a weekly, monthly or custom ramp (resend it, or send immediate), or the plan is managed by the schedule editor and the request changes what only the editor may (code editor_reconciliation_required).
+          description: The ladder changed concurrently, the request changes the ramp schedule of a ladder that has already completed a step (keep the schedule, or create a new ladder), the request omits ramp_schedule on a ladder with a weekly, monthly or custom ramp (resend it, or send immediate), or the ladder is managed by the schedule editor and the request changes what only the editor may (code editor_reconciliation_required).
           content:
             application/json:
               schema:
@@ -973,7 +1086,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The plan is managed by the schedule editor and still has active or unsettled purchases. Cancel or revoke them first (code managed_plan_has_live_executions).
+          description: The ladder is managed by the schedule editor and still has active or unsettled purchases. Cancel or revoke them first (code managed_plan_has_live_executions).
           content:
             application/json:
               schema:
@@ -1196,6 +1309,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '422':
+          description: >
+            Requested non-Savings-Plan quantity (aggregated per stored
+            recommendation identity key) exceeds the stored recommended count
+            (tolerance 0). Returns `QUANTITY_ABOVE_RECOMMENDED` with the
+            offending items and `required_confirmation` (`buy <requested>
+            instead of <recommended>`) unless `quantity_override_confirmation`
+            matches the exact server-computed phrase (trimmed, case-sensitive),
+            or `RECOMMENDATION_CHANGED` without a confirmation phrase when the
+            client's `recommended_count` indicates a stale recommendation set.
+            Ladder tranches and scheduled plan steps are exempt.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/QuantityAboveRecommendedError'
+                  - $ref: '#/components/schemas/RecommendationChangedError'
         '502':
           description: >
             execute_mode "direct" only. The claim was won and the purchase
@@ -1435,58 +1565,18 @@ paths:
   /api/purchases/revoke/{id}:
     parameters:
       - $ref: '#/components/parameters/ResourceID'
-    get:
-      operationId: getRevokeConfirmationForm
-      tags: [Purchases]
-      summary: Render the revocation confirmation form for the email link
-      description: >
-        Legacy confirmation page; the revocation email now links to the SPA
-        deep link /purchases/revoke/{id}?token=..., which asks for confirmation
-        and POSTs with the signed-in session. Returns an HTML page with a form
-        that POSTs the token to this path; nothing is looked up or changed, so
-        mail prefetchers cannot trigger a revocation. The form submits a
-        plain browser form POST, which carries no Authorization or
-        X-CSRF-Token header.
-      security: []
-      parameters:
-        - name: token
-          in: query
-          required: false
-          description: >
-            Approval token from the email link. Embedded unchanged (HTML
-            escaped) in the form's hidden token field; it is not validated
-            here.
-          schema:
-            type: string
-      responses:
-        '200':
-          description: HTML confirmation page
-          content:
-            text/html:
-              schema:
-                type: string
-        '400':
-          description: The execution ID is not a valid UUID.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          $ref: '#/components/responses/RateLimited'
     post:
       operationId: revokePurchaseViaEmail
       tags: [Purchases]
       summary: Revoke a completed purchase from the email link
       description: >
         The revocation email links to the SPA deep link
-        /purchases/revoke/{id}?token=..., which POSTs here with the signed-in
-        session; a POST without a session is rejected with 401.
+        /purchases/revoke/{id}#token=..., which asks for confirmation and
+        POSTs here with the signed-in session; a POST without a session is
+        rejected with 401. GET is not routed.
 
         Records a revocation request for a completed or partially completed
-        purchase. The same path also answers GET with an unauthenticated HTML
-        confirmation form (no state change, so mail prefetchers cannot
-        trigger a revocation), documented as the GET operation on this path;
-        that form POSTs the token here.
+        purchase.
 
         Two modes. Session mode: session bearer token plus
         X-CSRF-Token, with cancel-any or cancel-own and account scope, as for
@@ -2367,11 +2457,11 @@ paths:
       tags: [PlannedPurchases]
       summary: Cancel and delete a planned purchase
       description: >-
-        Cancels the execution and disables its plan. A caller scoped to some
-        accounts must have access to every account on the plan; otherwise the
-        request is refused with 403 before anything changes. If the plan's
+        Cancels the execution and disables its ladder. A caller scoped to some
+        accounts must have access to every account on the ladder; otherwise the
+        request is refused with 403 before anything changes. If the ladder's
         accounts change during the request so that the disable is refused
-        after the cancel, the response is 409 and the plan stays enabled.
+        after the cancel, the response is 409 and the ladder stays enabled.
       parameters:
         - $ref: '#/components/parameters/CSRFToken'
       responses:
@@ -3005,7 +3095,9 @@ paths:
         Two modes. Session mode: session bearer token plus X-CSRF-Token; the
         session must hold approve-any, or approve-own for an exchange it
         created, within the deployment account scope. Token mode (email
-        link): the approval token in the query string, no session needed
+        link): the approval token in the JSON request body {"token": "..."}
+        (preferred so the token stays out of access logs) or legacy query
+        string, no session needed
         unless 4-eyes mode is on, in which case a token request with no
         session fails with 500, including for an exchange with no recorded
         creator (every scheduler- or ladder-created exchange); such an
@@ -3014,8 +3106,7 @@ paths:
         over a token in the same request (the token is ignored); a session
         that lacks the permission, or holds only approve-own for an exchange
         it did not create, falls through to token mode when a token is
-        present; a CSRF rejection never falls through. The token is read
-        from the query string only. This route
+        present; a CSRF rejection never falls through. This route
         never returns 401: a request with no token and no usable session
         fails CSRF validation with 403. The token alone authorizes, so the
         route is open to callers without a session; token mode answers an
@@ -3031,6 +3122,9 @@ paths:
         - name: token
           in: query
           required: false
+          description: >
+            Legacy approval token query fallback. Prefer sending {"token": "..."}
+            in the JSON request body so the token stays out of access logs.
           schema:
             type: string
         - name: X-CSRF-Token
@@ -3039,6 +3133,16 @@ paths:
           description: CSRF token from the login response. Required in session mode.
           schema:
             type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  description: Approval token from the email link.
       responses:
         '200':
           description: Exchange approved and executed (the body carries a status such as completed or failed)
@@ -3111,7 +3215,9 @@ paths:
       tags: [RIExchange]
       summary: Reject a pending RI exchange (token-based, no session required)
       description: >
-        Authorized by the rejection token in the query string alone. A session
+        Authorized by the rejection token in the JSON request body
+        {"token": "..."} (preferred so the token stays out of access logs) or
+        legacy query string alone. A session
         is ignored and no CSRF check runs. A missing token is 400. An unknown
         exchange id gets the same 403 and body as a wrong token, so the route
         does not reveal which ids exist.
@@ -3120,8 +3226,21 @@ paths:
         - name: token
           in: query
           required: false
+          description: >
+            Legacy rejection token query fallback. Prefer sending {"token": "..."}
+            in the JSON request body so the token stays out of access logs.
           schema:
             type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  description: Rejection token from the email link.
       responses:
         '200':
           description: Exchange rejected
@@ -4051,6 +4170,49 @@ paths:
           $ref: '#/components/responses/Unauthorized'
 
   /api/auth/reset-password/status:
+    post:
+      operationId: checkResetPasswordStatus
+      tags: [Auth]
+      summary: Check a password reset or invite token without consuming it
+      description: >
+        Accepts {"token": "..."} in the JSON body so the token stays out of
+        access logs. Returns 200 for every token state. `used` also covers
+        tokens that were never issued and accounts that are deactivated.
+        Shares the reset-password rate limit (10 requests per 15 minutes per IP).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  description: Reset or invite token from the email link
+      responses:
+        '200':
+          description: Token state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetPasswordStatusResponse'
+        '400':
+          description: The request body is invalid or the token field is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: The rate limiter is unavailable (fails closed).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     get:
       operationId: getResetPasswordStatus
       tags: [Auth]
@@ -5846,6 +6008,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/ladder/runs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceID'
+    get:
+      operationId: getLadderRun
+      tags: [Ladder]
+      summary: Get a ladder run and its tranches
+      description: >
+        Requires `view:config` permission within the run's account scope.
+        Returns the run summary, tranche status counts, and ordered tranches.
+        AWS accounts only. A malformed ID answers 404.
+      responses:
+        '200':
+          description: Ladder run details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadderTimelineRunDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          description: >
+            A tranche has an unreadable amount basis or commitment rate, or
+            another server error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '501':
+          description: Ladder planning is available only for AWS accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Ladder timeline storage is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/ladder/tranches:
     get:
       operationId: listLadderTranches
@@ -6489,7 +6696,7 @@ components:
             $ref: '#/components/schemas/Error'
     EditorReconciliationRequired:
       description: >
-        The plan is managed by the schedule editor and this legacy change
+        The ladder is managed by the schedule editor and this legacy change
         needs the editor (code editor_reconciliation_required).
       content:
         application/json:
@@ -6645,6 +6852,9 @@ components:
         plan_id: {type: string}
         fetched_at: {type: string, format: date-time}
         currency: {type: string, nullable: true, enum: [null]}
+        is_calculating:
+          type: boolean
+          description: True while Archera is still recomputing the plan; omitted when plan metadata is not attached.
         currency_note: {type: string}
         premium_included: {type: boolean}
         basis_note: {type: string}
@@ -6654,6 +6864,24 @@ components:
         rows: {type: array, items: {$ref: '#/components/schemas/ArcheraRow'}}
         non_gating_disclosure: {type: string}
         sponsorship_disclosure: {type: string}
+
+    ArcheraCatalogQuote:
+      type: object
+      description: Returned by GET /api/insurance/catalog-quote. Spec-derived Beta v1 contract pending #798 live verification; not a bindable quote.
+      required: [quote, status, reason, message, non_gating_disclosure, sponsorship_disclosure, spec_derived_notice]
+      properties:
+        quote:
+          type: object
+          nullable: true
+          description: Present only when status is "quote". Money fields are exact decimal strings or null.
+          additionalProperties: true
+        status: {type: string, enum: [quote, unavailable, ambiguous, ineligible]}
+        reason: {type: string}
+        pricing_status: {type: string}
+        message: {type: string}
+        non_gating_disclosure: {type: string}
+        sponsorship_disclosure: {type: string}
+        spec_derived_notice: {type: string}
 
     ArcheraRecommendationComparison:
       type: object
@@ -7673,6 +7901,10 @@ components:
             avg_payback_months:
               type: number
               format: double
+            payback_unverified:
+              type: boolean
+            payback_note:
+              type: string
         next_cursor:
           type: string
           description: >-
@@ -7732,6 +7964,45 @@ components:
         savings:
           type: number
           format: double
+        break_even_months:
+          type: number
+          format: double
+          nullable: true
+          description: >
+            Provider-reported break-even period in months (AWS Cost Explorer
+            EstimatedBreakEvenInMonths on Reservation recommendations). Absent
+            when not reported by the provider.
+        covered_on_demand_cost:
+          type: number
+          format: double
+          nullable: true
+          description: >
+            Monthly USD, at on-demand rates, of the usage the commitment
+            would cover. Used only for reservation-overlap netting. Absent
+            when the provider did not report it (including rows collected
+            before the field existed). Formula unverified against live Cost
+            Explorer.
+        net_savings:
+          type: number
+          format: double
+          nullable: true
+          description: >
+            Derived per response, never stored. For an AWS Compute or EC2
+            Instance Savings Plan rec, savings below the usage an EC2
+            reservation in the same account already covers. Absent when the
+            rec was not netted (see net_savings_reason) or netting does not
+            apply. The gross savings field is unchanged. Estimate; unverified
+            against live Cost Explorer.
+        net_savings_reason:
+          type: string
+          enum: [no_covered_figure, zero_covered, filtered_scope]
+          description: >
+            Why an eligible Savings Plan rec has no net_savings.
+            no_covered_figure: a variant of its plan group has no covered
+            figure (collected before the field existed). zero_covered: a
+            variant's covered figure is zero or negative. filtered_scope: the
+            request set service, region, min_savings_usd or min_savings_pct,
+            so reservation pools are incomplete.
         selected:
           type: boolean
         purchased:
@@ -7886,6 +8157,11 @@ components:
         - $ref: '#/components/schemas/PlanRequest'
         - type: object
           required: [target_accounts]
+          properties:
+            plan_id:
+              type: string
+              format: uuid
+              description: A stored ladder built from selected recommendations; see the operation description.
     PlanPreviewResponse:
       type: object
       required: [amount_status, currency, note, baseline_on_demand_monthly, steps, break_even_date, first_expiry]
@@ -8258,6 +8534,65 @@ components:
             the stored recommendation, with the cost fields scaled by count. The spend-cap
             check, execution record and approval email use those replaced values. Savings
             plan items must keep the recommended count.
+        quantity_override_confirmation:
+          type: string
+          description: >
+            Optional typed-phrase confirmation required when any non-Savings-Plan
+            recommendation's aggregated requested count exceeds the stored
+            recommended count. Must match the server-computed
+            `required_confirmation` phrase (`buy <requested> instead of <recommended>`,
+            trimmed, case-sensitive, internal whitespace not normalized) returned in
+            the 422 `QUANTITY_ABOVE_RECOMMENDED` response. Ignored when stale
+            (`RECOMMENDATION_CHANGED`). Recorded in `purchase_executions.quantity_override`
+            for audit.
+
+    OverRecommendedItem:
+      type: object
+      required: [index, description, recommended, requested]
+      properties:
+        index:
+          type: integer
+          description: Zero-based index of the first offending recommendation in the request.
+        description:
+          type: string
+          description: Human-readable summary of the stored recommendation.
+        recommended:
+          type: integer
+          description: Stored recommended count for this identity key.
+        requested:
+          type: integer
+          description: Aggregated requested count across matching request items.
+
+    QuantityAboveRecommendedError:
+      type: object
+      required: [error, code, over_recommended, required_confirmation]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [QUANTITY_ABOVE_RECOMMENDED]
+        over_recommended:
+          type: array
+          items:
+            $ref: '#/components/schemas/OverRecommendedItem'
+        required_confirmation:
+          type: string
+          description: Exact confirmation phrase (`buy <requested> instead of <recommended>`).
+
+    RecommendationChangedError:
+      type: object
+      required: [error, code, over_recommended]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [RECOMMENDATION_CHANGED]
+        over_recommended:
+          type: array
+          items:
+            $ref: '#/components/schemas/OverRecommendedItem'
 
     ExecutePurchaseResponse:
       type: object
@@ -10373,6 +10708,17 @@ components:
         delayed_first_step:
           type: boolean
           description: True when the run's earliest tranche is scheduled more than 24 hours after the run started, so the claim filter never lets the ramp buy. False for a run without tranches.
+
+    LadderTimelineRunDetail:
+      allOf:
+        - $ref: '#/components/schemas/LadderTimelineRun'
+        - type: object
+          required: [tranches]
+          properties:
+            tranches:
+              type: array
+              items:
+                $ref: '#/components/schemas/LadderTimelineEvent'
 
     LadderTimelineAction:
       type: object

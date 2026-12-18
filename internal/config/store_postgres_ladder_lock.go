@@ -121,6 +121,7 @@ func ladderSettleAnchor(asOf time.Time) time.Time { return asOf.Add(-ladderSettl
 // adapter (executor PR5a) provides that.
 func (s *PostgresStore) PlanAndSaveLadderRun(ctx context.Context, configID string, asOf time.Time, build LadderPlanBuilder) (*LadderRunDB, error) {
 	var result LadderRunDB
+	var canceledRuns []string
 	err := s.withLadderConfigLock(ctx, configID, func(tx pgx.Tx) error {
 		rows, err := s.lockedLadderCommit(ctx, tx, configID, asOf)
 		if err != nil {
@@ -144,16 +145,18 @@ func (s *PostgresStore) PlanAndSaveLadderRun(ctx context.Context, configID strin
 		if run.ID == "" {
 			run.ID = uuid.New().String()
 		}
-		saved, err := s.insertLadderRunWithTranchesTx(ctx, tx, run, tranches)
+		saved, runs, err := s.insertLadderRunWithTranchesTx(ctx, tx, run, tranches)
 		if err != nil {
 			return err
 		}
 		result = *saved
+		canceledRuns = runs
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	rollUpLadderRunsBestEffort(ctx, s, "ladder_plan_overdue", canceledRuns)
 	return &result, nil
 }
 

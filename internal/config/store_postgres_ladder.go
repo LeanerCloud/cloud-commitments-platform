@@ -280,29 +280,44 @@ func (s *PostgresStore) insertLadderTranchesTx(ctx context.Context, tx pgx.Tx, t
 }
 
 // cancelOverdueLadderTranchesTx marks the config's scheduled tranches that have
-// outlived LadderFireGrace as cancelled: scheduled_date <= ladderGraceCutoff(asOf),
+// outlived LadderFireGrace as canceled: scheduled_date <= ladderGraceCutoff(asOf),
 // the exact complement of the netting bound in inFlightLadderRows.
-// No executor transitions tranches yet (issue #118), so without this the
-// overdue amount grows with every run and a future due-row sweep would buy all
-// of it at once (#544). Rows already linked to an execution are left alone.
-// It runs before the new run's tranches are inserted, so those are never
-// touched. A nil configID has nothing to scope to and is a no-op.
-func cancelOverdueLadderTranchesTx(ctx context.Context, tx pgx.Tx, configID *string, asOf time.Time) error {
+// Rows already linked to an execution are left alone. It runs before the new
+// run's tranches are inserted, so those are never touched. Returns the distinct
+// run IDs whose tranches were canceled so callers can roll up those runs after
+// the transaction commits. A nil configID has nothing to scope to and is a no-op.
+func cancelOverdueLadderTranchesTx(ctx context.Context, tx pgx.Tx, configID *string, asOf time.Time) ([]string, error) {
 	if configID == nil {
-		return nil
+		return nil, nil
 	}
-	_, err := tx.Exec(ctx, `
-		UPDATE ladder_tranches
-		SET status = $1, status_reason = 'expired'
-		WHERE config_id = $2
-		  AND status = $3
-		  AND execution_id IS NULL
-		  AND scheduled_date <= $4
+	rows, err := tx.Query(ctx, `
+		WITH canceled AS (
+			UPDATE ladder_tranches
+			SET status = $1, status_reason = 'expired'
+			WHERE config_id = $2
+			  AND status = $3
+			  AND execution_id IS NULL
+			  AND scheduled_date <= $4
+			RETURNING run_id
+		)
+		SELECT DISTINCT run_id::text FROM canceled WHERE run_id IS NOT NULL ORDER BY 1
 	`, string(ladder.TrancheStatusCanceled), *configID, string(ladder.TrancheStatusScheduled), ladderGraceCutoff(asOf))
 	if err != nil {
-		return fmt.Errorf("failed to cancel overdue ladder_tranches config_id=%s: %w", *configID, err)
+		return nil, fmt.Errorf("failed to cancel overdue ladder_tranches config_id=%s: %w", *configID, err)
 	}
-	return nil
+	defer rows.Close()
+	var runIDs []string
+	for rows.Next() {
+		var runID string
+		if err := rows.Scan(&runID); err != nil {
+			return nil, fmt.Errorf("failed to scan overdue canceled run_id config_id=%s: %w", *configID, err)
+		}
+		runIDs = append(runIDs, runID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read overdue canceled run_ids config_id=%s: %w", *configID, err)
+	}
+	return runIDs, nil
 }
 
 // SaveLadderTranches inserts a batch of ladder_tranches rows within a
@@ -332,36 +347,40 @@ func (s *PostgresStore) SaveLadderRunWithTranches(ctx context.Context, run *Ladd
 		run.ID = uuid.New().String()
 	}
 	var result LadderRunDB
+	var canceledRuns []string
 	err := s.WithTx(ctx, func(tx pgx.Tx) error {
-		saved, err := s.insertLadderRunWithTranchesTx(ctx, tx, run, tranches)
+		saved, runs, err := s.insertLadderRunWithTranchesTx(ctx, tx, run, tranches)
 		if err != nil {
 			return err
 		}
 		result = *saved
+		canceledRuns = runs
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	rollUpLadderRunsBestEffort(ctx, s, "ladder_save_overdue", canceledRuns)
 	return &result, nil
 }
 
 // insertLadderRunWithTranchesTx is the shared write half of
 // SaveLadderRunWithTranches and PlanAndSaveLadderRun: run row, overdue sweep,
 // then the new tranches. run.ID must be set.
-func (s *PostgresStore) insertLadderRunWithTranchesTx(ctx context.Context, tx pgx.Tx, run *LadderRunDB, tranches []LadderTrancheDB) (*LadderRunDB, error) {
+func (s *PostgresStore) insertLadderRunWithTranchesTx(ctx context.Context, tx pgx.Tx, run *LadderRunDB, tranches []LadderTrancheDB) (*LadderRunDB, []string, error) {
 	row := tx.QueryRow(ctx, ladderRunInsertQuery, ladderRunInsertArgs(run, ladderRunPlanJSON(run))...)
 	scanned, err := scanLadderRun(row)
 	if err != nil {
-		return nil, fmt.Errorf("failed to insert ladder_run id=%s: %w", run.ID, err)
+		return nil, nil, fmt.Errorf("failed to insert ladder_run id=%s: %w", run.ID, err)
 	}
-	if err := cancelOverdueLadderTranchesTx(ctx, tx, run.ConfigID, run.StartedAt); err != nil {
-		return nil, err
+	canceledRuns, err := cancelOverdueLadderTranchesTx(ctx, tx, run.ConfigID, run.StartedAt)
+	if err != nil {
+		return nil, nil, err
 	}
 	if err := s.insertLadderTranchesTx(ctx, tx, tranches); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return &scanned, nil
+	return &scanned, canceledRuns, nil
 }
 
 // LatestLadderRunStartedAt returns the maximum started_at for the given

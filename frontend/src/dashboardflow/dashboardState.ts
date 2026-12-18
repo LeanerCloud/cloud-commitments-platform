@@ -15,4 +15,6 @@ export const dashboardState = {
   // Bumped on every upcoming request so a slower, older response cannot
   // overwrite the widget after a newer chip selection rendered (#713).
   upcomingGen: 0,
+  // Bumped per loadDashboard so a stale summary response cannot render over a newer filter (P5-5).
+  loadGen: 0,
 };

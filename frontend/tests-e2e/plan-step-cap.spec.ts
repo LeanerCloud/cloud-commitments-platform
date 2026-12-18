@@ -88,7 +88,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Save ladder', exact: true }).click();
     await expect(page.locator('#plan-modal')).toBeHidden();
     expect(writes[2]).toMatchObject({ max_step_commitment: 100.10, auto_purchase: true, enabled: true });
-    await page.getByRole('button', { name: 'Add Purchases', exact: true }).click();
+    await page.locator('[data-action="add-purchases"]').click();
     await page.locator('#add-purchases-count').fill('1');
     await page.locator('#add-purchases-form').getByRole('button', { name: 'Add Purchases', exact: true }).click();
     await expect(page.locator('#planned-purchases-list')).toContainText('Standard_D2_v3');

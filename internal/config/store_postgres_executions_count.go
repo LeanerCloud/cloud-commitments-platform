@@ -79,6 +79,7 @@ func (s *PostgresStore) ListPendingExecutionIDsForAccount(ctx context.Context, a
 // executionQuerier is the query method shared by the pool (dbConn) and a
 // pgx.Tx, so the execution read and transition helpers can run on either.
 type executionQuerier interface {
+	rowQuerier
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 

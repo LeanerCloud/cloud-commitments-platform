@@ -34,9 +34,9 @@ Commitments:
   Service: {{.Service}}{{if .AccountLabel}} | Account: {{.AccountLabel}}{{end}}{{if .Term}} | Term: {{.Term}}yr{{end}}{{if .Payment}} | Payment: {{.Payment}}{{end}}
   Upfront: ${{printf "%.2f" .UpfrontCost}} | Est. Savings: ${{printf "%.2f" .MonthlySavings}}/month
 {{end}}
-Approve: {{.DashboardURL}}/purchases/approve/{{.ExecutionID}}?token={{urlquery .ApprovalToken}}
+Approve: {{.DashboardURL}}/purchases/approve/{{.ExecutionID}}#token={{urlquery .ApprovalToken}}
 
-Cancel:  {{.DashboardURL}}/purchases/cancel/{{.ExecutionID}}?token={{urlquery .ApprovalToken}}
+Cancel:  {{.DashboardURL}}/purchases/cancel/{{.ExecutionID}}#token={{urlquery .ApprovalToken}}
 {{if .CancellationWindowNote}}
 {{.CancellationWindowNote}}
 {{else}}
@@ -151,8 +151,8 @@ const purchaseApprovalRequestHTMLTemplate = `<!DOCTYPE html>
 
 <tr><td align="center" style="padding:8px 32px 4px 32px;">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="padding-right:12px;"><a href="{{.DashboardURL}}/purchases/approve/{{.ExecutionID}}?token={{urlquery .ApprovalToken}}" style="display:inline-block;padding:12px 28px;background:#16a34a;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;">Approve this purchase</a></td>
-<td><a href="{{.DashboardURL}}/purchases/cancel/{{.ExecutionID}}?token={{urlquery .ApprovalToken}}" style="display:inline-block;padding:12px 28px;background:#ffffff;color:#dc2626;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;border:1px solid #dc2626;">Cancel this purchase</a></td>
+<td style="padding-right:12px;"><a href="{{.DashboardURL}}/purchases/approve/{{.ExecutionID}}#token={{urlquery .ApprovalToken}}" style="display:inline-block;padding:12px 28px;background:#16a34a;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;">Approve this purchase</a></td>
+<td><a href="{{.DashboardURL}}/purchases/cancel/{{.ExecutionID}}#token={{urlquery .ApprovalToken}}" style="display:inline-block;padding:12px 28px;background:#ffffff;color:#dc2626;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;border:1px solid #dc2626;">Cancel this purchase</a></td>
 </tr></table>
 </td></tr>
 

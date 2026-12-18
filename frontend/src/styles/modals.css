@@ -470,3 +470,63 @@
     font-size: var(--cudly-fs-xs);
     color: var(--cudly-text-muted); /* #888 was 3.3:1 on the offer card (issue #191) */
 }
+
+.archera-calculating-notice {
+    margin: 0.5rem 0;
+    padding: 0.5rem 0.75rem;
+    background: var(--cudly-surface-info);
+    border: 1px solid var(--cudly-info-border);
+    border-radius: 4px;
+    font-size: var(--cudly-fs-sm);
+    color: var(--cudly-text-strong);
+}
+
+.archera-comparison-filters {
+    margin: 0 0 0.75rem;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.archera-comparison-filters > summary {
+    cursor: pointer;
+    font-size: var(--cudly-fs-sm);
+    color: var(--cudly-link);
+}
+
+.archera-comparison-filters-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--cudly-border-soft);
+    border-radius: 4px;
+}
+
+.archera-comparison-filters-body label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: var(--cudly-fs-xs);
+}
+
+.archera-comparison-filters-body input[type="text"] {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.archera-payment-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    border: 1px solid var(--cudly-border-light);
+    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
+    margin: 0;
+}
+
+.archera-payment-filters label {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.25rem;
+}

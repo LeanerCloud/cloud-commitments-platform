@@ -26,7 +26,8 @@ const readoptExpiredRootQuery = `
 	          created_by_user_id, retry_execution_id, retry_attempt_n,
 	          approval_token_expires_at,
 	          executed_by_user_id, executed_at, pre_approval_skip_reason,
-	          idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at`
+	          idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+	          %s`
 
 // ReadoptExpiredRootTx re-arms one expired root inside the caller's
 // transaction, once. It is the row-level backstop: the plan gates live in the
@@ -41,7 +42,11 @@ func (s *PostgresStore) ReadoptExpiredRootTx(ctx context.Context, tx pgx.Tx, exe
 	if !ready {
 		return nil, ErrReadoptNotReady
 	}
-	records, err := queryExecutionsOn(ctx, tx, readoptExpiredRootQuery,
+	qoCol, err := s.quantityOverrideColumn(ctx, tx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check quantity_override schema: %w", err)
+	}
+	records, err := queryExecutionsOn(ctx, tx, fmt.Sprintf(readoptExpiredRootQuery, qoCol),
 		now, ReadoptMaxExpiredAge.Seconds(), requireDifferentApprover, executionID, scheduledDate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to re-arm expired execution %s: %w", executionID, err)

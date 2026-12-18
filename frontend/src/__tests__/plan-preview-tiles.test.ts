@@ -16,7 +16,7 @@ describe('planPreviewTiles', () => {
     expect(tiles.map(t => [t.label, t.value])).toEqual([
       ['Steps', '4'],
       ['First purchase', 'Dec 9, 2026'],
-      ['Last purchase', 'Dec 23, 2026'],
+      ['Last purchase', 'Dec 30, 2026'],
       ['Effective savings rate', '30.0%'],
       ['Upfront', '$67,200'],
       ['Projected break-even', 'Oct 2027'],
@@ -34,8 +34,20 @@ describe('planPreviewTiles', () => {
   test('steps that buy nothing are not counted as purchases', () => {
     const steps = okResponse.steps.map((s, i) => (i === 3 ? { ...s, no_purchase_reason: 'target_met' as const } : s));
     const r = ok({ steps });
-    expect(value(r, 'steps')).toBe('3');
-    expect(value(r, 'last-purchase')).toBe('Dec 16, 2026');
+    expect(value(r, 'steps')).toBe('3 of 4');
+    expect(value(r, 'last-purchase')).toBe('Dec 23, 2026');
+  });
+
+  test('when no step buys, the tile says 0 of N and shows no purchase dates', () => {
+    const steps = okResponse.steps.map(s => ({ ...s, no_purchase_reason: 'stalled_after_failure' as const }));
+    const r = ok({ steps });
+    expect(value(r, 'steps')).toBe('0 of 4');
+    expect(value(r, 'first-purchase')).toBe('-');
+    expect(value(r, 'last-purchase')).toBe('-');
+  });
+
+  test('the steps tile is a plain count when every step buys, so it never reads as "4 of 4"', () => {
+    expect(value(ok(), 'steps')).toBe('4');
   });
 
   test('the upfront tile uses the response currency symbol', () => {

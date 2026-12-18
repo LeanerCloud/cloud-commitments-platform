@@ -26,13 +26,13 @@ func TestExecutePurchase_SanityCapCoversRecurringCost(t *testing.T) {
 		storedUp   float64
 		wantRefuse bool
 	}{
-		{"count 3000 on a 3-count no-upfront rec exceeds the cap", "USD", 300, 0, true},
-		{"just under the cap passes", "USD", 250, 0, false},
-		{"upfront plus recurring crossing the cap is refused", "USD", 250, 1200, true},
-		{"exactly the cap passes", "USD", 250, 1000, false},
-		{"one cent over the cap is refused", "USD", 250, 1000.00001, true},
-		{"an unset currency counts in full and is refused", "", 300, 0, true},
-		{"a non-USD recurring leg keeps the upfront leg only", "JPY", 300, 0, false},
+		{"count 3000 on a 3000-count no-upfront rec exceeds the cap", "USD", 300_000, 0, true},
+		{"just under the cap passes", "USD", 250_000, 0, false},
+		{"upfront plus recurring crossing the cap is refused", "USD", 250_000, 1_200_000, true},
+		{"exactly the cap passes", "USD", 250_000, 1_000_000, false},
+		{"one cent over the cap is refused", "USD", 250_000, 1_000_000.01, true},
+		{"an unset currency counts in full and is refused", "", 300_000, 0, true},
+		{"a non-USD recurring leg keeps the upfront leg only", "JPY", 300_000, 0, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,8 +45,8 @@ func TestExecutePurchase_SanityCapCoversRecurringCost(t *testing.T) {
 			mockStore.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{}, nil).Maybe()
 			mockStore.On("GetPendingExecutions", ctx).Return([]config.PurchaseExecution{}, nil).Maybe()
 			expectStoredRecs(mockStore, config.RecommendationRecord{
-				Provider: "aws", Service: "ec2", ResourceType: "m5.large", Count: 3, Term: 3,
-				Payment: "no-upfront", CommitmentCurrency: tc.currency, UpfrontCost: tc.storedUp, MonthlyCost: monthly(tc.storedMo), Savings: 20,
+				Provider: "aws", Service: "ec2", ResourceType: "m5.large", Count: 3000, Term: 3,
+				Payment: "no-upfront", CommitmentCurrency: tc.currency, UpfrontCost: tc.storedUp, MonthlyCost: monthly(tc.storedMo), Savings: 20_000,
 			})
 
 			h := &Handler{config: mockStore, auth: mockAuth}

@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Docker and Docker Compose
-- Go 1.26.11+
+- Go 1.26.12+
 - Node.js and npm (for frontend development)
 - Make (optional, for convenience commands)
 
@@ -489,3 +489,31 @@ GO-2026-5932 (golang.org/x/crypto/openpgp, the module pinned at `golang.org/x/cr
 Do not try a dependency bump to clear it, and do not add it to the govulncheck ignore list without an owner decision.
 
 Re-check this note when x/crypto ships an openpgp fix or the advisory is withdrawn.
+
+---
+
+## Archera Insurance Integration
+
+The Archera integration is read-only and disabled by default. All three environment variables must be set before `GET /api/insurance/status` reports `configured: true` or outbound requests are enabled:
+
+- `ARCHERA_ORG_ID`: Archera organization UUID.
+- `ARCHERA_PLAN_ID`: Archera commitment plan UUID.
+- `ARCHERA_API_KEY_SECRET`: secret reference resolved lazily by the configured secret provider on the first explicit request (never logged or returned in API errors).
+
+### Local Testing and Fixture Verification
+
+All unit and API composition tests run offline with synthetic transports and golden fixtures:
+
+```bash
+# Shared DTO mapping, golden JSON parity, and provider config tests
+go test -v ./internal/archera/...
+
+# API route, query filter validation, error sanitization, and is_calculating tests
+go test -v ./internal/api -run TestInsurance
+```
+
+If an intentional DTO schema change updates `internal/archera/testdata/comparison.golden.json`, regenerate the golden file with `ARCHERA_WRITE_GOLDEN=1 go test ./internal/archera -run TestBuildComparison_GoldenJSON` and verify both Go and frontend golden tests (`frontend/src/__tests__/archera-comparison*.test.ts`).
+
+### Plan Calculation State (`is_calculating`)
+
+`GET /api/insurance/comparison` fetches both `Comparison()` and `Plan()` from `pkg/insurance` and builds the response via `BuildComparisonWithPlan`. When `is_calculating` is `true`, Archera is still recomputing the plan; the API surfaces `is_calculating: true` in `ArcheraComparison` and the UI displays a non-final state banner so users do not treat figures as final until recomputation finishes.

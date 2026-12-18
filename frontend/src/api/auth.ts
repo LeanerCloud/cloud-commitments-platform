@@ -327,8 +327,16 @@ const VALID_RESET_TOKEN_FLOW_SET:  ReadonlySet<ResetTokenStatus['flow']>  = new 
  */
 export async function getResetTokenStatus(token: string): Promise<ResetTokenStatus> {
   const API_BASE = getApiBase();
-  const url = `${API_BASE}/auth/reset-password/status?token=${encodeURIComponent(token)}`;
-  const response = await fetch(url, { method: 'GET' });
+  const body = JSON.stringify({ token });
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  await addContentHashHeader(headers, body);
+
+  const response = await fetch(`${API_BASE}/auth/reset-password/status`, {
+    method: 'POST',
+    headers,
+    credentials: 'same-origin',
+    body
+  });
   if (!response.ok) {
     throw new Error(`reset-password status check failed: ${response.status}`);
   }

@@ -399,4 +399,21 @@ describe('Savings History Module', () => {
       expect(console.error).toHaveBeenCalledWith('Canvas element not found: savings-history-chart');
     });
   });
+
+  test('an older response resolving last does not render over the newer filter (P5-5)', async () => {
+    let resolveOld!: (v: unknown) => void;
+    (getSavingsAnalytics as jest.Mock)
+      .mockImplementationOnce(() => new Promise(r => { resolveOld = r; }))
+      .mockResolvedValueOnce({ data_points: [] });
+    const first = loadSavingsHistory();
+    await loadSavingsHistory();
+    const emptyEl = document.getElementById('savings-history-empty') as HTMLElement;
+    expect(emptyEl.classList.contains('hidden')).toBe(false);
+    resolveOld({
+      data_points: [{ timestamp: '2026-01-01T00:00:00Z', total_savings: 1, total_upfront_spent: 0, purchases_count: 1 }],
+      summary: { total_savings: 1, total_upfront_spent: 0, total_purchases: 1, average_savings_per_hour: 1, peak_savings: 1 },
+    });
+    await first;
+    expect(emptyEl.classList.contains('hidden')).toBe(false);
+  });
 });

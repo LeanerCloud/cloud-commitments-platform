@@ -54,6 +54,15 @@ func storeWith(mock pgxmock.PgxPoolIface) *PostgresStore {
 	return &PostgresStore{db: mock}
 }
 
+// storeWithQuantityOverride returns storeWith latched at migration 000180 so
+// execution pgxmock tests that do not exercise the schema gate skip the
+// schema_migrations lookup.
+func storeWithQuantityOverride(mock pgxmock.PgxPoolIface) *PostgresStore {
+	s := storeWith(mock)
+	s.cleanVersion.Store(quantityOverrideMigrationVersion)
+	return s
+}
+
 func f64Ptr(f float64) *float64 { return &f }
 
 // ─── GetGlobalConfig ──────────────────────────────────────────────────────────
@@ -756,7 +765,7 @@ func TestPGXMock_DeletePurchasePlan_NotFound(t *testing.T) {
 func TestPGXMock_GetExecutionByID_Success(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 	ctx := context.Background()
 
 	recsJSON, _ := json.Marshal([]RecommendationRecord{})
@@ -771,7 +780,7 @@ func TestPGXMock_GetExecutionByID_Success(t *testing.T) {
 		"executed_by_user_id", "executed_at", "pre_approval_skip_reason",
 		"idempotency_key",
 		"scheduled_execution_at",
-		"no_submission", "created_by_system", "first_dispatch_at",
+		"no_submission", "created_by_system", "first_dispatch_at", "quantity_override",
 	}
 	rows := pgxmock.NewRows(cols).AddRow(
 		"plan-1", "exec-1", "pending", 1, now,
@@ -781,9 +790,9 @@ func TestPGXMock_GetExecutionByID_Success(t *testing.T) {
 		nil, nil, 0,
 		sql.NullTime{},
 		nil, sql.NullTime{}, nil,
-		nil,               // idempotency_key (NULL: legacy-row scan path, migration 000066)
-		sql.NullTime{},    // scheduled_execution_at (NULL: not on the pre-fire delay path)
-		false, false, nil, // no_submission, created_by_system, first_dispatch_at
+		nil,                    // idempotency_key (NULL: legacy-row scan path, migration 000066)
+		sql.NullTime{},         // scheduled_execution_at (NULL: not on the pre-fire delay path)
+		false, false, nil, nil, // no_submission, created_by_system, first_dispatch_at, quantity_override
 	)
 	mock.ExpectQuery("SELECT").WithArgs(pgxmock.AnyArg()).WillReturnRows(rows)
 
@@ -808,7 +817,7 @@ func TestPGXMock_GetExecutionByID_Success(t *testing.T) {
 func TestPGXMock_GetExecutionByID_WithTimestamps(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 	ctx := context.Background()
 
 	recsJSON, _ := json.Marshal([]RecommendationRecord{})
@@ -824,7 +833,7 @@ func TestPGXMock_GetExecutionByID_WithTimestamps(t *testing.T) {
 		"executed_by_user_id", "executed_at", "pre_approval_skip_reason",
 		"idempotency_key",
 		"scheduled_execution_at",
-		"no_submission", "created_by_system", "first_dispatch_at",
+		"no_submission", "created_by_system", "first_dispatch_at", "quantity_override",
 	}
 	successorID := "exec-3"
 	rows := pgxmock.NewRows(cols).AddRow(
@@ -838,9 +847,9 @@ func TestPGXMock_GetExecutionByID_WithTimestamps(t *testing.T) {
 		nil, &successorID, 2,
 		sql.NullTime{},
 		nil, sql.NullTime{}, nil,
-		"idem-key-exec-2", // idempotency_key non-NULL: exercises the scan path
-		sql.NullTime{},    // scheduled_execution_at (NULL: not on the pre-fire delay path)
-		false, false, nil, // no_submission, created_by_system, first_dispatch_at
+		"idem-key-exec-2",      // idempotency_key non-NULL: exercises the scan path
+		sql.NullTime{},         // scheduled_execution_at (NULL: not on the pre-fire delay path)
+		false, false, nil, nil, // no_submission, created_by_system, first_dispatch_at, quantity_override
 	)
 	mock.ExpectQuery("SELECT").WithArgs(pgxmock.AnyArg()).WillReturnRows(rows)
 
@@ -879,7 +888,7 @@ func TestPGXMock_GetExecutionByID_WithTimestamps(t *testing.T) {
 func TestPGXMock_GetPlannedExecutions_ProjectsAllScanColumns(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 	ctx := context.Background()
 
 	recsJSON, _ := json.Marshal([]RecommendationRecord{})
@@ -893,7 +902,7 @@ func TestPGXMock_GetPlannedExecutions_ProjectsAllScanColumns(t *testing.T) {
 		"approval_token_expires_at",
 		"executed_by_user_id", "executed_at", "pre_approval_skip_reason",
 		"idempotency_key", "scheduled_execution_at",
-		"no_submission", "created_by_system", "first_dispatch_at",
+		"no_submission", "created_by_system", "first_dispatch_at", "quantity_override",
 	}
 	schedAt := now.Add(2 * time.Hour)
 	rows := pgxmock.NewRows(cols).AddRow(
@@ -905,8 +914,8 @@ func TestPGXMock_GetPlannedExecutions_ProjectsAllScanColumns(t *testing.T) {
 		sql.NullTime{},
 		nil, sql.NullTime{}, nil,
 		"idem-key-planned",
-		sql.NullTime{},    // scheduled_execution_at (NULL: not on the pre-fire delay path)
-		false, false, nil, // no_submission, created_by_system, first_dispatch_at
+		sql.NullTime{},         // scheduled_execution_at (NULL: not on the pre-fire delay path)
+		false, false, nil, nil, // no_submission, created_by_system, first_dispatch_at, quantity_override
 	).AddRow(
 		"plan-1", "exec-2", "pending", 1, now,
 		sql.NullTime{}, "tok-456", recsJSON,
@@ -917,7 +926,7 @@ func TestPGXMock_GetPlannedExecutions_ProjectsAllScanColumns(t *testing.T) {
 		nil, sql.NullTime{}, nil,
 		"idem-key-delayed",
 		sql.NullTime{Time: schedAt, Valid: true}, // scheduled_execution_at populated (pre-fire delay path)
-		false, false, nil,                        // no_submission, created_by_system, first_dispatch_at
+		false, false, nil, nil,                   // no_submission, created_by_system, first_dispatch_at, quantity_override
 	)
 	// Regexp matcher: only matches if the issued SELECT projects both
 	// idempotency_key and scheduled_execution_at. The alternation forces both
@@ -953,7 +962,7 @@ func TestPGXMock_GetPlannedExecutions_ProjectsAllScanColumns(t *testing.T) {
 func TestPGXMock_GetExecutionByID_ProjectsCanceledBy(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 	ctx := context.Background()
 
 	recsJSON, _ := json.Marshal([]RecommendationRecord{})
@@ -968,7 +977,7 @@ func TestPGXMock_GetExecutionByID_ProjectsCanceledBy(t *testing.T) {
 		"executed_by_user_id", "executed_at", "pre_approval_skip_reason",
 		"idempotency_key",
 		"scheduled_execution_at",
-		"no_submission", "created_by_system", "first_dispatch_at",
+		"no_submission", "created_by_system", "first_dispatch_at", "quantity_override",
 	}
 	// The row shape the atomic-cancel paths produce: the actor lives in
 	// canceled_by, which scans into PurchaseExecution.CancelledBy.
@@ -982,7 +991,7 @@ func TestPGXMock_GetExecutionByID_ProjectsCanceledBy(t *testing.T) {
 		nil, sql.NullTime{}, nil,
 		nil,
 		sql.NullTime{},
-		false, false, nil,
+		false, false, nil, nil,
 	)
 	mock.ExpectQuery(`approved_by, canceled_by, capacity_percent`).
 		WithArgs(pgxmock.AnyArg()).
@@ -2969,7 +2978,7 @@ func TestPGXMock_ListPendingExecutionIDsForAccount_Empty(t *testing.T) {
 func TestPGXMock_GetPlannedExecutions_UsesASCOrdering(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 	ctx := context.Background()
 
 	now := time.Now().Truncate(time.Second)
@@ -3020,7 +3029,7 @@ func TestPGXMock_GetPlannedExecutions_LimitClamping(t *testing.T) {
 	t.Parallel()
 	t.Run("negative falls back to DefaultListLimit", func(t *testing.T) {
 		mock := newMock(t)
-		store := storeWith(mock)
+		store := storeWithQuantityOverride(mock)
 		ctx := context.Background()
 
 		rows := pgxmock.NewRows(stuckExecCols())
@@ -3034,7 +3043,7 @@ func TestPGXMock_GetPlannedExecutions_LimitClamping(t *testing.T) {
 	})
 	t.Run("over-max clamped to MaxListLimit", func(t *testing.T) {
 		mock := newMock(t)
-		store := storeWith(mock)
+		store := storeWithQuantityOverride(mock)
 		ctx := context.Background()
 
 		rows := pgxmock.NewRows(stuckExecCols())
@@ -3063,9 +3072,9 @@ func stuckExecRow(execID, status string, scheduled time.Time) []any {
 		nil, nil, 0,
 		sql.NullTime{},
 		nil, sql.NullTime{}, nil,
-		nil,               // idempotency_key (NULL: legacy-row scan path, migration 000066)
-		sql.NullTime{},    // scheduled_execution_at (NULL: not on the pre-fire delay path)
-		false, false, nil, // no_submission, created_by_system, first_dispatch_at
+		nil,                    // idempotency_key (NULL: legacy-row scan path, migration 000066)
+		sql.NullTime{},         // scheduled_execution_at (NULL: not on the pre-fire delay path)
+		false, false, nil, nil, // no_submission, created_by_system, first_dispatch_at, quantity_override
 	}
 }
 
@@ -3080,14 +3089,14 @@ func stuckExecCols() []string {
 		"executed_by_user_id", "executed_at", "pre_approval_skip_reason",
 		"idempotency_key",
 		"scheduled_execution_at",
-		"no_submission", "created_by_system", "first_dispatch_at",
+		"no_submission", "created_by_system", "first_dispatch_at", "quantity_override",
 	}
 }
 
 func TestPGXMock_ListStuckExecutions_ReturnsMultiple(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 	ctx := context.Background()
 
 	now := time.Now().Truncate(time.Second)
@@ -3269,7 +3278,7 @@ func errNoRows() error {
 func TestPGXMock_TransitionExecutionStatus_ProbeHardErrorNotMappedToNotFound(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 	ctx := context.Background()
 
 	execCols := []string{
@@ -3315,7 +3324,7 @@ func TestPGXMock_TransitionExecutionStatus_ProbeHardErrorNotMappedToNotFound(t *
 func TestPGXMock_GetExecutionByPlanAndDate_NotFoundWrapsErrNotFound(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 	ctx := context.Background()
 
 	scheduledDate := time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC)
@@ -3729,7 +3738,7 @@ func TestPGXMock_CountExecutionsByPlanAndStatus_QueryError(t *testing.T) {
 func TestPGXMock_GetExecutionsByStatuses_ExcludesCleanCompleted(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 
 	mock.ExpectQuery(`(?s)FROM purchase_executions\s+WHERE status = ANY\(\$1\)\s+AND NOT \(status = 'completed' AND COALESCE\(error, ''\) = ''\)\s+ORDER BY .*LIMIT \$2`).
 		WithArgs(pgxmock.AnyArg(), pgxmock.AnyArg()).
@@ -3890,7 +3899,7 @@ func TestPGXMock_UpdateGlobalConfigAtomic_PreservesAutoPurchaseStamps(t *testing
 func TestPGXMock_GetExecutionsByStatuses_FuturePendingStepsSortLast(t *testing.T) {
 	t.Parallel()
 	mock := newMock(t)
-	store := storeWith(mock)
+	store := storeWithQuantityOverride(mock)
 
 	mock.ExpectQuery(`(?s)ORDER BY \(status = 'pending' AND scheduled_date > now\(\)\) ASC,\s+`+
 		`CASE WHEN status = 'pending' AND scheduled_date > now\(\) THEN scheduled_date END ASC,\s+`+

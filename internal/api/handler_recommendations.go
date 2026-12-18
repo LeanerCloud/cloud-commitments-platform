@@ -139,7 +139,7 @@ func (h *Handler) listRecommendations(ctx context.Context, req *events.LambdaFun
 		return nil, err
 	}
 
-	return buildRecommendationsResponse(recommendations), nil
+	return buildRecommendationsResponse(recommendations, recommendationsFilterNarrowsPools(&filter)), nil
 }
 
 // filterRecommendationsByAllowedAccounts filters recommendations to only include
@@ -227,19 +227,20 @@ func (h *Handler) filterRecommendationsByEnabledProviders(ctx context.Context, r
 // buildRecommendationsResponse calculates summary statistics and collects
 // unique regions from a set of recommendations, returning all of them as rows
 // (the legacy unpaginated shape).
-func buildRecommendationsResponse(recommendations []config.RecommendationRecord) *RecommendationsResponse {
-	return summarizeRecommendations(recommendations, recommendations)
+func buildRecommendationsResponse(recommendations []config.RecommendationRecord, filteredScope bool) *RecommendationsResponse {
+	return summarizeRecommendations(recommendations, recommendations, filteredScope)
 }
 
 // summarizeRecommendations computes the summary and region list over all (the
 // full filtered set) and returns rows as the response body. rows is either all
 // itself or one page of it (issue #723), so the totals never shrink to the
 // page.
-func summarizeRecommendations(all, rows []config.RecommendationRecord) *RecommendationsResponse {
+func summarizeRecommendations(all, rows []config.RecommendationRecord, filteredScope bool) *RecommendationsResponse {
 	var summary recommendationsSummary
 	for i := range all {
 		summary.add(&all[i])
 	}
+	stampNetSavings(all, rows, filteredScope)
 	for i := range rows {
 		// Surface the compute size (VCPU / MemoryGB) at the top level so
 		// the frontend Capacity column can render it without parsing the
@@ -264,7 +265,8 @@ type recommendationsSummary struct {
 	totalSavings float64
 	totalUpfront float64
 	// totalAmortized plus totalSavings is the gross savings a payback divides by.
-	totalAmortized float64
+	totalAmortized    float64
+	paybackUnverified bool
 }
 
 func (s *recommendationsSummary) add(rec *config.RecommendationRecord) {
@@ -272,6 +274,9 @@ func (s *recommendationsSummary) add(rec *config.RecommendationRecord) {
 	s.totalSavings += rec.Savings
 	s.totalUpfront += rec.UpfrontCost
 	s.totalAmortized += rec.AmortizedUpfrontMonthly()
+	if rec.HasUnverifiedPayback() {
+		s.paybackUnverified = true
+	}
 	if rec.Region == "" {
 		return
 	}
@@ -293,6 +298,11 @@ func (s *recommendationsSummary) response(rows []config.RecommendationRecord) *R
 	if gross := s.totalSavings + s.totalAmortized; gross > 0 {
 		avgPayback = s.totalUpfront / gross
 	}
+	unverified := avgPayback > 0 && s.paybackUnverified
+	var paybackNote string
+	if unverified {
+		paybackNote = config.PaybackUnverifiedNote
+	}
 
 	return &RecommendationsResponse{
 		Recommendations: rows,
@@ -301,6 +311,8 @@ func (s *recommendationsSummary) response(rows []config.RecommendationRecord) *R
 			TotalMonthlySavings: s.totalSavings,
 			TotalUpfrontCost:    s.totalUpfront,
 			AvgPaybackMonths:    avgPayback,
+			PaybackUnverified:   unverified,
+			PaybackNote:         paybackNote,
 		},
 		Regions: regions,
 	}

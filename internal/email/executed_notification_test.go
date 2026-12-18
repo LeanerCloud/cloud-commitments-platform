@@ -64,8 +64,9 @@ func TestRenderPurchaseExecutedNotificationEmail_RevokeURLPresent(t *testing.T) 
 	require.NoError(t, err)
 
 	// The one-click revoke route is rendered with the execution ID and the
-	// url-escaped token.
-	assert.Contains(t, body, "/purchases/revoke/exec-12345?token=")
+	// url-escaped token in the URL fragment.
+	assert.Contains(t, body, "/purchases/revoke/exec-12345#token=")
+	assert.NotContains(t, body, "?token=")
 	// The link is the SPA deep link (session-authenticated), never the raw
 	// API route a logged-out recipient would 401 on (issue #1102 item 4).
 	assert.NotContains(t, body, "/api/purchases/revoke/")
@@ -73,7 +74,7 @@ func TestRenderPurchaseExecutedNotificationEmail_RevokeURLPresent(t *testing.T) 
 	assert.Contains(t, body, "%2F", "'/' must be percent-encoded")
 	assert.Contains(t, body, "%2B", "'+' must be percent-encoded")
 	assert.Contains(t, body, "%3D", "'=' must be percent-encoded")
-	assert.Contains(t, body, "?token="+textToken+"\n", "plain-text revoke link must be the working URL, without HTML entities")
+	assert.Contains(t, body, "#token="+textToken+"\n", "plain-text revoke link must be the working URL, without HTML entities")
 	assert.NotContains(t, body, "&#43;")
 	// ...and the raw token never leaks verbatim into the URL.
 	assert.NotContains(t, body, rawTokenFragment)
@@ -91,8 +92,9 @@ func TestRenderPurchaseExecutedNotificationEmailHTML_RevokeURLPresent(t *testing
 	body, err := RenderPurchaseExecutedNotificationEmailHTML(data)
 	require.NoError(t, err)
 
-	// HTML half renders the revoke CTA anchor with the escaped token.
-	assert.Contains(t, body, "/purchases/revoke/exec-12345?token="+escapedToken)
+	// HTML half renders the revoke CTA anchor with the escaped token in the fragment.
+	assert.Contains(t, body, "/purchases/revoke/exec-12345#token="+escapedToken)
+	assert.NotContains(t, body, "?token=")
 	assert.Contains(t, body, "Revoke this purchase")
 	assert.NotContains(t, body, "/api/purchases/revoke/")
 	assert.Contains(t, body, "%2F")

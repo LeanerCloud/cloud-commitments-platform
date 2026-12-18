@@ -47,13 +47,6 @@ export const ARCHERA_PAGE_A_PATH = '/archera-insurance';
 export const ARCHERA_PAGE_B_PATH = '/archera-insurance/how-it-works';
 
 /**
- * Module-scoped reference to the element that was focused when the page
- * overlay was last opened. Restored on close so keyboard users return to
- * their original position. (The offer modal gets this from openModal.)
- */
-let _previouslyFocused: HTMLElement | null = null;
-
-/**
  * Open the Archera Insurance offer modal. Shown after a successful
  * purchase-approval submission, never blocking the
  * action itself. The modal carries two equal-weight choices:
@@ -190,56 +183,82 @@ export function closeArcheraOfferModal(): void {
   closeModal(container);
 }
 
+const ARCHERA_PAGE_TITLE = 'CUDly — Archera Insurance';
+let titleBeforePage: string | null = null;
+
+function setPageTitle(): void {
+  if (document.title === ARCHERA_PAGE_TITLE) return;
+  titleBeforePage = document.title;
+  document.title = ARCHERA_PAGE_TITLE;
+}
+
 /**
  * Open the Archera education overlay.
  * Idempotent: calling twice replaces the content rather than stacking layers.
+ * Focus trap, Escape and focus return come from the shared openModal.
  */
 export function openArcheraPage(): void {
   const container = document.getElementById('archera-page-container');
   if (!container) return;
 
-  // Capture the currently focused element only when the overlay is
-  // transitioning from hidden to visible, so re-renders while open don't
-  // overwrite the original opener's focus reference. closeArcheraPage
-  // restores it and resets the variable.
-  const isCurrentlyHidden = container.classList.contains('hidden');
-  if (isCurrentlyHidden) {
-    _previouslyFocused = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-  }
+  const wasHidden = container.classList.contains('hidden');
 
   // Clear existing content via DOM methods (no innerHTML to avoid XSS lint).
-  while (container.firstChild) container.removeChild(container.firstChild);
-  container.classList.remove('hidden');
+  clearPageContent();
 
   const inner = document.createElement('div');
   inner.className = 'archera-page-inner';
   buildArcheraPage(inner);
   container.appendChild(inner);
 
-  // Focus the back button for keyboard users.
-  const closeBtn = container.querySelector<HTMLElement>('.archera-page-back');
-  closeBtn?.focus();
+  const backBtn = container.querySelector<HTMLElement>('.archera-page-back') ?? undefined;
+  if (wasHidden) {
+    setPageTitle();
+    openModal(container, { initialFocus: backBtn, onClose: onPageClosed });
+  } else {
+    backBtn?.focus();
+  }
+}
+
+function clearPageContent(): void {
+  const container = document.getElementById('archera-page-container');
+  while (container?.firstChild) container.removeChild(container.firstChild);
+}
+
+/**
+ * Move focus back into the overlay if it is open but focus is elsewhere. A
+ * deep-link opens the overlay while the shell is still hidden (auth-pending),
+ * where the initial focus() is a no-op; init calls this once the shell shows.
+ */
+export function focusArcheraPageIfOpen(): void {
+  const container = document.getElementById('archera-page-container');
+  if (!container || container.classList.contains('hidden')) return;
+  // Deep-link routing underneath the overlay sets the tab's title after the overlay opened.
+  setPageTitle();
+  if (container.contains(document.activeElement)) return;
+  container.querySelector<HTMLElement>('.archera-page-back')?.focus();
+}
+
+function onPageClosed(): void {
+  clearPageContent();
+  if (titleBeforePage !== null) document.title = titleBeforePage;
+  titleBeforePage = null;
+  // Opened by an /archera-insurance deep-link: once dismissed, the URL must
+  // describe the page underneath so a reload does not reopen the overlay.
+  if (isArcheraPath(window.location.pathname)) {
+    window.history.replaceState(
+      window.history.state,
+      '',
+      '/home' + window.location.search + window.location.hash,
+    );
+  }
 }
 
 /** Close the education overlay and clear its content. */
 export function closeArcheraPage(): void {
   const container = document.getElementById('archera-page-container');
   if (!container) return;
-  container.classList.add('hidden');
-  while (container.firstChild) container.removeChild(container.firstChild);
-
-  // Restore focus to the element that was active before the overlay opened,
-  // provided it is still in the document and is focusable.
-  if (
-    _previouslyFocused !== null &&
-    document.contains(_previouslyFocused) &&
-    typeof _previouslyFocused.focus === 'function'
-  ) {
-    _previouslyFocused.focus();
-  }
-  _previouslyFocused = null;
+  closeModal(container);
 }
 
 /**
@@ -258,16 +277,18 @@ export function closeArcheraPage(): void {
  * source of truth for the URLs used in email templates (ArcheraEducationURL).
  */
 export function handleArcheraDeeplink(): boolean {
-  const path = window.location.pathname.replace(/\/+$/, '');
-  if (
+  if (!isArcheraPath(window.location.pathname)) return false;
+  openArcheraPage();
+  return true;
+}
+
+function isArcheraPath(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '');
+  return (
     path === ARCHERA_PAGE_A_PATH ||
     path === ARCHERA_PAGE_B_PATH ||
     path.startsWith(ARCHERA_PAGE_A_PATH + '/')
-  ) {
-    openArcheraPage();
-    return true;
-  }
-  return false;
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -278,6 +299,7 @@ function buildArcheraPage(root: HTMLElement): void {
   root.appendChild(buildBackButton());
 
   const h1 = document.createElement('h1');
+  h1.id = 'archera-page-title';
   h1.textContent = 'Archera Insurance';
   root.appendChild(h1);
 

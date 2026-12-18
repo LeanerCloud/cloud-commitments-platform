@@ -62,7 +62,7 @@ func (h *Handler) createPlannedPurchases(ctx context.Context, httpReq *events.La
 		if errors.Is(err, errNotFound) {
 			return nil, err
 		}
-		return nil, mapCreatePlanStorageError(err, "plan not found", "failed to schedule purchases", "createPlannedPurchases: transaction failed: %v", err)
+		return nil, mapCreatePlanStorageError(err, "ladder not found", "failed to schedule purchases", "createPlannedPurchases: transaction failed: %v", err)
 	}
 	return &CreatePlannedPurchasesResponse{Created: created}, nil
 }
@@ -82,10 +82,10 @@ func (h *Handler) createPlannedPurchasesTx(ctx context.Context, tx pgx.Tx, planI
 	plan, err := h.config.LockPurchasePlanTx(ctx, tx, planID)
 	if err != nil {
 		logging.Errorf("createPlannedPurchases: LockPurchasePlanTx failed (plan=%s): %v", planID, err)
-		return 0, NewClientError(503, "could not lock the plan for scheduling; try again")
+		return 0, NewClientError(503, "could not lock the ladder for scheduling; try again")
 	}
 	if plan == nil {
-		return 0, NewClientError(404, "plan not found")
+		return 0, NewClientError(404, "ladder not found")
 	}
 	if err := h.requirePlanMutationAccess(ctx, session, planID); err != nil {
 		return 0, err
@@ -113,7 +113,7 @@ func (h *Handler) createPlannedPurchasesTx(ctx context.Context, tx pgx.Tx, planI
 
 func (h *Handler) validatePurchaseScheduling(ctx context.Context, plan *config.PurchasePlan, count int, startDate time.Time) error {
 	if !plan.Enabled {
-		return NewClientError(409, "plan must be enabled before purchases can be scheduled")
+		return NewClientError(409, "ladder must be enabled before purchases can be scheduled")
 	}
 	if err := validateScheduledRamp(plan, count); err != nil {
 		return err
@@ -123,7 +123,7 @@ func (h *Handler) validatePurchaseScheduling(ctx context.Context, plan *config.P
 		return err
 	}
 	if len(accounts) == 0 {
-		return NewClientError(409, "plan must have target accounts before purchases can be scheduled")
+		return NewClientError(409, "ladder must have target accounts before purchases can be scheduled")
 	}
 	if plan.AutoPurchase {
 		if err := h.requireAutomaticScheduling(ctx, plan); err != nil {
@@ -176,7 +176,7 @@ func (h *Handler) clock() time.Time {
 
 func validateScheduledRamp(plan *config.PurchasePlan, count int) error {
 	if err := plan.Validate(); err != nil {
-		return NewClientError(409, fmt.Sprintf("plan cannot be scheduled: %v", err))
+		return NewClientError(409, fmt.Sprintf("ladder cannot be scheduled: %v", err))
 	}
 	if err := planstep.Precheck(plan); err != nil {
 		return NewClientError(409, err.Error())
@@ -186,7 +186,7 @@ func validateScheduledRamp(plan *config.PurchasePlan, count int) error {
 	}
 	ramp := plan.RampSchedule
 	if count > ramp.TotalSteps-ramp.CurrentStep || (ramp.Type == "immediate" && ramp.TotalSteps != 1) {
-		return NewClientError(409, "count exceeds the plan's remaining ramp steps")
+		return NewClientError(409, "count exceeds the ladder's remaining ramp steps")
 	}
 	if ramp.Type != "immediate" && ramp.StepIntervalDays <= 0 {
 		return NewClientError(409, "step interval must be positive for scheduled ramp purchases")
@@ -196,7 +196,7 @@ func validateScheduledRamp(plan *config.PurchasePlan, count int) error {
 
 func (h *Handler) requireAutomaticScheduling(ctx context.Context, plan *config.PurchasePlan) error {
 	if plan.MaxStepCommitment == nil {
-		return NewClientError(409, "automatic plans require max_step_commitment")
+		return NewClientError(409, "automatic ladders require max_step_commitment")
 	}
 	global, err := h.config.GetGlobalConfig(ctx)
 	if err != nil {
@@ -235,7 +235,7 @@ func (h *Handler) refuseOccupiedRampSteps(ctx context.Context, tx pgx.Tx, plan *
 		return nil
 	}
 	return NewClientError(409, fmt.Sprintf(
-		"ramp step(s) %s of this plan already have purchase executions that bought or are still in flight; "+
+		"ramp step(s) %s of this ladder already have purchase executions that bought or are still in flight; "+
 			"finish or cancel those instead of scheduling the same step again",
 		formatRampSteps(occupied)))
 }
@@ -283,11 +283,11 @@ func (h *Handler) getPlanForPurchaseCreation(ctx context.Context, planID string)
 	plan, err := h.config.GetPurchasePlan(ctx, planID)
 	if err != nil {
 		return nil, mapCreatePlanStorageError(err,
-			"plan not found", "failed to load plan",
+			"ladder not found", "failed to load ladder",
 			"getPlanForPurchaseCreation: GetPurchasePlan failed")
 	}
 	if plan == nil {
-		return nil, NewClientError(404, fmt.Sprintf("plan not found: %s", planID))
+		return nil, NewClientError(404, fmt.Sprintf("ladder not found: %s", planID))
 	}
 	return plan, nil
 }
@@ -338,7 +338,7 @@ func (h *Handler) createPurchaseExecutionsTx(ctx context.Context, tx pgx.Tx, pla
 // inside the caller's transaction so it commits atomically with the
 // SavePurchaseExecutionTx writes from createPurchaseExecutionsTx.
 func (h *Handler) updatePlanNextExecutionDateTx(ctx context.Context, tx pgx.Tx, plan *config.PurchasePlan, startDate time.Time) error {
-	plan.RampSchedule.StartDate = startDate.AddDate(0, 0, -plan.RampSchedule.CurrentStep*plan.RampSchedule.StepIntervalDays)
+	plan.RampSchedule.StartDate = startDate.AddDate(0, 0, -(plan.RampSchedule.CurrentStep+1)*plan.RampSchedule.StepIntervalDays)
 	plan.NextExecutionDate = &startDate
 	if err := h.config.UpdatePurchasePlanTx(ctx, tx, plan); err != nil {
 		return fmt.Errorf("failed to update plan: %w", err)

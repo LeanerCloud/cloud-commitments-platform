@@ -249,7 +249,22 @@ func summarizeRecommendationsWithCoverage( //nolint:gocritic // unnamedResult: r
 	// (frontend/src/recommendations.ts cellKey / groupRecsByCell, and the
 	// dashboard.ts:139-142 comment about "~6x inflation of summing every
 	// variant"); this reducer is the backend equivalent.
-	representatives := bestVariantPerCell(recs, coverageByKey)
+	// Savings Plan recs net the EC2 reservations' covered usage out, both
+	// scaled by their coverage weights, so the headline matches the tiles'
+	// net figure at the configured coverage. A plan rec with no net figure
+	// (a reason is set) stays gross-scaled. All-or-none is global, like the
+	// tile (frontend headline.ts): any reason among the recs keeps the whole
+	// summary gross-scaled, so it never mixes net and gross cells.
+	nets := netRecommendationsWeighted(recs, false, func(r *config.RecommendationRecord) float64 {
+		return coverageWeight(r, coverageByKey)
+	})
+	for i := range nets {
+		if nets[i].Reason != "" {
+			nets = make([]netResult, len(recs))
+			break
+		}
+	}
+	representatives := bestVariantPerCell(recs, coverageByKey, nets)
 
 	var total float64
 	byService := make(map[string]ServiceSavings)
@@ -314,12 +329,19 @@ func recCellKey(rec config.RecommendationRecord) string {
 func bestVariantPerCell(
 	recs []config.RecommendationRecord,
 	coverageByKey map[string]float64,
+	nets []netResult,
 ) []cellRepresentative {
 	indexByCell := make(map[string]int, len(recs))
 	reps := make([]cellRepresentative, 0, len(recs))
 	for i := range recs {
 		rec := recs[i]
 		scaled := scaledSavings(rec, coverageByKey)
+		// A netted rec competes for its cell on its net figure, not gross: the
+		// tiles pick each cell's variant by net_savings ?? savings, so the
+		// summary must show the same value as the tile.
+		if nets[i].Net != nil {
+			scaled = *nets[i].Net
+		}
 		key := recCellKey(rec)
 		if idx, ok := indexByCell[key]; ok {
 			if scaled > reps[idx].scaled {
@@ -337,10 +359,7 @@ func bestVariantPerCell(
 // a coverage entry exists for the rec's (account, provider, service) triple.
 // Otherwise returns rec.Savings unchanged.
 func scaledSavings(rec config.RecommendationRecord, coverageByKey map[string]float64) float64 {
-	if rec.CloudAccountID == nil || coverageByKey == nil {
-		return rec.Savings
-	}
-	coverage, ok := coverageByKey[config.AccountConfigKey(*rec.CloudAccountID, rec.Provider, rec.Service)]
+	coverage, ok := configuredCoverage(&rec, coverageByKey)
 	if !ok {
 		return rec.Savings
 	}
@@ -351,6 +370,27 @@ func scaledSavings(rec config.RecommendationRecord, coverageByKey map[string]flo
 		return rec.Savings
 	}
 	return rec.Savings * coverage / 100
+}
+
+// configuredCoverage is the configured coverage percent of the rec's
+// (account, provider, service) triple, and whether an entry exists.
+func configuredCoverage(rec *config.RecommendationRecord, coverageByKey map[string]float64) (float64, bool) {
+	if rec.CloudAccountID == nil || coverageByKey == nil {
+		return 0, false
+	}
+	coverage, ok := coverageByKey[config.AccountConfigKey(*rec.CloudAccountID, rec.Provider, rec.Service)]
+	return coverage, ok
+}
+
+// coverageWeight is the configured coverage as a fraction clamped to [0,1],
+// used only by netting; 1 when no entry exists. Gross totals keep using
+// scaledSavings so their arithmetic is unchanged.
+func coverageWeight(rec *config.RecommendationRecord, coverageByKey map[string]float64) float64 {
+	coverage, ok := configuredCoverage(rec, coverageByKey)
+	if !ok {
+		return 1
+	}
+	return min(max(coverage, 0), 100) / 100
 }
 
 // resolveCoverageByAccountKey returns a map of AccountConfigKey -> resolved

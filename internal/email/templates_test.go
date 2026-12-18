@@ -555,7 +555,7 @@ func TestRenderScheduledPurchaseEmail_TokenNotInReviewEditLinks(t *testing.T) {
 	require.NoError(t, err)
 
 	// The cancel link must use the direct API path with the execution ID and token.
-	assert.Contains(t, body, "/purchases/cancel/exec-abc-123?token=super-secret-token")
+	assert.Contains(t, body, "/purchases/cancel/exec-abc-123#token=super-secret-token")
 
 	// Review & Edit must deeplink to the Purchase History row matching
 	// ExecutionID (non-sensitive UUID; auth still required via session cookie).

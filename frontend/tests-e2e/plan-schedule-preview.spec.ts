@@ -74,12 +74,12 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
         await parent.locator('#plan-name').fill(''); await parent.locator('button[type="submit"]').click();
         await expect(advanced).not.toHaveAttribute('open', '');
         await expect(parent.locator('#plan-name')).toBeFocused(); await parent.locator('#plan-name').fill('Capacity ladder');
-        const labels = await panel.locator('[data-preview-step]').evaluateAll(elements => elements.map(element => element.getAttribute('aria-label')));
+        const labels = await panel.locator('[data-preview-step]').evaluateAll(elements => elements.map(element => element.querySelector('.preview-marker')!.getAttribute('cx')));
         const point = panel.locator('[data-preview-step="1"]'); await point.scrollIntoViewIfNeeded();
         const pointBox = (await point.boundingBox())!;
         await page.mouse.move(pointBox.x + pointBox.width / 2, pointBox.y + pointBox.height / 2); await page.mouse.down();
         await page.mouse.move(pointBox.x + pointBox.width / 2 + 60, pointBox.y + pointBox.height / 2); await page.mouse.up();
-        expect(await panel.locator('[data-preview-step]').evaluateAll(elements => elements.map(element => element.getAttribute('aria-label')))).toEqual(labels);
+        expect(await panel.locator('[data-preview-step]').evaluateAll(elements => elements.map(element => element.querySelector('.preview-marker')!.getAttribute('cx')))).toEqual(labels);
         expect(await parent.locator('#plan-form').evaluate(element => element.inert)).toBe(false);
         expect(await parent.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
         await parent.locator('.plan-editor-layout').evaluate(element => { element.scrollTop = 0; });

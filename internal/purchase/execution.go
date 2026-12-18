@@ -23,7 +23,7 @@ import (
 // user-facing, so it names no internal issue (tracked in platform#631); rows
 // stored before that carry a "(platform#631: ...)" suffix, which errnotes.go
 // still recognizes.
-var ErrPlanStepNoRecommendations = errors.New("plan step has no recommendations attached, so it cannot buy anything")
+var ErrPlanStepNoRecommendations = errors.New("ladder step has no recommendations attached, so it cannot buy anything")
 
 // executePurchase performs the actual purchase.
 // When the plan has associated cloud accounts and a credential store is configured,

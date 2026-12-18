@@ -353,7 +353,7 @@ describe('Bundle B: sticky bottom action box', () => {
     expect(purchaseBtn.hasAttribute('aria-describedby')).toBe(false);
     expect(purchaseBtn.title).toContain('Buy these reservations now');
     expect(planBtn.disabled).toBe(false);
-    expect(planBtn.textContent).toBe('Ladder from 1 selected');
+    expect(planBtn.textContent).toBe('Ladder 1 selected');
     expect(planBtn.hasAttribute('aria-describedby')).toBe(false);
     expect(hint.hidden).toBe(true);
   });
@@ -375,7 +375,7 @@ describe('Bundle B: sticky bottom action box', () => {
     const planBtn = document.getElementById('create-plan-btn') as HTMLButtonElement;
     const hint = document.getElementById('recommendations-action-disabled-hint') as HTMLSpanElement;
     expect(planBtn.disabled).toBe(false);
-    expect(planBtn.textContent).toBe('Ladder from 2 selected');
+    expect(planBtn.textContent).toBe('Ladder 2 selected');
     expect(hint.hidden).toBe(true);
   });
 

@@ -86,6 +86,10 @@ func (h *Handler) loadViewableExecution(ctx context.Context, req *events.LambdaF
 		return nil, fmt.Errorf("failed to get allowed accounts: %w", err)
 	}
 	if err := h.requireExecutionInScope(ctx, scope, execution, nil); err != nil {
+		if errors.Is(err, errNotFound) {
+			// Same body as a missing execution, so scope cannot be probed.
+			return nil, NewClientError(404, "execution not found")
+		}
 		return nil, err
 	}
 	return execution, nil

@@ -1743,7 +1743,7 @@ func TestSetPlanAccounts_RejectsEmpty(t *testing.T) {
 	ce, ok := IsClientError(err)
 	require.True(t, ok)
 	assert.Equal(t, 400, ce.code)
-	assert.Contains(t, ce.Error(), "account_ids is required")
+	assert.Contains(t, ce.Error(), "account_ids is required: a ladder must be tied to at least one account")
 	assert.False(t, setCalled, "SetPlanAccounts must NOT be called when account_ids is empty")
 }
 

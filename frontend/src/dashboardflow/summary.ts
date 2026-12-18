@@ -1,6 +1,7 @@
 import { formatCurrency, NO_VALUE } from '../utils';
 import type { DashboardSummary, LocalRecommendation } from '../types';
 import { groupRecsByCell, pageLevelRange, formatSavingsRange } from '../recommendations';
+import { headlineSavings } from '../recsflow/headline';
 import { buildKpiTile } from '../lib/kpi-tile';
 import { SAVINGS_COVERAGE_NOTE, SAVINGS_UNSCALED_NOTE } from './chartShared';
 import { computeServiceStats } from './serviceStats';
@@ -24,8 +25,10 @@ export function renderDashboardSummary(
   // groupRecsByCell is called from a path that bypasses the guard) cannot
   // blank the entire dashboard -- the savings card shows NO_VALUE instead.
   let savingsDisplay: string;
+  // H5: net of RI overlap where the backend derived it; gross otherwise.
+  const headline = headlineSavings(recs);
   try {
-    const groups = groupRecsByCell(recs);
+    const groups = groupRecsByCell(headline.recs);
     const range = pageLevelRange(groups);
     savingsDisplay = range.cellCount > 0
       ? formatSavingsRange(range.savingsMin, range.savingsMax)
@@ -65,7 +68,7 @@ export function renderDashboardSummary(
     valueSavings?: boolean;
     detail: string;
   }> = [
-    { kpi: 'savings',     title: 'Potential Monthly Savings', value: savingsDisplay, valueSavings: true,
+    { kpi: 'savings',     title: `Potential Monthly Savings${headline.labelSuffix}`, value: savingsDisplay, valueSavings: true,
       // #180: count the same rows the range sums (and the Opportunities page
       // counts); the backend total ignores the Enabled Providers setting.
       detail: `${recsCount ?? data.total_recommendations ?? NO_VALUE} recommendations` },
@@ -83,7 +86,7 @@ export function renderDashboardSummary(
   for (const t of tiles) {
     const tile = buildKpiTile({ ...t, spark: true });
     // #1946: the range is not scaled by the coverage cap the by_service figure applies.
-    if (t.kpi === 'savings') tile.title = SAVINGS_UNSCALED_NOTE;
+    if (t.kpi === 'savings') tile.title = headline.note ? `${headline.note} ${SAVINGS_UNSCALED_NOTE}` : SAVINGS_UNSCALED_NOTE;
     if (t.kpi === 'coverage') tile.title = SAVINGS_COVERAGE_NOTE;
     summary.appendChild(tile);
   }

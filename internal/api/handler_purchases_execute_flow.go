@@ -302,6 +302,7 @@ func newPendingExecution(req *ExecutePurchaseRequest, totalUpfront, totalSavings
 		ApprovalTokenExpiresAt: &tokenExpiresAt,
 		Source:                 common.PurchaseSourceWeb,
 		CapacityPercent:        req.CapacityPercent,
+		QuantityOverride:       req.quantityOverride,
 	}, approvalToken, nil
 }
 
@@ -359,6 +360,7 @@ func (h *Handler) executePurchase(ctx context.Context, req *events.LambdaFunctio
 		logging.Infof("concurrent duplicate purchase submit collapsed to existing execution %s", dupExec.ExecutionID)
 		return withPaymentAdjustments(buildDuplicatePurchaseResponse(dupExec), paymentAdjustments), nil
 	}
+	logQuantityOverrideAccepted(session, execReq.quantityOverride)
 
 	if execReq.ExecuteMode == "direct" {
 		return h.directExecutePurchase(ctx, req, execution, session, paymentAdjustments)

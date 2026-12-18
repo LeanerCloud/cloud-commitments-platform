@@ -8,12 +8,10 @@
          frame-ancestors is intentionally omitted here because browsers ignore
          it in <meta>; it is delivered via the response header from
          internal/server/http.go (container) and internal/server/lambda.go
-         (Lambda Function URL). Invalid mid-hostname wildcards like
-         *.execute-api.*.amazonaws.com are silently dropped by browsers, so
-         connect-src lists only valid single-level wildcard hosts the
-         frontend may contact cross-origin (Azure Container Apps, Cloud Run)
-         in addition to 'self'. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.azurecontainerapps.io https://*.run.app; base-uri 'self'; form-action 'self'">
+         (Lambda Function URL). connect-src is 'self' only: the client calls
+         the same-origin /api (api/client.ts), so a host wildcard would only
+         widen where injected script could exfiltrate. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="description" content="CUDly — Cloud Commitment Optimizer. Discover savings opportunities, plan and automate Reserved Instance / Savings Plan purchases, and manage commitment inventory across AWS, Azure, and GCP.">
     <meta name="theme-color" content="#ffffff">
@@ -552,7 +550,7 @@
                         <a href="#azure-settings">Azure services</a>
                         <a href="#gcp-settings">GCP services</a>
                         <a href="#ri-exchange-automation-settings">Exchange automation</a>
-                        <a href="#commitment-laddering-settings">Laddering</a>
+                        <a href="#commitment-laddering-settings">Auto-laddering</a>
                     </nav>
 
                     <fieldset class="settings-category" id="purchasing-global-defaults">
@@ -997,7 +995,7 @@
              opened by the "Learn more" link inside the offer modal or by
              a deep-linked email URL (handleArcheraDeeplink). Content is
              built dynamically by archera.ts. -->
-        <div id="archera-page-container" class="hidden" role="region" aria-label="Archera Insurance information"></div>
+        <div id="archera-page-container" class="hidden" role="dialog" aria-modal="true" aria-labelledby="archera-page-title" tabindex="-1"></div>
 
         <!-- Archera Insurance offer modal. Hidden by default; shown by
              openArcheraOfferModal() after a successful purchase-approval
@@ -1011,7 +1009,7 @@
         <div id="plan-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
             <div class="modal-content modal-wide">
                 <div class="modal-header">
-                    <h2 id="plan-modal-title">Create ladder</h2>
+                    <h2 id="plan-modal-title">New ladder</h2>
                     <button type="button" class="modal-close" data-modal-dismiss="close-plan-modal-btn" aria-label="Close" title="Close"><svg class="icon icon-x" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                 </div>
                 <div class="plan-editor-layout">
@@ -1083,7 +1081,7 @@
                         <span id="plan-accounts-count" class="plan-count-chip" role="status" aria-live="polite">0 accounts selected</span>
                         <p class="help-text">Required. Select at least one account this ladder will purchase for. The Save button stays disabled until you add one.</p>
                         <div class="plan-accounts-search">
-                            <input type="text" id="plan-account-search" placeholder="Search accounts to add...">
+                            <input type="text" id="plan-account-search" aria-label="Search accounts to add" placeholder="Search accounts to add...">
                             <div id="plan-account-suggestions" class="account-suggestions hidden"></div>
                         </div>
                         <div id="plan-accounts-selected" class="selected-accounts"></div>

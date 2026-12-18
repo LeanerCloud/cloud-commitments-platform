@@ -65,13 +65,26 @@ export function openPlanForm(modal: HTMLElement, restartsFromToday = false): voi
     try { disposePanel?.(); }
     finally { form?.removeEventListener('invalid', revealInvalid, true); }
   };
-  openModal(modal, { initialFocus: '#plan-name', onClose: () => { disposePlanEditor?.(); disposePlanEditor = undefined; } });
+  openModal(modal, { initialFocus: '#plan-name', onClose: resetPlanModalState });
 }
 
+let planModalResetRan = false;
+
 /**
- * Close plan modal
+ * Close plan modal. The cleanup runs as openModal's onClose, so Escape and
+ * every other close path get it too; when no dialog was open to run it, it
+ * still runs here, because callers rely on this to clear leftover edit state.
  */
 export function closePlanModal(): void {
+  const planModal = document.getElementById('plan-modal');
+  planModalResetRan = false;
+  if (planModal) closeModal(planModal);
+  if (!planModalResetRan) resetPlanModalState();
+}
+
+function resetPlanModalState(): void {
+  planModalResetRan = true;
+  disposePlanEditor?.(); disposePlanEditor = undefined;
   plansState.planAutomationRead += 1;
   plansState.planModalEpoch++;
   clearSaveRefusal();
@@ -79,8 +92,6 @@ export function closePlanModal(): void {
   if (plansState.planDraftTimer) clearTimeout(plansState.planDraftTimer);
   plansState.planDraftTimer = null;
   clearPlanDraft();
-  const planModal = document.getElementById('plan-modal');
-  if (planModal) closeModal(planModal);
   // Invalidate the resolved-target snapshot stamped by openCreatePlanModal
   // so a subsequent flow doesn't accidentally inherit it. The snapshot
   // ties the plan to a specific button-click moment; once the modal
@@ -163,7 +174,7 @@ export function openCreatePlanModal(snapshot?: readonly api.Recommendation[]): v
   const titleEl = document.getElementById('plan-modal-title');
   const hasSelection = plansState.pendingPlanRecommendations.length > 0;
   if (titleEl) {
-    titleEl.textContent = hasSelection ? 'Create ladder' : 'New ladder';
+    titleEl.textContent = 'New ladder';
   }
   (document.getElementById('plan-id') as HTMLInputElement).value = '';
   (document.getElementById('plan-form') as HTMLFormElement | null)?.reset();

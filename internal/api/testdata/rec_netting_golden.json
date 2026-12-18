@@ -1,0 +1,201 @@
+{
+  "note": "Golden vectors for reservation-overlap netting (netRecommendations). covered_on_demand_cost is monthly USD at on-demand rates; the parser formula is unverified against live Cost Explorer. Recs not listed in want must come back with no net and no reason.",
+  "cases": [
+    {
+      "name": "instance plan variants are alternatives sharing the family pool",
+      "recs": [
+        {"id": "ri-1", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "ri-2", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.xlarge", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 50},
+        {"id": "sp-1y", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 40, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-east-1"}, "covered_on_demand_cost": 200},
+        {"id": "sp-3y", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 3, "payment": "no-upfront", "savings": 80, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-east-1"}, "covered_on_demand_cost": 200}
+      ],
+      "want": {"sp-1y": {"net_savings": 10, "net_savings_reason": ""}, "sp-3y": {"net_savings": 20, "net_savings_reason": ""}}
+    },
+    {
+      "name": "instance group is netted before the compute group and fully drains a shared pool",
+      "recs": [
+        {"id": "ri-1", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "sp-i", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 30, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-east-1"}, "covered_on_demand_cost": 100},
+        {"id": "sp-other-region", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 30, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-west-2"}, "covered_on_demand_cost": 100},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-i": {"net_savings": 0, "net_savings_reason": ""}, "sp-other-region": {"net_savings": 30, "net_savings_reason": ""}, "sp-c": {"net_savings": 60, "net_savings_reason": ""}}
+    },
+    {
+      "name": "compute plan draws on every family and region of its account",
+      "recs": [
+        {"id": "ri-m5", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "ri-c5", "provider": "aws", "service": "ec2", "region": "eu-west-1", "resource_type": "c5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 90, "details": {"plan_type": "Compute"}, "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 30, "net_savings_reason": ""}}
+    },
+    {
+      "name": "a group consumes its pool once however many variants it has",
+      "recs": [
+        {"id": "ri-1", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 120},
+        {"id": "sp-i-a", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-east-1"}, "covered_on_demand_cost": 100},
+        {"id": "sp-i-b", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 3, "payment": "no-upfront", "savings": 20, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-east-1"}, "covered_on_demand_cost": 100},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 50, "details": {"plan_type": "Compute"}, "covered_on_demand_cost": 100}
+      ],
+      "want": {"sp-i-a": {"net_savings": 0, "net_savings_reason": ""}, "sp-i-b": {"net_savings": 0, "net_savings_reason": ""}, "sp-c": {"net_savings": 40, "net_savings_reason": ""}}
+    },
+    {
+      "name": "a reservation never nets another account",
+      "recs": [
+        {"id": "ri-1", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 500},
+        {"id": "sp-a1", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "covered_on_demand_cost": 100},
+        {"id": "sp-a2", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "cloud_account_id": "a2", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "covered_on_demand_cost": 100}
+      ],
+      "want": {"sp-a1": {"net_savings": 0, "net_savings_reason": ""}, "sp-a2": {"net_savings": 60, "net_savings_reason": ""}}
+    },
+    {
+      "name": "a missing or non-positive covered figure leaves the whole group unnetted",
+      "recs": [
+        {"id": "ri-1", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "nil-a", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 40, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-east-1"}, "covered_on_demand_cost": 100},
+        {"id": "nil-b", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 3, "payment": "no-upfront", "savings": 80, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-east-1"}},
+        {"id": "zero-a", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 40, "details": {"plan_type": "EC2Instance", "instance_family": "c5", "region": "us-east-1"}, "covered_on_demand_cost": 0},
+        {"id": "zero-b", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 3, "payment": "no-upfront", "savings": 80, "details": {"plan_type": "EC2Instance", "instance_family": "c5", "region": "us-east-1"}, "covered_on_demand_cost": 100},
+        {"id": "neg", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 40, "details": {"plan_type": "EC2Instance", "instance_family": "r5", "region": "us-east-1"}, "covered_on_demand_cost": -5},
+        {"id": "mixed-a", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 40, "details": {"plan_type": "EC2Instance", "instance_family": "t3", "region": "us-east-1"}},
+        {"id": "mixed-b", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 3, "payment": "no-upfront", "savings": 80, "details": {"plan_type": "EC2Instance", "instance_family": "t3", "region": "us-east-1"}, "covered_on_demand_cost": 0}
+      ],
+      "want": {"nil-a": {"net_savings": null, "net_savings_reason": "no_covered_figure"}, "nil-b": {"net_savings": null, "net_savings_reason": "no_covered_figure"}, "zero-a": {"net_savings": null, "net_savings_reason": "zero_covered"}, "zero-b": {"net_savings": null, "net_savings_reason": "zero_covered"}, "neg": {"net_savings": null, "net_savings_reason": "zero_covered"}, "mixed-a": {"net_savings": null, "net_savings_reason": "no_covered_figure"}, "mixed-b": {"net_savings": null, "net_savings_reason": "no_covered_figure"}}
+    },
+    {
+      "name": "an unnettable group does not consume the pool",
+      "recs": [
+        {"id": "ri-1", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "sp-bad", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 40, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-east-1"}},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "covered_on_demand_cost": 200}
+      ],
+      "want": {"sp-bad": {"net_savings": null, "net_savings_reason": "no_covered_figure"}, "sp-c": {"net_savings": 30, "net_savings_reason": ""}}
+    },
+    {
+      "name": "a reservation without a covered figure leaves the plan groups it could feed unnetted",
+      "recs": [
+        {"id": "ri-none", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "covered_on_demand_cost": 100}
+      ],
+      "want": {"sp-c": {"net_savings": null, "net_savings_reason": "no_covered_figure"}}
+    },
+    {
+      "name": "plan types outside Compute and EC2Instance are never netted",
+      "recs": [
+        {"id": "ri-1", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "sp-sm", "provider": "aws", "service": "savings-plans-sagemaker", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "SageMaker"}, "covered_on_demand_cost": 100}
+      ],
+      "want": {}
+    },
+    {
+      "name": "term and payment variants of one reservation cell count once, through the max-savings variant",
+      "recs": [
+        {"id": "ri-1y", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "ri-3y", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 3, "payment": "no-upfront", "savings": 20, "covered_on_demand_cost": 110},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 38, "net_savings_reason": ""}}
+    },
+    {
+      "name": "reservation cells that differ in platform or tenancy add up",
+      "recs": [
+        {"id": "ri-linux", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100, "details": {"platform": "Linux/UNIX", "tenancy": "default"}},
+        {"id": "ri-win", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100, "details": {"platform": "Windows", "tenancy": "default"}},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 20, "net_savings_reason": ""}}
+    },
+    {
+      "name": "a reservation cell with no covered figure blocks Compute and its own instance group only",
+      "recs": [
+        {"id": "ri-m5", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "ri-c5-none", "provider": "aws", "service": "ec2", "region": "eu-west-1", "resource_type": "c5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10},
+        {"id": "sp-m5", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 40, "details": {"plan_type": "EC2Instance", "instance_family": "m5", "region": "us-east-1"}, "covered_on_demand_cost": 200},
+        {"id": "sp-c5", "provider": "aws", "service": "savings-plans-ec2instance", "region": "", "resource_type": "", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 40, "details": {"plan_type": "EC2Instance", "instance_family": "c5", "region": "eu-west-1"}, "covered_on_demand_cost": 200},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-m5": {"net_savings": 20, "net_savings_reason": ""}, "sp-c5": {"net_savings": null, "net_savings_reason": "no_covered_figure"}, "sp-c": {"net_savings": null, "net_savings_reason": "no_covered_figure"}}
+    },
+    {
+      "name": "a reservation with a covered figure but zero savings still counts",
+      "recs": [
+        {"id": "ri-zero-savings", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 0, "covered_on_demand_cost": 100},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 40, "net_savings_reason": ""}}
+    },
+    {
+      "name": "recs with only a source account id are pooled by it",
+      "recs": [
+        {"id": "ri-1", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100, "source_account_id": "src-a"},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "source_account_id": "src-a", "covered_on_demand_cost": 300},
+        {"id": "sp-other", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "source_account_id": "src-b", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 40, "net_savings_reason": ""}, "sp-other": {"net_savings": 60, "net_savings_reason": ""}}
+    },
+    {
+      "name": "a reservation whose details cannot be read blocks the group",
+      "recs": [
+        {"id": "ri-bad", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100, "details": {"platform": 7}},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": null, "net_savings_reason": "no_covered_figure"}}
+    },
+    {
+      "name": "the representative is the max-savings variant when it is listed first",
+      "recs": [
+        {"id": "v-max", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 30, "covered_on_demand_cost": 100},
+        {"id": "v-low", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 50},
+        {"id": "v-mid", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 20, "covered_on_demand_cost": 80},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 40, "net_savings_reason": ""}}
+    },
+    {
+      "name": "the representative is the max-savings variant when it is listed last",
+      "recs": [
+        {"id": "v-low", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 50},
+        {"id": "v-mid", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 20, "covered_on_demand_cost": 80},
+        {"id": "v-max", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 30, "covered_on_demand_cost": 100},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 40, "net_savings_reason": ""}}
+    },
+    {
+      "name": "a savings tie picks the lowest id however the variants are ordered",
+      "recs": [
+        {"id": "ri-b", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 20, "covered_on_demand_cost": 150},
+        {"id": "ri-a", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 20, "covered_on_demand_cost": 100},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 40, "net_savings_reason": ""}}
+    },
+    {
+      "name": "a savings tie picks the lowest id when it is listed first",
+      "recs": [
+        {"id": "ri-a", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 20, "covered_on_demand_cost": 100},
+        {"id": "ri-b", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 20, "covered_on_demand_cost": 150},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 40, "net_savings_reason": ""}}
+    },
+    {
+      "name": "a reservation cell with a zero covered figure blocks the group",
+      "recs": [
+        {"id": "ri-zero", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 0},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": null, "net_savings_reason": "no_covered_figure"}}
+    },
+    {
+      "name": "zonal and regional reservations of one type are separate cells and add",
+      "recs": [
+        {"id": "ri-zonal", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100, "availability_zone": "us-east-1a"},
+        {"id": "ri-regional", "provider": "aws", "service": "ec2", "region": "us-east-1", "resource_type": "m5.large", "cloud_account_id": "a1", "term": 1, "payment": "no-upfront", "savings": 10, "covered_on_demand_cost": 100},
+        {"id": "sp-c", "provider": "aws", "service": "savings-plans-compute", "region": "", "resource_type": "", "term": 1, "payment": "no-upfront", "savings": 60, "details": {"plan_type": "Compute"}, "cloud_account_id": "a1", "covered_on_demand_cost": 300}
+      ],
+      "want": {"sp-c": {"net_savings": 20, "net_savings_reason": ""}}
+    }
+  ]
+}

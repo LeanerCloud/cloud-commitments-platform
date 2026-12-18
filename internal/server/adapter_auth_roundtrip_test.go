@@ -170,7 +170,9 @@ func TestForgotPassword_RoundTripEmail(t *testing.T) {
 	require.NotNil(t, stored)
 	assert.Equal(t, rtUserID, stored.ID, "the account named by email gets the reset token")
 	assert.Equal(t, rtEmail, a.mail.to, "the reset link goes to the requested address")
-	token := strings.TrimPrefix(a.mail.resetURL, "http://localhost:3000/reset-password?token=")
+	const resetPrefix = "http://localhost:3000/reset-password#token="
+	require.True(t, strings.HasPrefix(a.mail.resetURL, resetPrefix), "expected fragment reset URL, got %q", a.mail.resetURL)
+	token := strings.TrimPrefix(a.mail.resetURL, resetPrefix)
 	assert.Equal(t, hashSessionTokenForTest(token), stored.PasswordResetToken, "only the emailed token's hash is stored")
 }
 

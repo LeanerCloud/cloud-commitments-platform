@@ -17,6 +17,10 @@ import (
 
 // ExecutePurchaseRequest represents the request to execute purchases.
 type ExecutePurchaseRequest struct {
+	// quantityOverride is populated server-side by validateExecutePurchaseRequest
+	// when a typed confirmation phrase authorized buying above recommended counts.
+	// Unexported so json.Unmarshal never binds it from client input.
+	quantityOverride *config.QuantityOverride
 	// ExecuteMode controls whether this request bypasses the approval
 	// email and executes the purchase immediately. The only accepted
 	// non-empty value is "direct"; any other value is treated as the
@@ -26,6 +30,11 @@ type ExecutePurchaseRequest struct {
 	// validateExecutePurchaseRequest, so a client that sets this field
 	// without the privilege receives a 403 rather than silent fallback.
 	ExecuteMode string `json:"execute_mode,omitempty"`
+	// QuantityOverrideConfirmation carries the typed confirmation phrase when
+	// the caller explicitly authorizes buying more commitment units than
+	// recommended. Verified server-side in a follow-up; parsed and threaded
+	// here so validateExecutePurchaseRequest keeps its gocyclo score.
+	QuantityOverrideConfirmation string `json:"quantity_override_confirmation,omitempty"`
 	// Recommendations are matched against the stored recommendation set on
 	// (provider, cloud_account_id, service, region, resource_type, engine,
 	// term, payment). Only count, recommended_count and selected are taken
@@ -95,9 +104,11 @@ func (h *Handler) validateExecutePurchaseRequest(ctx context.Context, req *event
 	// client's own upfront_cost / monthly_cost / savings / details are never
 	// used (issue #1905): a purchaser under a MaxPurchaseAmount cap could
 	// otherwise state any number and buy at list price.
-	if err := h.priceAndEnforcePurchaseConstraints(ctx, session, execReq.Recommendations, execReq.CapacityPercent); err != nil {
-		return ExecutePurchaseRequest{}, nil, nil, err
+	override, priceErr := h.priceAndEnforcePurchaseConstraints(ctx, session, execReq.Recommendations, execReq.CapacityPercent, execReq.QuantityOverrideConfirmation)
+	if priceErr != nil {
+		return ExecutePurchaseRequest{}, nil, nil, priceErr
 	}
+	execReq.quantityOverride = override
 	return execReq, session, adjustments, nil
 }
 

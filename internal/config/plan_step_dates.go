@@ -24,8 +24,8 @@ type PlannedStep struct {
 // PlannedStepDates reports the scheduler's real dates for a plan as created at
 // now, assuming each step completes on its date. Step 1 is dated like
 // attachScheduledDate (max of NextExecutionDate and VetoWindowEnd(now)); step k
-// after the completion of step k-1 at T is max(GetNextPurchaseDate, VetoWindowEnd(T)).
-// The scheduler dates step 2 only notify days after step 1 (known issue, kept).
+// after the completion of step k-1 at T is max(GetNextPurchaseDate, VetoWindowEnd(T)),
+// spacing non-immediate steps a full interval apart when notify <= interval.
 func PlannedStepDates(plan *PurchasePlan, now time.Time) ([]PlannedStep, error) {
 	return PlannedStepDatesHeld(plan, now, nil)
 }

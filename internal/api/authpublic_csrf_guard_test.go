@@ -49,8 +49,8 @@ import (
 //     cancelPurchaseViaSession and tryRevokeViaSession sit behind that shared
 //     check, so removing only one of them leaves every row green. They are
 //     defense in depth; the guard deliberately pins the outer gate, not them.
-//   - authPublicCSRFExempt is a per-route claim (for example, the GET revoke
-//     and unsubscribe handlers don't read a session). If an exempt handler
+//   - authPublicCSRFExempt is a per-route claim (for example, the RI-exchange
+//     reject and unsubscribe handlers don't read a session). If an exempt handler
 //     later starts reading the session, this guard can't tell; the class
 //     check only forces the choice for routes that are new to the table.
 
@@ -67,7 +67,6 @@ const (
 // row, keyed by csrfRouteKey. Each entry says why. Add a route here only if it
 // never acts on the caller's session credential.
 var authPublicCSRFExempt = map[string]string{
-	"GET /api/purchases/revoke/*":           "renders the confirmation form only; revokeViaEmailToken returns before reading the session",
 	"POST /api/ri-exchange/reject/*":        "token-only; rejectRIExchange takes no request, so it cannot read a session",
 	"POST /api/purchases/approve/*/details": "read-only (moves no money); still runs validateCSRF before the lookup via requireSessionBeforeLookup, pinned by TestHandleRequest_ApprovalDetails_SessionAndCSRFBeforeLookup (#529)",
 	"POST /api/auth/login":                  "pre-session: issues the session, so there is no session to protect yet",
@@ -75,6 +74,7 @@ var authPublicCSRFExempt = map[string]string{
 	"POST /api/auth/setup-admin":            "pre-session: first-admin bootstrap",
 	"POST /api/auth/forgot-password":        "pre-session: sends a reset email",
 	"POST /api/auth/reset-password":         "pre-session: authorized by the reset token",
+	"POST /api/auth/reset-password/status":  "pre-session: token-only status check; never reads a session",
 	"GET /api/auth/reset-password/status":   "read-only",
 	"GET /api/notifications/unsubscribe":    "HMAC-signed token only; never reads the session and moves no money",
 	"POST /api/notifications/unsubscribe":   "HMAC-signed token only (RFC 8058); never reads the session and moves no money",

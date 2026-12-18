@@ -164,4 +164,19 @@ describe('Home upcoming widget follows the topbar chips (#713)', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(planNames()).toEqual(['Azure Ladder']);
   });
+
+  test('an older summary resolving last does not render over the newer filter (P5-5)', async () => {
+    let resolveAws!: (v: unknown) => void;
+    (api.getDashboardSummary as jest.Mock)
+      .mockImplementationOnce(() => new Promise(r => { resolveAws = r; }))
+      .mockResolvedValueOnce({ active_commitments: 2, by_service: {} });
+    setScope('aws');
+    const loadA = loadDashboard();
+    setScope('azure');
+    await loadDashboard();
+    expect(document.getElementById('summary')?.textContent).toContain('2');
+    resolveAws({ active_commitments: 9, by_service: {} });
+    await loadA;
+    expect(document.getElementById('summary')?.textContent).not.toContain('9');
+  });
 });

@@ -30,7 +30,7 @@ test('real selection opens editor, UTC draft resets and cancel preserves authori
   expect(event.amount_usd_hr).toBe('1.000000');
 });
 
-test('combined filters reset and unsupported providers have distinct states', async () => {
+test('combined filters reset and provider selector offers AWS only', async () => {
   await initLadderTimeline(document.getElementById('timeline')!, [], false);
   const filter = document.querySelector<HTMLSelectElement>('[data-filter="term"]')!;
   filter.value = '1yr'; filter.dispatchEvent(new Event('change'));
@@ -38,10 +38,8 @@ test('combined filters reset and unsupported providers have distinct states', as
   document.querySelector<HTMLButtonElement>('#timeline [data-reset]')!.click();
   expect(filter.value).toBe('');
   const provider = document.querySelector<HTMLSelectElement>('[data-provider]')!;
-  provider.value = 'azure'; provider.dispatchEvent(new Event('change'));
-  expect(document.querySelector('[data-content]')!.hasAttribute('hidden')).toBe(true);
+  expect(Array.from(provider.options).map(o => o.value)).toEqual(['aws']);
   expect(getLadderEvents).toHaveBeenCalledTimes(1);
-  expect(document.querySelector('[data-state]')!.textContent).toContain('only for AWS');
 });
 
 test('graph selection saves once while pending, then reloads authoritative state', async () => {
@@ -173,7 +171,7 @@ test('a 409 offers reload, which discards the draft, reloads and refocuses the p
   document.querySelector<HTMLFormElement>('.ladder-event-editor form')!.dispatchEvent(new Event('submit', { cancelable: true }));
   await flush();
   expect(reload.hidden).toBe(false);
-  expect(document.getElementById('ladder-event-error')!.textContent).toContain('reload it');
+  expect(document.getElementById('ladder-event-error')!.textContent).toContain('The ladder changed; reload it');
   reload.click();
   await flush();
   expect(document.querySelector('.ladder-event-editor')).toBeNull();
@@ -396,10 +394,25 @@ test('refreshLadderTimeline re-evaluates the state after a config save and a kil
   const cfg = { cloud_account_id: 'account', provider: 'aws', enabled: true } as unknown as Parameters<typeof refreshLadderTimeline>[0][number];
   refreshLadderTimeline([cfg]);
   await new Promise(resolve => setTimeout(resolve, 0));
-  expect(state()).toContain('Ladder planning is disabled');
+  expect(state()).toContain('Ladder planning is disabled. Retained ladder runs remain visible.');
 
   refreshLadderTimeline([cfg], true);
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(state()).toContain('Timeline loaded');
   expect(getLadderEvents).toHaveBeenCalledTimes(3);
+});
+
+test('an enabled config with no runs says no ladder runs have been recorded', async () => {
+  jest.mocked(getLadderRuns).mockResolvedValue([]);
+  const cfg = { cloud_account_id: 'account', provider: 'aws', enabled: true } as unknown as Parameters<typeof refreshLadderTimeline>[0][number];
+  await initLadderTimeline(document.getElementById('timeline')!, [cfg], true);
+  expect(document.querySelector('[data-state]')!.textContent).toBe('No ladder runs have been recorded for this account.');
+});
+
+test('a filter that matches nothing points at the retained ladder', async () => {
+  await initLadderTimeline(document.getElementById('timeline')!, [], false);
+  const filter = document.querySelector<HTMLSelectElement>('[data-filter="term"]')!;
+  filter.add(new Option('3yr', '3yr'));
+  filter.value = '3yr'; filter.dispatchEvent(new Event('change'));
+  expect(document.querySelector('[data-table]')!.textContent).toBe('No purchases match these filters. Clear filters to see the retained ladder.');
 });

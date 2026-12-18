@@ -216,15 +216,17 @@ func validateContentType(req *events.LambdaFunctionURLRequest) error {
 		return NewClientError(400, "Content-Type header is required for requests with a body")
 	}
 
-	// Check for valid content types (allowing charset suffixes)
+	// Match the media type exactly; parameters such as charset follow a ';'.
+	mediaType, _, _ := strings.Cut(contentType, ";")
+	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
 	validTypes := []string{"application/json", "application/x-www-form-urlencoded"}
 	for _, vt := range validTypes {
-		if strings.HasPrefix(contentType, vt) {
+		if mediaType == vt {
 			return nil
 		}
 	}
 
-	return NewClientError(400, "unsupported Content-Type: must be application/json")
+	return NewClientError(415, "unsupported Content-Type: must be application/json")
 }
 
 // validateRequestBodySize checks if the request body is within allowed limits.

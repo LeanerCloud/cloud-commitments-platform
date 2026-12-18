@@ -27,8 +27,14 @@ export async function executePurchase(
   recommendations: Recommendation[],
   capacityPercent?: number,
   executeMode?: string,
+  quantityOverrideConfirmation?: string,
 ): Promise<PurchaseResult> {
-  const body: { recommendations: Recommendation[]; capacity_percent?: number; execute_mode?: string } = {
+  const body: {
+    recommendations: Recommendation[];
+    capacity_percent?: number;
+    execute_mode?: string;
+    quantity_override_confirmation?: string;
+  } = {
     recommendations,
   };
   if (capacityPercent !== undefined && capacityPercent !== 100) {
@@ -36,6 +42,9 @@ export async function executePurchase(
   }
   if (executeMode) {
     body.execute_mode = executeMode;
+  }
+  if (quantityOverrideConfirmation) {
+    body.quantity_override_confirmation = quantityOverrideConfirmation;
   }
   return apiRequest<PurchaseResult>('/purchases/execute', {
     method: 'POST',

@@ -43,6 +43,10 @@ func (s *PostgresStore) GetExecutionsByStatusesFiltered(ctx context.Context, q E
 		limit = DefaultListLimit
 	}
 	limit = min(limit, MaxListLimit)
+	qoCol, err := s.quantityOverrideColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	conds, args := executionsByStatusesWhere(&q)
 	args = append(args, limit)
 	query := `
@@ -53,7 +57,8 @@ func (s *PostgresStore) GetExecutionsByStatusesFiltered(ctx context.Context, q E
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       ` + qoCol + `
 		FROM purchase_executions
 		WHERE ` + strings.Join(conds, "\n\t\t  AND ") + `
 		ORDER BY (status = 'pending' AND scheduled_date > now()) ASC,
@@ -157,6 +162,10 @@ func (s *PostgresStore) GetPlannedExecutions(ctx context.Context, statuses []str
 	if limit > MaxListLimit {
 		limit = MaxListLimit
 	}
+	qoCol, err := s.quantityOverrideColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	query := `
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
 		       notification_sent, approval_token_hash, recommendations,
@@ -165,7 +174,8 @@ func (s *PostgresStore) GetPlannedExecutions(ctx context.Context, statuses []str
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       ` + qoCol + `
 		FROM purchase_executions
 		WHERE status = ANY($1)
 		ORDER BY scheduled_date ASC NULLS LAST, id ASC

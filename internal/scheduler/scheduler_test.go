@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -1760,6 +1761,73 @@ func TestScheduler_ConvertRecommendations_OnDemandCost(t *testing.T) {
 
 	assert.Nil(t, records[1].OnDemandCost,
 		"OnDemandCost=0 from the provider must round-trip as nil, not as a pointer to 0.0")
+}
+
+// TestScheduler_ConvertRecommendations_CoveredOnDemandCost pins that the
+// parser's covered on-demand figure survives the conversion and a JSON
+// round trip of the stored record, and that an unreported figure stays nil.
+func TestScheduler_ConvertRecommendations_CoveredOnDemandCost(t *testing.T) {
+	scheduler := &Scheduler{}
+
+	records := scheduler.convertRecommendations([]common.Recommendation{
+		{
+			Provider: common.ProviderAWS, Service: common.ServiceEC2,
+			Region: "us-east-1", ResourceType: "m5.large",
+			Count: 1, Term: "1yr", PaymentOption: "no-upfront",
+			CommitmentCost: 100, EstimatedSavings: 40, CoveredOnDemandCost: 140,
+		},
+		{
+			Provider: common.ProviderAWS, Service: common.ServiceEC2,
+			Region: "us-east-1", ResourceType: "m5.xlarge",
+			Count: 1, Term: "1yr", PaymentOption: "no-upfront",
+			CommitmentCost: 100, EstimatedSavings: 40,
+		},
+	}, "aws")
+	require.Len(t, records, 2)
+
+	require.NotNil(t, records[0].CoveredOnDemandCost)
+	assert.InDelta(t, 140.0, *records[0].CoveredOnDemandCost, 1e-9)
+	assert.Nil(t, records[1].CoveredOnDemandCost, "an unreported figure must stay nil, never a pointer to 0")
+
+	raw, err := json.Marshal(records[0])
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"covered_on_demand_cost":140`)
+	var back config.RecommendationRecord
+	require.NoError(t, json.Unmarshal(raw, &back))
+	require.NotNil(t, back.CoveredOnDemandCost)
+	assert.InDelta(t, 140.0, *back.CoveredOnDemandCost, 1e-9)
+
+	rawNil, err := json.Marshal(records[1])
+	require.NoError(t, err)
+	assert.NotContains(t, string(rawNil), "covered_on_demand_cost")
+}
+
+func TestScheduler_ConvertRecommendations_BreakEvenMonths(t *testing.T) {
+	scheduler := &Scheduler{}
+
+	records := scheduler.convertRecommendations([]common.Recommendation{
+		{
+			Provider: common.ProviderAWS, Service: common.ServiceEC2,
+			Region: "us-east-1", ResourceType: "m5.large",
+			Count: 1, Term: "1yr", PaymentOption: "all-upfront",
+			CommitmentCost: 1200, EstimatedSavings: 100, BreakEvenMonths: 5.5,
+		},
+		{
+			Provider: common.ProviderAWS, Service: common.ServiceEC2,
+			Region: "us-east-1", ResourceType: "m5.xlarge",
+			Count: 1, Term: "1yr", PaymentOption: "no-upfront",
+			CommitmentCost: 0, EstimatedSavings: 40,
+		},
+	}, "aws")
+	require.Len(t, records, 2)
+
+	require.NotNil(t, records[0].BreakEvenMonths)
+	assert.InDelta(t, 5.5, *records[0].BreakEvenMonths, 1e-9)
+	assert.Nil(t, records[1].BreakEvenMonths)
+
+	raw, err := json.Marshal(records[0])
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"break_even_months":5.5`)
 }
 
 // TestScheduler_ConvertRecommendations_SavingsPercentage pins the CLI/GUI

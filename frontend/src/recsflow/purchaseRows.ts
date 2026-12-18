@@ -1,4 +1,5 @@
 import { formatCurrency, formatTerm } from '../utils';
+import { formatPaymentOption } from '../lib/table-format';
 import { serviceLabel } from '../lib/service-labels';
 import { showToast } from '../toast';
 import { recsState } from './recsState';
@@ -99,6 +100,7 @@ export function renderPurchaseModalRow(idx: number, paymentSource: 'override' | 
   const termCell = document.createElement('td');
   const termSelect = document.createElement('select');
   termSelect.className = 'purchase-row-term';
+  termSelect.setAttribute('aria-label', `Term, row ${idx + 1}`);
   for (const t of cellTermOptions(rec)) {
     const opt = document.createElement('option');
     opt.value = String(t);
@@ -115,6 +117,7 @@ export function renderPurchaseModalRow(idx: number, paymentSource: 'override' | 
   const paymentCell = document.createElement('td');
   const paymentSelect = document.createElement('select');
   paymentSelect.className = 'purchase-row-payment';
+  paymentSelect.setAttribute('aria-label', `Payment, row ${idx + 1}`);
   rebuildPaymentOptions(paymentSelect, cellPaymentOptions(rec, rec.term as 1 | 3, recsState.currentPurchaseCapacityPercent), (rec.payment ?? '') as BulkPurchasePayment | '');
   paymentCell.appendChild(paymentSelect);
   if (paymentSource === 'override') {
@@ -201,7 +204,7 @@ function rebuildPaymentOptions(
   for (const opt of options) {
     const o = document.createElement('option');
     o.value = opt;
-    o.textContent = opt;
+    o.textContent = formatPaymentOption(opt);
     if (opt === desired) {
       o.selected = true;
       matched = true;

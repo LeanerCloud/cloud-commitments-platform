@@ -284,7 +284,7 @@ export function updateBottomActionBox(visibleCount: number, loadedCount: number)
   if (planBtn) {
     planBtn.disabled = !planEnabled;
     planBtn.textContent = hasSelection
-      ? `Ladder from ${selectedVisibleCount} selected`
+      ? `Ladder ${selectedVisibleCount} selected`
       : 'Create ladder';
     if (planEnabled) {
       planBtn.title = 'Schedule a recurring ladder that will purchase these recommendations on a defined cadence';

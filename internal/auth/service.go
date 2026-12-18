@@ -82,8 +82,8 @@ func NewService(cfg ServiceConfig) *Service {
 	}
 
 	// Empty DashboardURL produces broken setup/reset emails because the
-	// service layer constructs links as fmt.Sprintf("%s/reset-password?...",
-	// dashboardURL, token) — an empty prefix yields "/reset-password?token=..."
+	// service layer constructs links as fmt.Sprintf("%s/reset-password#...",
+	// dashboardURL, token) — an empty prefix yields "/reset-password#token=..."
 	// which is unclickable in any MUA. Surface this loudly at startup so
 	// operators see the misconfiguration before the first user gets a broken
 	// invite email rather than after. See issue #355.
@@ -208,10 +208,10 @@ func (s *Service) getUserAndValidateStatus(ctx context.Context, email string) (*
 	// NOTE: when LockedUntil is set but the window has already expired, the user falls
 	// through here with FailedLoginAttempts and LockedUntil still set in memory.
 	// These fields are cleared in completeSuccessfulLogin after a successful password
-	// check. If the password check fails, recordFailedLogin re-locks the account
-	// correctly. This two-site invariant is intentional: clearing stale lock state
-	// here would require an extra store write on every login attempt for a
-	// previously-locked user, with no security benefit.
+	// check. If the password check fails, RecordFailedLogin restarts the count at 1
+	// and does not re-lock: the counter decays once a lockout expires. Clearing
+	// stale lock state here would need an extra store write on every login
+	// attempt for a previously-locked user, with no security benefit.
 
 	return user, nil
 }
@@ -241,6 +241,8 @@ func (s *Service) verifyPasswordAndMFA(ctx context.Context, user *User, req Logi
 	// Both branches return the same message as the "user not found" path so the
 	// full login failure surface is uniform (issue #416).
 	if user.PasswordHash == "" {
+		// Same cost as a wrong password, so timing does not reveal the account has no password.
+		s.verifyPassword(req.Password, s.dummyHashForCompare())
 		return errors.New(genericLoginError) //nolint:staticcheck // ST1005: user-facing message; capitalization intentional and asserted by tests
 	}
 

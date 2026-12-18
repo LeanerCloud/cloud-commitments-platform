@@ -27,6 +27,8 @@ const recommendationsScanChunkSize = 500
 // When SQL cannot reproduce a Go filter faithfully for this request (see
 // scheduler.PageRecommendations) the page is served by the Go-side scan
 // instead, which reads every filtered row the way the endpoint did before.
+// Paged responses carry gross savings only: net_savings is stamped on the
+// unpaginated list, by design (nets need the whole filtered set at once).
 func (h *Handler) getRecommendationsPage(ctx context.Context, scope auth.AccountScope, filter config.RecommendationFilter, page recommendationsPage) (*RecommendationsResponse, error) {
 	rows, err := h.recommendationsRowScope(ctx, scope, filter)
 	if err != nil {
@@ -208,7 +210,10 @@ func (c *recommendationsPageCollector) setPage(pg *config.RecommendationPage) er
 		return fmt.Errorf("recommendations page returned %d rows for limit %d", len(pg.Rows), c.page.limit)
 	}
 	c.rows = pg.Rows
-	c.summary = recommendationsSummary{count: pg.TotalCount, totalSavings: pg.TotalSavings, totalUpfront: pg.TotalUpfront, totalAmortized: pg.TotalAmortizedUpfront}
+	c.summary = recommendationsSummary{
+		count: pg.TotalCount, totalSavings: pg.TotalSavings, totalUpfront: pg.TotalUpfront,
+		totalAmortized: pg.TotalAmortizedUpfront, paybackUnverified: pg.HasUnverifiedPayback,
+	}
 	for _, r := range pg.Regions {
 		if c.summary.regionSet == nil {
 			c.summary.regionSet = make(map[string]struct{}, len(pg.Regions))

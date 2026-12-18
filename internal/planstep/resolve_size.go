@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"math/big"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/common"
@@ -40,6 +39,7 @@ func size(shown, stored *config.RecommendationRecord, product float64, n int, sh
 	out.Savings = stored.Savings * ratio
 	out.MonthlyCost = scaled(stored.MonthlyCost, ratio)
 	out.OnDemandCost = scaled(stored.OnDemandCost, ratio)
+	out.CoveredOnDemandCost = scaled(stored.CoveredOnDemandCost, ratio)
 	// The costs are stored's, so their currency is too (issue #361).
 	out.CommitmentCurrency = stored.CommitmentCurrency
 	if out.UpfrontCost < 0 || (out.MonthlyCost != nil && *out.MonthlyCost < 0) ||
@@ -66,12 +66,19 @@ func sizeSP(out, stored *config.RecommendationRecord, product float64, share *bi
 	if err != nil {
 		return 0, err
 	}
-	sized := math.Floor(hourly*product/100) / 100
-	if share != nil {
-		sized, err = exactSPHourly(hourly, share)
+	if share == nil {
+		// Legacy percent mode: product/10000 exactly, so a float product
+		// never floors an exact cent figure one cent short.
+		var pct *big.Rat
+		pct, err = decimalRatio(product)
 		if err != nil {
 			return 0, err
 		}
+		share = pct.Quo(pct, big.NewRat(10000, 1))
+	}
+	sized, err := exactSPHourly(hourly, share)
+	if err != nil {
+		return 0, err
 	}
 	return applySPSize(out, stored, keys, hourly, sized)
 }

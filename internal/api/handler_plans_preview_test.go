@@ -178,7 +178,7 @@ func TestPreviewPlan_FourStepWeeklyPlan(t *testing.T) {
 		got = append(got, s.Date)
 	}
 	day := func(n int) string { return before.AddDate(0, 0, n).Format(time.DateOnly) }
-	assert.Equal(t, []string{day(7), day(10), day(14), day(21)}, got)
+	assert.Equal(t, []string{day(7), day(14), day(21), day(28)}, got)
 	assert.Equal(t, 2400.0, *out.Steps[3].MonthlySavings, "the ignored max_step_commitment does not cap the preview")
 	assert.Equal(t, 80.0, *out.Steps[3].AchievedPercent)
 	assert.Equal(t, 1, f.src.calls)
@@ -219,8 +219,8 @@ func TestPreviewPlan_SavingsPlansMultiStepPreviewsAsAManualPlan(t *testing.T) {
 	require.NoError(t, err, "armed multi-step Savings Plans are refused at save, never at preview")
 	require.Equal(t, amountOK, out.AmountStatus)
 	require.Len(t, out.Steps, 4)
-	// each buy holds the next step for the 7-day grace period: delayed steps, never dropped ones
-	assert.Equal(t, []bool{false, true, true, true}, []bool{out.Steps[0].Delayed, out.Steps[1].Delayed, out.Steps[2].Delayed, out.Steps[3].Delayed})
+	// With 7-day weekly spacing (attaches +3/+10/+17/+24), the 7-day grace period lapses right on each next step's attach.
+	assert.Equal(t, []bool{false, false, false, false}, []bool{out.Steps[0].Delayed, out.Steps[1].Delayed, out.Steps[2].Delayed, out.Steps[3].Delayed})
 	first, err := time.Parse(time.DateOnly, out.Steps[0].Date)
 	require.NoError(t, err)
 	gaps := make([]int, 0, len(out.Steps))
@@ -229,5 +229,5 @@ func TestPreviewPlan_SavingsPlansMultiStepPreviewsAsAManualPlan(t *testing.T) {
 		require.NoError(t, err)
 		gaps = append(gaps, int(d.Sub(first).Hours()/24))
 	}
-	assert.Equal(t, []int{6, 13, 20}, gaps, "steps buy 7, 13, 20 and 27 days out: each waits for the previous hold")
+	assert.Equal(t, []int{7, 14, 21}, gaps, "weekly steps buy 7, 14, 21 and 28 days out when the 7-day hold lapses by step 2 attach")
 }

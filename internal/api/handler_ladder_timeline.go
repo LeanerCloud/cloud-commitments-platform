@@ -20,6 +20,24 @@ type ladderTimelineRequest struct {
 	provider  string
 }
 
+func (h *Handler) authorizeLadderTimelineAccount(ctx context.Context, session *Session, accountID, provider string, mismatchErr error) error {
+	account, err := h.requireAccountAccess(ctx, session, accountID)
+	if err != nil {
+		return err
+	}
+	if account.Provider != provider {
+		return mismatchErr
+	}
+	constraints := []auth.PermissionConstraints{{AccountIDs: []string{accountID}, Providers: []string{provider}, StrictScope: true}}
+	if scopeErr := h.requirePermissionConstraints(ctx, session, auth.ActionView, auth.ResourceConfig, constraints); scopeErr != nil {
+		return scopeErr
+	}
+	if common.ProviderType(provider) != common.ProviderAWS {
+		return NewClientError(501, "Ladder planning is currently available only for AWS accounts")
+	}
+	return nil
+}
+
 func (h *Handler) ladderTimelineScope(ctx context.Context, req *events.LambdaFunctionURLRequest) (ladderTimelineRequest, error) {
 	session, err := h.requirePermission(ctx, req, string(auth.ActionView), string(auth.ResourceConfig))
 	if err != nil {
@@ -30,20 +48,8 @@ func (h *Handler) ladderTimelineScope(ctx context.Context, req *events.LambdaFun
 	if accountID == "" || provider == "" {
 		return ladderTimelineRequest{}, NewClientError(400, "account_id and provider are required")
 	}
-	account, err := h.requireAccountAccess(ctx, session, accountID)
-	if err != nil {
-		return ladderTimelineRequest{}, err
-	}
-	if account.Provider != provider {
-		return ladderTimelineRequest{}, NewClientError(404, "account not found")
-	}
-	constraints := []auth.PermissionConstraints{{AccountIDs: []string{accountID}, Providers: []string{provider}, StrictScope: true}}
-	err = h.requirePermissionConstraints(ctx, session, auth.ActionView, auth.ResourceConfig, constraints)
-	if err != nil {
-		return ladderTimelineRequest{}, err
-	}
-	if common.ProviderType(provider) != common.ProviderAWS {
-		return ladderTimelineRequest{}, NewClientError(501, "Ladder planning is currently available only for AWS accounts")
+	if authErr := h.authorizeLadderTimelineAccount(ctx, session, accountID, provider, NewClientError(404, "account not found")); authErr != nil {
+		return ladderTimelineRequest{}, authErr
 	}
 	cursor, err := ladderTimelineCursor(params)
 	if err != nil {
@@ -89,4 +95,32 @@ func (h *Handler) getLadderTimelineRuns(ctx context.Context, req *events.LambdaF
 		return nil, err
 	}
 	return scope.store.ListLadderTimelineRuns(ctx, scope.accountID, scope.provider, scope.cursor)
+}
+
+func (h *Handler) getLadderRun(ctx context.Context, req *events.LambdaFunctionURLRequest, id string) (any, error) {
+	session, err := h.requirePermission(ctx, req, string(auth.ActionView), string(auth.ResourceConfig))
+	if err != nil {
+		return nil, err
+	}
+	if _, parseErr := uuid.Parse(id); parseErr != nil {
+		return nil, errNotFound
+	}
+	store, ok := h.config.(config.LadderTimelineStore)
+	if !ok {
+		return nil, NewClientError(503, "Ladder timeline storage is unavailable")
+	}
+	detail, err := store.GetLadderTimelineRun(ctx, id)
+	if errors.Is(err, config.ErrNotFound) {
+		return nil, errNotFound
+	}
+	if errors.Is(err, config.ErrLadderTimelineRate) {
+		return nil, NewClientError(500, "Ladder timeline contains a tranche with an unreadable commitment rate")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if authErr := h.authorizeLadderTimelineAccount(ctx, session, detail.AccountID, detail.Provider, errNotFound); authErr != nil {
+		return nil, authErr
+	}
+	return detail, nil
 }

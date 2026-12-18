@@ -13,6 +13,9 @@ export { convertFromMonthly, unitSuffix, unitLabel } from './savings-historyflow
 export type { SavingsUnit, SavingsSeries } from './savings-historyflow/units';
 export { savingsChart } from './savings-historyflow/chart';
 
+// Bumped per load so a slower, older response cannot render over a newer filter (P5-5).
+let loadGen = 0;
+
 /**
  * Load savings history data based on selected period
  */
@@ -39,6 +42,7 @@ export async function loadSavingsHistory(): Promise<void> {
     // the selected scope". Used when the API returns 0 data points.
     const filterDesc = buildFilterDesc(currentProvider, currentAccountIDs);
 
+    const gen = ++loadGen;
     try {
         const data = await getSavingsAnalytics({
             start: start.toISOString(),
@@ -47,6 +51,7 @@ export async function loadSavingsHistory(): Promise<void> {
             ...(currentProvider ? { provider: currentProvider } : {}),
             ...(currentAccountIDs.length > 0 ? { account_ids: currentAccountIDs } : {}),
         });
+        if (gen !== loadGen) return;
 
         if (!data.data_points || data.data_points.length === 0) {
             showEmptyState(chartContainer, emptyEl, statsEl, filterDesc);
@@ -61,6 +66,7 @@ export async function loadSavingsHistory(): Promise<void> {
         renderSavingsStats(data, start, end, interval);
         renderSavingsChart(data.data_points, interval, getSelectedUnit(), start, end, getSelectedSeries());
     } catch (error) {
+        if (gen !== loadGen) return;
         const msg = error instanceof Error ? error.message : 'Unknown error';
         console.error('Failed to load savings history:', msg);
         showErrorState(chartContainer, emptyEl, statsEl, msg);
