@@ -22,6 +22,7 @@ import { isAdmin } from './auth';
 import { confirmDialog } from './confirmDialog';
 import { canAccess } from './permissions';
 import { syncTabStops } from './lib/tablist';
+import { closeOpenModals } from './modal';
 
 interface TabMeta {
   title: string;
@@ -409,10 +410,25 @@ export function applyTabFromPath(): string {
  * Must be called once during init() before any switchTab call.
  */
 export function initRouter(): void {
+  let undoingPop = false;
   window.addEventListener('popstate', (e: PopStateEvent) => {
+    if (undoingPop) {
+      undoingPop = false;
+      return;
+    }
     const target = applyTabFromPath();
     const newId = (e.state as { id?: number } | null)?.id ?? 0;
     const delta = newId - historyId;
+
+    // An open dialog closes through its own cleanup first; one that must be
+    // acknowledged keeps the user here, so undo the history step.
+    if (!closeOpenModals()) {
+      if (delta !== 0) {
+        undoingPop = true;
+        window.history.go(-delta);
+      }
+      return;
+    }
 
     if (
       currentTab === 'admin' &&

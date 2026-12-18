@@ -251,6 +251,17 @@ export function closeModal(el: HTMLElement): void {
   }
 }
 
+/**
+ * Close every open modal through its own close path, topmost first. Returns
+ * false when one refuses (an acknowledgement-required dialog) and stays open.
+ */
+export function closeOpenModals(): boolean {
+  for (const m of [...modalStack].reverse()) {
+    if (m.isConnected) closeModal(m);
+  }
+  return !modalStack.some(m => m.isConnected);
+}
+
 function teardown(el: HTMLElement): void {
   const state = openModals.get(el);
   if (!state) return;
