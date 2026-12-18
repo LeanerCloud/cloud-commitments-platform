@@ -215,6 +215,17 @@ function clearPageContent(): void {
   while (container?.firstChild) container.removeChild(container.firstChild);
 }
 
+/**
+ * Move focus back into the overlay if it is open but focus is elsewhere. A
+ * deep-link opens the overlay while the shell is still hidden (auth-pending),
+ * where the initial focus() is a no-op; init calls this once the shell shows.
+ */
+export function focusArcheraPageIfOpen(): void {
+  const container = document.getElementById('archera-page-container');
+  if (!container || container.classList.contains('hidden') || container.contains(document.activeElement)) return;
+  container.querySelector<HTMLElement>('.archera-page-back')?.focus();
+}
+
 function onPageClosed(): void {
   clearPageContent();
   // Opened by an /archera-insurance deep-link: once dismissed, the URL must

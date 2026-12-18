@@ -6,7 +6,7 @@ import { switchTab, setActiveNav, applyTabFromPath, initRouter, canonicalTabPath
 import { restorePlanDraft } from '../plans';
 import { handlePurchaseDeeplink } from '../purchases-deeplink';
 import { handleRIExchangeDeeplink } from '../riexchange-deeplink';
-import { handleArcheraDeeplink } from '../archera';
+import { handleArcheraDeeplink, focusArcheraPageIfOpen } from '../archera';
 import { renderInitError } from '../init-error';
 import { stripTokenFromUrl } from '../utils';
 import { setupEventListeners } from './events';
@@ -27,6 +27,7 @@ export async function init(): Promise<void> {
     // index.html hides the shell until auth state is known; clear it on every
     // exit path (signed in, signed out, init error) so it is never left blank.
     document.body.classList.remove('auth-pending');
+    focusArcheraPageIfOpen();
   }
 }
 

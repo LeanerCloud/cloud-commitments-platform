@@ -19,6 +19,7 @@ import {
 } from './archera-harness';
 import {
   openArcheraPage,
+  focusArcheraPageIfOpen,
   closeArcheraPage,
   openArcheraOfferModal,
   closeArcheraOfferModal,
@@ -146,6 +147,14 @@ describe('openArcheraPage', () => {
     expect(window.location.pathname).toBe('/home');
     expect(window.location.search).toBe('?x=1');
     window.history.replaceState(null, '', '/');
+  });
+
+  it('focusArcheraPageIfOpen pulls focus back into an open overlay that lost it', () => {
+    openArcheraPage();
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    focusArcheraPageIfOpen();
+    expect(document.activeElement?.classList.contains('archera-page-back')).toBe(true);
   });
 
   it('re-rendering replaces content rather than stacking', () => {
