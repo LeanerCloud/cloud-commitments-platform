@@ -876,6 +876,13 @@ paths:
         per minute per user; the 429 carries Retry-After. Plans the preview cannot price
         (already started, no veto window, unsupported settings) answer 200 with
         amount_status unsupported and no steps.
+        plan_id previews a stored ladder built from selected recommendations
+        (the Edit form cannot describe its services): the stored services and
+        progress are used, ramp, notification days and target accounts come from
+        the body, and dates count from today. It also requires view:plans and
+        access to the ladder (404 otherwise, as for an unknown id), is refused
+        for any other ladder (400) and cannot be combined with groups, provider,
+        service, term, payment or target_coverage (400).
       parameters:
         - $ref: '#/components/parameters/CSRFToken'
       requestBody:
@@ -8150,6 +8157,11 @@ components:
         - $ref: '#/components/schemas/PlanRequest'
         - type: object
           required: [target_accounts]
+          properties:
+            plan_id:
+              type: string
+              format: uuid
+              description: A stored ladder built from selected recommendations; see the operation description.
     PlanPreviewResponse:
       type: object
       required: [amount_status, currency, note, baseline_on_demand_monthly, steps, break_even_date, first_expiry]
