@@ -9,6 +9,7 @@ import {
   initPurchasingNav,
   refreshPurchasingNav,
   isSectionAvailable,
+  jumpToHashSection,
   resetPurchasingNavForTests,
 } from '../purchasing-nav';
 
@@ -112,6 +113,47 @@ describe('purchasing section nav', () => {
     document.body.innerHTML = '';
     expect(() => { initPurchasingNav(); refreshPurchasingNav(); }).not.toThrow();
     expect(isSectionAvailable(null)).toBe(false);
+  });
+});
+
+describe('jumpToHashSection', () => {
+  let scrollSpy: jest.Mock;
+
+  beforeEach(() => {
+    buildPanel();
+    document.body.insertAdjacentHTML('beforeend', '<div id="outside"><p>x</p></div>');
+    scrollSpy = jest.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    window.history.replaceState({ id: 7 }, '', '/admin/purchasing?x=1');
+  });
+
+  test('a hash naming a panel section scrolls, focuses it and removes the hash', () => {
+    window.history.replaceState({ id: 7 }, '', '/admin/purchasing?x=1#aws-settings');
+    const replace = jest.spyOn(window.history, 'replaceState');
+    jumpToHashSection();
+    const aws = document.getElementById('aws-settings')!;
+    expect(scrollSpy.mock.instances[0]).toBe(aws);
+    expect(document.activeElement).toBe(aws);
+    expect(replace).toHaveBeenCalledWith({ id: 7 }, '', '/admin/purchasing?x=1');
+    expect(window.location.hash).toBe('');
+    expect(window.location.search).toBe('?x=1');
+    replace.mockRestore();
+  });
+
+  test.each(['#outside', '#nope', '#azure-settings', '#%E0%A4%A', ''])('hash %p is a no-op that leaves the URL alone', (hash) => {
+    window.location.hash = hash;
+    const before = window.location.href;
+    jumpToHashSection();
+    expect(scrollSpy).not.toHaveBeenCalled();
+    expect(window.location.href).toBe(before);
+  });
+
+  test('after the user left the Purchasing sub-tab the hash is kept and nothing is focused', () => {
+    document.getElementById('purchasing-panel')!.classList.add('hidden');
+    window.location.hash = '#aws-settings';
+    jumpToHashSection();
+    expect(scrollSpy).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('#aws-settings');
   });
 });
 

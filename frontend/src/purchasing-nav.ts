@@ -55,6 +55,26 @@ export function jumpToSection(section: HTMLElement): void {
 }
 
 /**
+ * Deep link: when the URL hash names a visible section inside the panel, jump
+ * to it, then drop the hash so a later sub-tab switch or reload does not jump
+ * again. replaceState fires no popstate, so the SPA router is not re-run.
+ */
+export function jumpToHashSection(): void {
+  let id = '';
+  try {
+    id = decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    return;
+  }
+  if (id === '') return;
+  const section = document.getElementById(id);
+  const panel = document.getElementById(PANEL_ID);
+  if (!section || !panel || section === panel || !panel.contains(section) || !isSectionAvailable(section)) return;
+  jumpToSection(section);
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+}
+
+/**
  * Wire the link row once. Safe to call repeatedly: the click handler is a
  * single delegated listener marked on the nav element, and the observer is
  * only created once.

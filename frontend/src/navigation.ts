@@ -7,6 +7,7 @@ import { loadRecommendations } from './recommendations';
 import { loadPlans } from './plans';
 import { initHistoryDateRange, loadHistory } from './history';
 import { loadGlobalSettings, isUnsavedChanges, loadAccountsTab } from './settings';
+import { jumpToHashSection } from './purchasing-nav';
 import { disposeLadderTimeline } from './ladder-timeline';
 import { loadUsers } from './users';
 import { loadApiKeys } from './apikeys';
@@ -354,7 +355,7 @@ export function switchSettingsSubTab(subTab: string, opts: SwitchTabOptions = {}
       void loadGlobalSettings();
       break;
     case 'purchasing':
-      void loadGlobalSettings();
+      void loadGlobalSettings().then(jumpToHashSection);
       void loadAutomationSettings();
       break;
     case 'accounts':

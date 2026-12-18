@@ -98,3 +98,19 @@ test('an admin without execute:purchases cannot arm it, even after the exchange 
   await expect(toggle(page)).toBeDisabled();
   await expect(page.locator('#setting-auto-purchase-note')).toContainText('execute:purchases');
 });
+
+test('a #global-auto-purchase deep link lands on the row once and drops the hash', async ({ page }) => {
+  await setup(page, ok);
+  await page.goto('/admin/purchasing#global-auto-purchase');
+  const row = page.locator('#global-auto-purchase');
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+  await expect(page).toHaveURL(/\/admin\/purchasing$/);
+
+  await page.locator('#admin-subtab-general').click();
+  await expect(page).toHaveURL(/\/admin\/general$/);
+  await page.locator('#admin-subtab-purchasing').click();
+  await expect(page).toHaveURL(/\/admin\/purchasing$/);
+  await expect(toggle(page)).toBeEnabled();
+  await expect(row).not.toBeFocused();
+});
