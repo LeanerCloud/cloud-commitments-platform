@@ -68,16 +68,22 @@ export function openPlanForm(modal: HTMLElement, restartsFromToday = false): voi
   openModal(modal, { initialFocus: '#plan-name', onClose: resetPlanModalState });
 }
 
+let planModalResetRan = false;
+
 /**
  * Close plan modal. The cleanup runs as openModal's onClose, so Escape and
- * every other close path get it too.
+ * every other close path get it too; when no dialog was open to run it, it
+ * still runs here, because callers rely on this to clear leftover edit state.
  */
 export function closePlanModal(): void {
   const planModal = document.getElementById('plan-modal');
+  planModalResetRan = false;
   if (planModal) closeModal(planModal);
+  if (!planModalResetRan) resetPlanModalState();
 }
 
 function resetPlanModalState(): void {
+  planModalResetRan = true;
   disposePlanEditor?.(); disposePlanEditor = undefined;
   plansState.planAutomationRead += 1;
   plansState.planModalEpoch++;

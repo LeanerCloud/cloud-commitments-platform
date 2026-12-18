@@ -269,6 +269,18 @@ describe('Ladders Module', () => {
       expect(() => closePlanModal()).not.toThrow();
     });
 
+    test('closePlanModal clears leftover edit state even when no dialog is open', () => {
+      const provider = document.getElementById('plan-provider') as HTMLSelectElement;
+      setPlanFieldsLocked(true, true);
+      sessionStorage.setItem('cudly:plan-form-draft', '{}');
+      expect(document.getElementById('plan-modal')!.classList.contains('hidden')).toBe(true);
+
+      closePlanModal();
+
+      expect(provider.disabled).toBe(false);
+      expect(sessionStorage.getItem('cudly:plan-form-draft')).toBeNull();
+    });
+
     test('Escape runs the same cleanup as Cancel: unlocks fields and clears the draft', () => {
       openNewPlanModal();
       const provider = document.getElementById('plan-provider') as HTMLSelectElement;
