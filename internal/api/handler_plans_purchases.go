@@ -194,6 +194,10 @@ func validateScheduledRamp(plan *config.PurchasePlan, count int) error {
 	return nil
 }
 
+// autoPurchaseDisabledGloballyCode lets the UI recognise the 409 without
+// matching message text.
+const autoPurchaseDisabledGloballyCode = "auto_purchase_disabled_globally"
+
 func (h *Handler) requireAutomaticScheduling(ctx context.Context, plan *config.PurchasePlan) error {
 	if plan.MaxStepCommitment == nil {
 		return NewClientError(409, "automatic ladders require max_step_commitment")
@@ -203,7 +207,8 @@ func (h *Handler) requireAutomaticScheduling(ctx context.Context, plan *config.P
 		return err
 	}
 	if global == nil || !global.AutoPurchaseEnabled {
-		return NewClientError(409, "automatic purchasing is disabled globally")
+		return NewClientErrorWithDetails(409, "automatic purchasing is disabled globally",
+			map[string]any{"code": autoPurchaseDisabledGloballyCode})
 	}
 	return nil
 }

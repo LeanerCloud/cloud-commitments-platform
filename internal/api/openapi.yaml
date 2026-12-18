@@ -1145,7 +1145,8 @@ paths:
             The plan is disabled, has unsupported scheduling settings, no target
             accounts or insufficient remaining steps, or the requested steps are
             occupied. Automatic plans also require a valid commitment cap and
-            the global automatic purchasing switch. A plan managed by the
+            the global automatic purchasing switch (code
+            auto_purchase_disabled_globally). A plan managed by the
             schedule editor is refused whole (code editor_reconciliation_required).
             A future start_date earlier than now plus the plan's notice window
             plus one day (notification_days_before + 1 days of 24 hours) is
@@ -7593,6 +7594,15 @@ components:
     GlobalConfig:
       type: object
       properties:
+        auto_purchase_enabled:
+          type: boolean
+          description: |
+            Global automatic-purchasing switch; default false. While off, no
+            ladder buys automatically. Turning it on (off to on) needs
+            update:config, an unrestricted account scope and an unconstrained
+            execute:purchases grant held by a signed-in user; the admin API
+            key is refused with 403. Turning it off needs only update:config.
+            An absent key leaves the stored value unchanged.
         enabled_providers:
           type: array
           description: A write that carries this key must list at least one provider; an empty list or null returns 400. A GET on a fresh install can return an empty list.

@@ -115,6 +115,11 @@ func TestAddPurchasesValidatesLockedPlan(t *testing.T) {
 			n, err := h.createPlannedPurchasesTx(ctx, nil, plan.ID, 1, first, nil, &Session{UserID: apiKeyAdminUserID})
 			if tt.want != "" {
 				require.ErrorContains(t, err, tt.want)
+				if tt.name == "switch off" {
+					ce, ok := IsClientError(err)
+					require.True(t, ok)
+					assert.Equal(t, autoPurchaseDisabledGloballyCode, ce.details["code"])
+				}
 				assert.Zero(t, n)
 				store.AssertNotCalled(t, "SavePurchaseExecutionTx")
 			} else {
