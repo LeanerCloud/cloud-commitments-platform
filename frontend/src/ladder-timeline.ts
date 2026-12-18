@@ -154,7 +154,7 @@ export async function initLadderTimeline(root: HTMLElement, configs: readonly La
     }
     if (visible.length === 0) {
       const rationale = runs.flatMap(item => item.actions.map(action => action.rationale)).filter(Boolean).join(' ');
-      table.textContent = events.length ? 'No purchases match these filters. Clear filters to see the retained plan.' : `No planned purchase tranches. ${rationale}`;
+      table.textContent = events.length ? 'No purchases match these filters. Clear filters to see the retained ladder.' : `No planned purchase tranches. ${rationale}`;
       // With nothing retained, the table message is the whole story (#1690).
       if (!events.length) { summary.textContent = ''; snapshot.textContent = ''; }
       return;

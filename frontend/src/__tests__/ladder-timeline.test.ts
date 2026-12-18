@@ -401,3 +401,18 @@ test('refreshLadderTimeline re-evaluates the state after a config save and a kil
   expect(state()).toContain('Timeline loaded');
   expect(getLadderEvents).toHaveBeenCalledTimes(3);
 });
+
+test('an enabled config with no runs says no ladder runs have been recorded', async () => {
+  jest.mocked(getLadderRuns).mockResolvedValue([]);
+  const cfg = { cloud_account_id: 'account', provider: 'aws', enabled: true } as unknown as Parameters<typeof refreshLadderTimeline>[0][number];
+  await initLadderTimeline(document.getElementById('timeline')!, [cfg], true);
+  expect(document.querySelector('[data-state]')!.textContent).toBe('No ladder runs have been recorded for this account.');
+});
+
+test('a filter that matches nothing points at the retained ladder', async () => {
+  await initLadderTimeline(document.getElementById('timeline')!, [], false);
+  const filter = document.querySelector<HTMLSelectElement>('[data-filter="term"]')!;
+  filter.add(new Option('3yr', '3yr'));
+  filter.value = '3yr'; filter.dispatchEvent(new Event('change'));
+  expect(document.querySelector('[data-table]')!.textContent).toBe('No purchases match these filters. Clear filters to see the retained ladder.');
+});
