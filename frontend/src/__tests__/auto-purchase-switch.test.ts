@@ -177,6 +177,31 @@ describe('Global Auto-Purchase switch', () => {
     expect(errorText()).toContain('Reload this page');
   });
 
+  it('a successful load after an unknown state clears indeterminate and re-enables the box', async () => {
+    (api.updateConfig as jest.Mock).mockRejectedValue(apiErr('boom', 500));
+    (api.getConfig as jest.Mock).mockRejectedValue(apiErr('boom', 500));
+    initAutoPurchaseSwitch(true);
+    await flip();
+    expect(toggle().indeterminate).toBe(true);
+    initAutoPurchaseSwitch(false);
+    expect(toggle().indeterminate).toBe(false);
+    expect(toggle().checked).toBe(false);
+    expect(toggle().disabled).toBe(false);
+    expect(errorText()).toBe('');
+  });
+
+  it('a load that started during an in-flight write and lands after it does not overwrite the result', async () => {
+    let resolve!: (v: unknown) => void;
+    (api.updateConfig as jest.Mock).mockReturnValue(new Promise((r) => { resolve = r; }));
+    initAutoPurchaseSwitch(true);
+    await flip();
+    const loadStartedMidWrite = autoPurchaseWriteCount();
+    resolve({ status: 'ok' });
+    await flush();
+    initAutoPurchaseSwitch(true, loadStartedMidWrite);
+    expect(toggle().checked).toBe(false);
+  });
+
   it('a load that started before a write does not overwrite the written value', async () => {
     initAutoPurchaseSwitch(true);
     const before = autoPurchaseWriteCount();

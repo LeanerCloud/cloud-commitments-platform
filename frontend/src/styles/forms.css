@@ -220,6 +220,17 @@ input:checked + .slider:before {
     transform: translateX(24px);
 }
 
+/* Unknown state (a failed write whose result could not be read back): striped, knob centred, neither on nor off. */
+input:indeterminate + .slider {
+    background: repeating-linear-gradient(45deg, var(--cudly-border), var(--cudly-border) 4px, var(--cudly-white) 4px, var(--cudly-white) 8px);
+    border: 1px solid var(--cudly-border);
+}
+
+input:indeterminate + .slider:before {
+    transform: translateX(12px);
+    border: 1px solid var(--cudly-border);
+}
+
 /* Form sections */
 .form-section {
     margin-bottom: 1.5rem;

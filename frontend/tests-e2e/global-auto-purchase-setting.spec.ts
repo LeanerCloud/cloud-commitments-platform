@@ -57,6 +57,7 @@ test('confirming sends exactly {auto_purchase_enabled: true}', async ({ page }) 
 test('keyboard: Space opens the confirm on Cancel, Enter cancels and sends nothing', async ({ page }) => {
   const h = await setup(page, ok);
   await page.goto('/admin/purchasing');
+  await expect(toggle(page)).toBeEnabled();
   await toggle(page).focus();
   await page.keyboard.press('Space');
   await expect(dialog(page)).toBeVisible();
@@ -72,6 +73,7 @@ for (const [name, message] of [['the admin API key refusal', API_KEY_DENIED], ['
   test(`a 403 with ${name} shows the server text and leaves the box off`, async ({ page }) => {
     const h = await setup(page, () => ({ status: 403, json: { error: message } }));
     await page.goto('/admin/purchasing');
+    await expect(toggle(page)).toBeEnabled();
     await slider(page).click();
     await dialog(page).getByRole('button', { name: 'Turn on Global Auto-Purchase' }).click();
     await expect(alert(page)).toBeVisible();
@@ -84,6 +86,7 @@ for (const [name, message] of [['the admin API key refusal', API_KEY_DENIED], ['
 test('a 500 that committed server-side leaves the box on with an explanation', async ({ page }) => {
   await setup(page, () => ({ status: 500, json: { error: 'boom' }, committed: true }));
   await page.goto('/admin/purchasing');
+  await expect(toggle(page)).toBeEnabled();
   await slider(page).click();
   await dialog(page).getByRole('button', { name: 'Turn on Global Auto-Purchase' }).click();
   await expect(alert(page)).toContainText('Global Auto-Purchase is now on');
@@ -113,4 +116,27 @@ test('a #global-auto-purchase deep link lands on the row once and drops the hash
   await expect(page).toHaveURL(/\/admin\/purchasing$/);
   await expect(toggle(page)).toBeEnabled();
   await expect(row).not.toBeFocused();
+});
+
+test('an unknown state is drawn neither as on nor as off', async ({ page }) => {
+  await setup(page, ok, true);
+  await page.goto('/admin/purchasing');
+  await expect(toggle(page)).toBeEnabled();
+  await expect(toggle(page)).toBeChecked();
+  const knob = () => page.locator('#global-auto-purchase .slider').evaluate(el => ({
+    image: getComputedStyle(el).backgroundImage,
+    x: new DOMMatrix(getComputedStyle(el, '::before').transform).m41,
+  }));
+  await expect.poll(async () => (await knob()).x).toBe(24);
+  const on = await knob();
+  await page.route('**/api/config', route => route.fulfill({ status: 500, json: { error: 'boom' } }));
+  await slider(page).click();
+  await expect(toggle(page)).toBeDisabled();
+  await expect(alert(page)).toContainText('may be on or off');
+  expect(await toggle(page).evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(true);
+  await expect.poll(async () => (await knob()).x).toBe(12);
+  const unknown = await knob();
+  expect(unknown.image).toContain('repeating-linear-gradient');
+  expect(on.x).toBe(24);
+  expect(on.image).toBe('none');
 });

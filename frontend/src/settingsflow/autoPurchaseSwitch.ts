@@ -101,6 +101,7 @@ async function onChange(toggle: HTMLInputElement): Promise<void> {
     await recover(toggle, !next, err);
   } finally {
     inFlight = false;
+    writes += 1;
     applyGate();
     // A disabled control drops focus, so hand it back for keyboard users.
     if (hadFocus && !toggle.disabled) toggle.focus();

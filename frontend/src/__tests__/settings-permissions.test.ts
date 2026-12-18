@@ -33,6 +33,7 @@ import {
 } from './settings-permissions-harness';
 import { loadGlobalSettings, resetConfigCache } from '../settings';
 import * as api from '../api';
+import * as state from '../state';
 
 describe('Settings page permission gating (issue #365)', () => {
   beforeEach(() => {
@@ -181,7 +182,10 @@ describe('Settings config load: graceful degradation on permission errors (issue
   });
 
   test('a failed GET leaves the Global Auto-Purchase switch disabled', async () => {
-    mockUser('admin');
+    (state.getCurrentUser as jest.Mock).mockReturnValue({
+      id: 'u', email: 'u@example.com', groups: [],
+      effectivePermissions: [{ action: 'update', resource: 'config' }, { action: 'execute', resource: 'purchases' }],
+    });
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.id = 'setting-auto-purchase-enabled';
@@ -194,6 +198,23 @@ describe('Settings config load: graceful degradation on permission errors (issue
 
     expect(box.disabled).toBe(true);
     expect(box.checked).toBe(false);
+  });
+
+  test('a successful GET enables the switch for a user who may use it', async () => {
+    (state.getCurrentUser as jest.Mock).mockReturnValue({
+      id: 'u', email: 'u@example.com', groups: [],
+      effectivePermissions: [{ action: 'update', resource: 'config' }, { action: 'execute', resource: 'purchases' }],
+    });
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.id = 'setting-auto-purchase-enabled';
+    box.disabled = true;
+    box.dataset['gate'] = 'self';
+    document.getElementById('purchasing-panel')!.appendChild(box);
+
+    await loadGlobalSettings();
+
+    expect(box.disabled).toBe(false);
   });
 
   test('403 error with message not starting with "permission denied" still shows error banner', async () => {
