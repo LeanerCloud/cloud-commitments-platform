@@ -351,6 +351,34 @@ describe('modal focus-trap helper', () => {
       expect(a.classList.contains('hidden')).toBe(true);
     });
 
+    test('Escape from body honours the dialog capture-phase busy guard', () => {
+      const { modal } = buildModal();
+      openModal(modal);
+      let pending = true;
+      modal.addEventListener('keydown', e => {
+        if (pending && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); }
+      }, true);
+      (document.activeElement as HTMLElement).blur();
+
+      dispatchKey(document.body, 'Escape');
+      expect(modal.classList.contains('hidden')).toBe(false);
+
+      pending = false;
+      dispatchKey(document.body, 'Escape');
+      expect(modal.classList.contains('hidden')).toBe(true);
+    });
+
+    test('a modal removed from the DOM without closeModal does not block the next one', () => {
+      const gone = buildModal().modal;
+      openModal(gone);
+      gone.remove();
+      const next = buildModal().modal;
+      openModal(next);
+
+      dispatchKey(document.body, 'Escape');
+      expect(next.classList.contains('hidden')).toBe(true);
+    });
+
     test('an Escape already handled (defaultPrevented) does not close the modal', () => {
       const { modal } = buildModal();
       openModal(modal);

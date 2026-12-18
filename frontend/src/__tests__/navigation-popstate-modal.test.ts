@@ -4,7 +4,7 @@
  */
 import { setPathname } from './navigation-harness';
 import { switchTab, initRouter } from '../navigation';
-import { openModal } from '../modal';
+import { openModal, closeModal } from '../modal';
 
 const TABS = ['home', 'opportunities', 'plans', 'purchases', 'inventory', 'admin'];
 let onClose: jest.Mock;
@@ -58,9 +58,25 @@ describe('popstate with an open dialog', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(document.getElementById('plans-tab')!.classList.contains('active')).toBe(true);
     expect(go).toHaveBeenCalledWith(-5);
-    // The browser then reports the step back; that popstate must be ignored.
-    setPathname('/plans');
-    window.dispatchEvent(new PopStateEvent('popstate', { state: { id: 0 } }));
     go.mockRestore();
+  });
+
+  it('stops at the first dialog that must be acknowledged and leaves those beneath open', () => {
+    const lower = buildModal('lower-modal');
+    openModal(lower, { onClose });
+    const upper = buildModal('apikey-modal');
+    upper.dataset['requireAck'] = 'true';
+    openModal(upper);
+    const go = jest.spyOn(window.history, 'go').mockImplementation(() => undefined);
+
+    setPathname('/home');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { id: 3 } }));
+
+    expect(lower.classList.contains('hidden')).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    go.mockRestore();
+    delete upper.dataset['requireAck'];
+    closeModal(upper);
+    closeModal(lower);
   });
 });
