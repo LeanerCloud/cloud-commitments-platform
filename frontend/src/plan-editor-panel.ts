@@ -216,7 +216,14 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
     build(false);
   };
   const showPreview = (state: PlanPreviewState): void => {
-    if (state.kind === 'loading') { leavePriced(); options.preview!.onState?.(state); return; }
+    if (state.kind === 'loading') {
+      leavePriced();
+      previewView!.render(state, 100);
+      const reason = field('reason');
+      if (!reason.hidden) status!.textContent = reason.textContent;
+      options.preview!.onState?.(state);
+      return;
+    }
     const was = chartShown;
     const coverageInput = Number(form.querySelector<HTMLInputElement>('#plan-coverage')?.value);
     chartShown = previewView!.render(state, Number.isFinite(coverageInput) && coverageInput > 0 ? coverageInput : 100);
@@ -246,8 +253,7 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   const retrigger = (event: Event): void => {
     const id = (event.target as HTMLElement | null)?.id ?? '';
     if (!previewController || previewIgnoredIds.includes(id)) return;
-    leavePriced();
-    options.preview?.onState?.({ kind: 'loading' });
+    showPreview({ kind: 'loading' });
     previewController.trigger();
   };
   document.addEventListener(PLAN_ACCOUNTS_CHANGED, retrigger);

@@ -54,7 +54,6 @@ export interface PlanPreviewView {
 
 export function createPlanPreviewView(parts: PlanPreviewViewParts): PlanPreviewView {
   let handle: PlanPreviewChartHandle | null = null;
-  let showing = false;
   const clear = (): void => {
     handle?.destroy();
     handle = null;
@@ -64,14 +63,13 @@ export function createPlanPreviewView(parts: PlanPreviewViewParts): PlanPreviewV
   };
   return {
     render(state, targetCoverage) {
-      // A pending request keeps a chart already on screen; with no chart it
-      // says so, instead of leaving a stale "Select an account" prompt up.
+      // The panel drops the priced block while a request is pending, so loading clears
+      // the view too and says so, instead of leaving a stale prompt or chart.
       if (state.kind === 'loading') {
-        if (!showing) {
-          parts.reason.textContent = LOADING;
-          parts.reason.hidden = false;
-        }
-        return showing;
+        clear();
+        parts.reason.textContent = LOADING;
+        parts.reason.hidden = false;
+        return false;
       }
       const reason = planPreviewReason(state);
       parts.reason.textContent = reason ?? '';
@@ -81,7 +79,6 @@ export function createPlanPreviewView(parts: PlanPreviewViewParts): PlanPreviewV
         if (handle.moneyAvailable) {
           renderPlanPreviewTiles(parts.tiles, state.response);
           parts.note.textContent = `${ESTIMATE_NOTE} ${state.response.note}`.trim();
-          showing = true;
           return true;
         }
         // An ok status with a missing money field is a server fault: say so rather than draw zeros.
@@ -89,12 +86,10 @@ export function createPlanPreviewView(parts: PlanPreviewViewParts): PlanPreviewV
         parts.reason.hidden = false;
       }
       clear();
-      showing = false;
       return false;
     },
     destroy() {
       clear();
-      showing = false;
     },
   };
 }

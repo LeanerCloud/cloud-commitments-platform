@@ -44,6 +44,28 @@ beforeEach(() => {
 });
 afterEach(() => { dispose?.(); jest.useRealTimers(); });
 
+describe('loading preview', () => {
+  it('says amounts are loading in the reason and the live region, never the select-an-account prompt', async () => {
+    (previewPlan as jest.Mock).mockReturnValue(new Promise(() => {}));
+    await mount();
+    expect(q('reason').hidden).toBe(false);
+    expect(q('reason').textContent).toBe('Loading amounts...');
+    expect(q('status').textContent).toBe('Loading amounts...');
+    expect(q('preview').hidden).toBe(true);
+  });
+
+  it('replaces a showing chart with the loading text while the next request is pending', async () => {
+    await mount();
+    expect(q('preview').hidden).toBe(false);
+    (previewPlan as jest.Mock).mockReturnValue(new Promise(() => {}));
+    edit('plan-coverage', '70');
+    document.dispatchEvent(new Event(PLAN_ACCOUNTS_CHANGED));
+    expect(q('preview').hidden).toBe(true);
+    expect(q('reason').textContent).toBe('Loading amounts...');
+    expect(q('status').textContent).toBe('Loading amounts...');
+  });
+});
+
 describe('priced preview', () => {
   it('shows tiles, legend host, chart and the estimate note, and hides the second date set', async () => {
     await mount();

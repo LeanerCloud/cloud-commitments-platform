@@ -25,7 +25,7 @@ const RECOMMENDATIONS: PermissionEntry[] = [
 
 interface Opened { created: Array<Record<string, unknown>>; previews: Array<Record<string, unknown>> }
 
-async function openPlan(page: Page, permissions: PermissionEntry[], reply: () => Record<string, unknown>): Promise<Opened> {
+async function openPlan(page: Page, permissions: PermissionEntry[], reply: () => Record<string, unknown>, delayMs = 0): Promise<Opened> {
   await seedAuth(page);
   await mockApi(page);
   await withPermissions(page, permissions, permissions === PURCHASER_PERMISSIONS);
@@ -38,6 +38,7 @@ async function openPlan(page: Page, permissions: PermissionEntry[], reply: () =>
     if (path.endsWith('/accounts')) await route.fulfill({ json: request.method() === 'GET' ? [ACCOUNTS[0]] : {} });
     else if (path.endsWith('/plans/preview')) {
       opened.previews.push(request.postDataJSON() as Record<string, unknown>);
+      if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
       await route.fulfill({ json: reply() });
     } else if (request.method() === 'POST') {
       opened.created.push(request.postDataJSON() as Record<string, unknown>);
@@ -54,6 +55,16 @@ async function openPlan(page: Page, permissions: PermissionEntry[], reply: () =>
 
 const panel = (page: Page) => page.locator('#plan-editor-panel');
 const shot = async (page: Page, name: string): Promise<void> => { if (SHOTS) await page.waitForTimeout(1000); if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+
+test('while the preview request is pending the panel says amounts are loading', async ({ page }) => {
+  await openPlan(page, PURCHASER_PERMISSIONS, () => OK, 3000);
+  const reason = panel(page).locator('[data-editor="reason"]');
+  const live = panel(page).locator('[data-editor="status"]');
+  await expect(reason).toHaveText('Loading amounts...');
+  await expect(live).toHaveText('Loading amounts...');
+  await expect(panel(page).locator('.plan-preview-live')).toBeHidden();
+  await expect(panel(page).locator('.plan-preview-live')).toBeVisible({ timeout: 10000 });
+});
 
 test('a priced preview shows tiles, legend, chart and table, and the footer quotes the same first date', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

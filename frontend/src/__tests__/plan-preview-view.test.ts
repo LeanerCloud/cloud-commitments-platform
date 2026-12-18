@@ -20,3 +20,15 @@ describe('plan preview view loading state', () => {
     expect(planPreviewReason({ kind: 'loading' })).toBeNull();
   });
 });
+
+test('loading replaces a showing chart with the loading text', () => {
+  const p = parts();
+  const handle = { moneyAvailable: true, destroy: jest.fn() };
+  jest.spyOn(require('../plan-preview-chart'), 'renderPlanPreviewChart').mockReturnValue(handle);
+  const view = createPlanPreviewView(p);
+  const { okResponse } = require('./mocks/planPreviewFixture');
+  expect(view.render({ kind: 'ok', response: okResponse }, 80)).toBe(true);
+  expect(view.render({ kind: 'loading' }, 80)).toBe(false);
+  expect(handle.destroy).toHaveBeenCalled();
+  expect(p.reason.textContent).toBe('Loading amounts...');
+});
