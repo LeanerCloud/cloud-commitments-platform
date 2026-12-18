@@ -27,6 +27,7 @@ const IDLE_REASONS = {
   incomplete: '',
 } as const;
 
+const LOADING = 'Loading amounts...';
 const UNAVAILABLE = 'Amount unavailable right now.';
 
 /** The sentence shown instead of the chart, or null while the chart shows (or a request is pending). */
@@ -63,8 +64,15 @@ export function createPlanPreviewView(parts: PlanPreviewViewParts): PlanPreviewV
   };
   return {
     render(state, targetCoverage) {
-      // A pending request keeps what is on screen; the next state replaces it.
-      if (state.kind === 'loading') return showing;
+      // A pending request keeps a chart already on screen; with no chart it
+      // says so, instead of leaving a stale "Select an account" prompt up.
+      if (state.kind === 'loading') {
+        if (!showing) {
+          parts.reason.textContent = LOADING;
+          parts.reason.hidden = false;
+        }
+        return showing;
+      }
       const reason = planPreviewReason(state);
       parts.reason.textContent = reason ?? '';
       parts.reason.hidden = !reason;
