@@ -157,6 +157,19 @@ describe('openArcheraPage', () => {
     expect(document.activeElement?.classList.contains('archera-page-back')).toBe(true);
   });
 
+  it('names the dialog by an h1 with the id the container references', () => {
+    openArcheraPage();
+    expect(document.querySelector('#archera-page-container h1')!.id).toBe('archera-page-title');
+  });
+
+  it('focusArcheraPageIfOpen leaves focus alone when it is already inside the overlay', () => {
+    openArcheraPage();
+    const link = document.querySelector<HTMLElement>('#archera-page-container a[href]')!;
+    link.focus();
+    focusArcheraPageIfOpen();
+    expect(document.activeElement).toBe(link);
+  });
+
   it('re-rendering replaces content rather than stacking', () => {
     openArcheraPage();
     openArcheraPage();

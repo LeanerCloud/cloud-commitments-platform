@@ -29,6 +29,23 @@ test('Tab never leaves the Archera overlay and Escape closes it', async ({ page 
   expect(new URL(page.url()).pathname).toBe('/home');
 });
 
+test('clicking non-interactive text keeps Tab and Escape inside the overlay', async ({ page }) => {
+  await page.goto('/archera-insurance');
+  const overlay = page.locator('#archera-page-container');
+  await expect(overlay.locator('h1')).toHaveText('Archera Insurance');
+  await overlay.locator('.archera-page-lead').click();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('#archera-page-container'))).toBe(true);
+  await overlay.locator('.archera-page-lead').click();
+  await page.keyboard.press('Escape');
+  await expect(overlay).toBeHidden();
+});
+
+test('the overlay is a modal dialog named by its heading', async ({ page }) => {
+  await page.goto('/archera-insurance');
+  await expect(page.getByRole('dialog', { name: 'Archera Insurance' })).toBeVisible();
+});
+
 test('the /archera-insurance URL survives a reload', async ({ page }) => {
   await page.goto('/archera-insurance');
   await expect(page.locator('#archera-page-container h1')).toHaveText('Archera Insurance');

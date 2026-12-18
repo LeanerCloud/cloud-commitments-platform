@@ -284,6 +284,7 @@ function buildArcheraPage(root: HTMLElement): void {
   root.appendChild(buildBackButton());
 
   const h1 = document.createElement('h1');
+  h1.id = 'archera-page-title';
   h1.textContent = 'Archera Insurance';
   root.appendChild(h1);
 

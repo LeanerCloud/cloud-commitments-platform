@@ -159,4 +159,13 @@ describe('accessibility smoke', () => {
     const tag = /<input[^>]*id="plan-account-search"[^>]*>/.exec(html)?.[0] ?? '';
     expect(tag).toMatch(/aria-label="[^"]+"/);
   });
+
+  it('the Archera overlay container is a focusable modal dialog named by its heading', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const tag = /<div[^>]*id="archera-page-container"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(tag).toContain('role="dialog"');
+    expect(tag).toContain('aria-modal="true"');
+    expect(tag).toContain('aria-labelledby="archera-page-title"');
+    expect(tag).toContain('tabindex="-1"');
+  });
 });
