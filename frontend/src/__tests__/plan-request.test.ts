@@ -3,7 +3,7 @@ import { setupHtmlDom } from './html-harness';
 import { openNewPlanModal, closePlanModal, setupPlanHandlers, _resetRampHandlersForTest } from '../plans';
 import { plansState } from '../plansflow/plansState';
 import { updatePlanAccountIdsField } from '../plansflow/planAccounts';
-import { buildPlanRequest } from '../plansflow/planRequest';
+import { buildPlanRequest, buildPlanPreviewRequest } from '../plansflow/planRequest';
 import { editPlan } from '../plansflow/planEdit';
 import { PLAN_ACCOUNTS_CHANGED } from '../plan-preview-data';
 import * as api from '../api';
@@ -107,7 +107,8 @@ describe('editingInProgress', () => {
   });
   it.each([
     ['a step already bought', { current_step: 1 }, true],
-    ['a bound ladder', { allocation_mode: 'bound_groups' }, true],
+    ['a bound ladder in progress', { allocation_mode: 'bound_groups', current_step: 1 }, true],
+    ['a bound ladder not started', { allocation_mode: 'bound_groups', current_step: 0 }, false],
     ['a ladder not started', { current_step: 0 }, false],
   ])('is %s: %s', async (_name, ramp, expected) => {
     (api.getPlan as jest.Mock).mockResolvedValue(saved(ramp));
@@ -115,6 +116,36 @@ describe('editingInProgress', () => {
     expect(plansState.editingInProgress).toBe(expected);
     closePlanModal();
     expect(plansState.editingInProgress).toBe(false);
+  });
+});
+
+describe('buildPlanPreviewRequest', () => {
+  const saved = (mode?: string) => ({
+    id: 'plan-1', name: 'Saved', enabled: true, auto_purchase: false, notification_days_before: 3,
+    services: { 'aws/ec2#g1': { provider: 'aws', service: 'ec2', group_id: 'g1', enabled: true, term: 1, payment: 'no-upfront', coverage: 80, bound_count: 2 } },
+    ramp_schedule: { type: 'weekly', percent_per_step: 25, step_interval_days: 7, current_step: 0, ...(mode ? { allocation_mode: mode } : {}) },
+  });
+  const edit = async (plan: ReturnType<typeof saved>) => {
+    (api.getPlan as jest.Mock).mockResolvedValue(plan);
+    await editPlan('plan-1');
+    plansState.planSelectedAccounts = [{ id: 'a1', name: 'Prod', external_id: '111' }];
+    updatePlanAccountIdsField();
+  };
+
+  it('names the stored ladder of a bound edit and sends no service fields', async () => {
+    await edit(saved('bound_groups'));
+    const body = buildPlanPreviewRequest();
+    expect(body).toMatchObject({ plan_id: 'plan-1', target_accounts: ['a1'], notification_days_before: 3 });
+    expect(body).not.toHaveProperty('provider');
+    expect(body).not.toHaveProperty('groups');
+  });
+
+  it('sends no plan_id for a flat edit or a new ladder', async () => {
+    ramp('weekly-25pct');
+    expect(buildPlanPreviewRequest()).not.toHaveProperty('plan_id');
+    await edit(saved());
+    expect(buildPlanPreviewRequest()).toMatchObject({ provider: 'aws' });
+    expect(buildPlanPreviewRequest()).not.toHaveProperty('plan_id');
   });
 });
 

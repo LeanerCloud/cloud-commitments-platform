@@ -18,14 +18,18 @@ const checked = (id: string): boolean => (document.getElementById(id) as HTMLInp
  * ignores: Auto-Purchase, Enabled and the limit, so a half-typed limit never blocks the estimate.
  * Target accounts are returned as read (possibly empty); Save refuses an empty list itself.
  */
+/** A bound ladder's edit: its service fields are read-only and the server holds them. */
+function isBoundEdit(): boolean {
+  return value('plan-id') !== '' && plansState.editingBoundPlan;
+}
+
 export function buildPlanRequest(options: { preview?: boolean } = {}): PlanRequestResult {
   const preview = options.preview ?? false;
-  const planId = value('plan-id');
   const rampSchedule = document.querySelector<HTMLInputElement>('input[name="ramp-schedule"]:checked')?.value || 'immediate';
 
   // A bound plan's service fields are read-only and the backend refuses them on
   // edit (#1746), so they are neither validated nor sent.
-  const bound = planId !== '' && plansState.editingBoundPlan;
+  const bound = isBoundEdit();
   // The selection defines a from-selection plan's service, term and payment,
   // so only a plan with flat service fields validates the (editable) selects.
   const flatFields = !bound && plansState.pendingPlanRecommendations.length === 0;
@@ -93,5 +97,6 @@ export function buildPlanPreviewRequest(): PlanPreviewRequest | null {
   const built = buildPlanRequest({ preview: true });
   if (!built.ok) return null;
   const { name: _name, ...body } = built.plan;
-  return body;
+  // A bound edit body cannot describe its services, so the server prices the stored ladder.
+  return isBoundEdit() ? { ...body, plan_id: value('plan-id') } : body;
 }

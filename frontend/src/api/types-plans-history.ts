@@ -97,7 +97,7 @@ export interface PlanRequestWire {
   target_accounts?: string[];
 }
 
-export type PlanPreviewRequest = Omit<PlanRequestWire, 'name'> & { name?: string };
+export type PlanPreviewRequest = Omit<PlanRequestWire, 'name'> & { name?: string; plan_id?: string };
 
 export type PlanAmountStatus =
   | 'ok'

@@ -336,3 +336,25 @@ describe('a ladder from selected recommendations (groups body)', () => {
     expect(last()).toEqual({ kind: 'idle', reason: 'incomplete' });
   });
 });
+
+describe('a stored bound ladder (plan_id body)', () => {
+  const stored = (extra: Partial<PlanPreviewRequest> = {}): PlanPreviewRequest => ({
+    plan_id: '11111111-1111-1111-1111-111111111111', ramp_schedule: 'weekly-25pct', notification_days_before: 3, target_accounts: ['a1'], ...extra,
+  });
+
+  it('sends the request without service fields, the server owns them', async () => {
+    current = stored();
+    createPlanPreviewController(opts).trigger();
+    await fire();
+    expect(mockPreview).toHaveBeenCalledTimes(1);
+    expect(sent(0).plan_id).toBe('11111111-1111-1111-1111-111111111111');
+  });
+
+  it('still needs a valid custom ramp', async () => {
+    current = stored({ ramp_schedule: 'custom', custom_step_percent: 0, custom_interval_days: 7 });
+    createPlanPreviewController(opts).trigger();
+    await fire();
+    expect(mockPreview).not.toHaveBeenCalled();
+    expect(last()).toEqual({ kind: 'idle', reason: 'incomplete' });
+  });
+});
