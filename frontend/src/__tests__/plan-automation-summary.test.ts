@@ -74,6 +74,78 @@ beforeEach(() => {
 });
 afterEach(() => { closePlanModal(); setPlanPreviewState(null); jest.useRealTimers(); });
 
+const linkIn = (id: string): HTMLAnchorElement | null => el(id).querySelector('a');
+
+describe('Global Auto-Purchase link', () => {
+  it('links the setting name in the off line and the armed summary, to a new tab', async () => {
+    configIs({ auto_purchase_enabled: false });
+    await openArmed();
+    for (const id of ['plan-auto-purchase-state', 'plan-armed-summary-text']) {
+      const a = linkIn(id)!;
+      expect(a.textContent).toBe('Global Auto-Purchase');
+      expect(a.getAttribute('href')).toBe('/admin/purchasing#global-auto-purchase');
+      expect(a.target).toBe('_blank');
+      expect(a.rel).toBe('noopener');
+    }
+  });
+
+  it('adds no link when the switch is on, the state is unavailable or the read failed', async () => {
+    await openArmed();
+    expect(linkIn('plan-auto-purchase-state')).toBeNull();
+    closePlanModal();
+    (state.getCurrentUser as jest.Mock).mockReturnValue(NO_CONFIG);
+    await openArmed();
+    expect(linkIn('plan-auto-purchase-state')).toBeNull();
+    expect(linkIn('plan-armed-summary-text')).toBeNull();
+    closePlanModal();
+    (state.getCurrentUser as jest.Mock).mockReturnValue(PURCHASER);
+    (api.getConfig as jest.Mock).mockRejectedValue(new Error('down'));
+    await openArmed();
+    expect(linkIn('plan-auto-purchase-state')).toBeNull();
+  });
+
+  it('leaves the link node untouched when the same state renders again', async () => {
+    configIs({ auto_purchase_enabled: false });
+    await openArmed();
+    const a = linkIn('plan-auto-purchase-state')!;
+    set('plan-max-step-commitment', '6000');
+    expect(linkIn('plan-auto-purchase-state')).toBe(a);
+  });
+});
+
+describe('returning to an open ladder modal', () => {
+  const comeBack = async (): Promise<void> => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flush();
+  };
+
+  it('re-reads the switch without blanking the line while the read is pending, then shows the new state', async () => {
+    configIs({ auto_purchase_enabled: false });
+    await openArmed();
+    const before = (api.getConfig as jest.Mock).mock.calls.length;
+    let resolve!: (v: unknown) => void;
+    (api.getConfig as jest.Mock).mockReturnValue(new Promise((r) => { resolve = r; }));
+    const text = el('plan-auto-purchase-state').textContent;
+    await comeBack();
+    expect((api.getConfig as jest.Mock).mock.calls.length).toBe(before + 1);
+    expect(text).not.toBe('');
+    expect(el('plan-auto-purchase-state').textContent).toBe(text);
+    resolve({ global: { auto_purchase_enabled: true } });
+    await flush();
+    expect(shown('plan-auto-purchase-state')).toBe('Global Auto-Purchase is on.');
+  });
+
+  it('does not read while the ladder modal is closed', async () => {
+    configIs({ auto_purchase_enabled: false });
+    await openArmed();
+    closePlanModal();
+    const before = (api.getConfig as jest.Mock).mock.calls.length;
+    await comeBack();
+    expect((api.getConfig as jest.Mock).mock.calls.length).toBe(before);
+  });
+});
+
 describe('informational gate lines', () => {
   it('says the global switch is on', async () => {
     await openArmed();
@@ -85,7 +157,7 @@ describe('informational gate lines', () => {
   it('says the ladder saves but nothing buys while the global switch is off, and leaves Save enabled', async () => {
     configIs({ auto_purchase_enabled: false });
     await openArmed();
-    expect(shown('plan-auto-purchase-state')).toBe('Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on in Settings.');
+    expect(shown('plan-auto-purchase-state')).toBe('Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on.');
     expect((document.querySelector('button[type="submit"][form="plan-form"]') as HTMLButtonElement).disabled).toBe(false);
     expect(el('plan-auto-purchase-state').classList.contains('plan-info-warn')).toBe(true);
   });
@@ -225,14 +297,14 @@ describe('armed summary', () => {
     configIs({ auto_purchase_enabled: false });
     await openArmed();
     chooseRamp('weekly-25pct');
-    expect(summary()).toBe('Nothing buys automatically while the global switch is off. Once it is on, this ladder buys up to $5,000 per step.');
+    expect(summary()).toBe('Nothing buys automatically while Global Auto-Purchase is off. Once it is on, this ladder buys up to $5,000 per step.');
     expect(warning()).toBe('');
   });
 
   it('says "if the global switch is on" when the state is unknown, keeping the date', async () => {
     (state.getCurrentUser as jest.Mock).mockReturnValue(NO_CONFIG);
     await openArmed();
-    expect(summary()).toBe('Will buy automatically up to $5,000 per step if the global switch is on. First purchase on or after Dec 6, 2026 (UTC), after a 3-day notice.');
+    expect(summary()).toBe('Will buy automatically up to $5,000 per step if Global Auto-Purchase is on. First purchase on or after Dec 6, 2026 (UTC), after a 3-day notice.');
   });
 
   it('rewrites a live region only when its text changes', async () => {

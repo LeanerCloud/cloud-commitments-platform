@@ -3,7 +3,7 @@
  * and global auto-purchase notice.
  */
 import './plans-range-validation-harness';
-import { openAddPurchasesModal, AUTO_PURCHASE_DISABLED_NOTICE } from '../plansflow/addPurchases';
+import { openAddPurchasesModal, AUTO_PURCHASE_DISABLED_NOTICE, AUTO_PURCHASE_OFF_REFUSAL } from '../plansflow/addPurchases';
 import * as api from '../api';
 import { canAccess } from '../permissions';
 
@@ -121,6 +121,10 @@ describe('Add Purchases global auto-purchase notice', () => {
     await openAddPurchasesModal('p1', 'Ladder', 3, { autoPurchase: true, stepsLeft: 5 });
     await flushPromises();
     expect(notice().textContent).toBe(AUTO_PURCHASE_DISABLED_NOTICE);
+    const link = notice().querySelector('a')!;
+    expect(link.textContent).toBe('Global Auto-Purchase');
+    expect(link.getAttribute('href')).toBe('/admin/purchasing#global-auto-purchase');
+    expect(link.target).toBe('_blank');
   });
 
   it('stays hidden when the global switch is on', async () => {
@@ -142,5 +146,42 @@ describe('Add Purchases global auto-purchase notice', () => {
     await flushPromises();
     expect(getConfig).not.toHaveBeenCalled();
     expect(notice().textContent).toBe('');
+  });
+});
+
+describe('Add Purchases 409 for the global switch', () => {
+  const refuse = (status: number, details?: Record<string, unknown>) =>
+    create.mockRejectedValue(Object.assign(new Error('automatic purchasing is disabled globally'), { status, details }));
+  const errorBox = (): HTMLElement => document.getElementById('add-purchases-error') as HTMLElement;
+  const send = async (): Promise<void> => {
+    await openAddPurchasesModal('p1', 'Ladder', 3);
+    form().dispatchEvent(new Event('submit', { cancelable: true }));
+    await flushPromises();
+  };
+
+  it('branches on the code and links the setting', async () => {
+    refuse(409, { code: 'auto_purchase_disabled_globally' });
+    await send();
+    expect(errorBox().textContent).toBe(AUTO_PURCHASE_OFF_REFUSAL);
+    expect(errorBox().querySelector('a')!.getAttribute('href')).toBe('/admin/purchasing#global-auto-purchase');
+  });
+
+  it('shows the same text without a link when the user cannot view config', async () => {
+    refuse(409, { code: 'auto_purchase_disabled_globally' });
+    (canAccess as jest.Mock).mockImplementation((_a: string, r: string) => r !== 'config');
+    await send();
+    (canAccess as jest.Mock).mockReturnValue(true);
+    expect(errorBox().textContent).toBe(AUTO_PURCHASE_OFF_REFUSAL);
+    expect(errorBox().querySelector('a')).toBeNull();
+  });
+
+  it('keeps the raw message for an uncoded 409 and for another status with the code', async () => {
+    refuse(409);
+    await send();
+    expect(errorBox().textContent).toBe('automatic purchasing is disabled globally');
+    expect(errorBox().querySelector('a')).toBeNull();
+    refuse(400, { code: 'auto_purchase_disabled_globally' });
+    await send();
+    expect(errorBox().textContent).toBe('automatic purchasing is disabled globally');
   });
 });

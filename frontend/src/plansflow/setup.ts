@@ -1,5 +1,6 @@
 import * as state from '../state';
 import { loadPlans } from './planCards';
+import { refreshAutomationStateOnReturn } from './planAutomationInfo';
 import { schedulePlanDraftSave } from './planDraft';
 import { savePlanAsManual } from './planSave';
 
@@ -13,6 +14,7 @@ let _onVisible: (() => void) | null = null;
 // Recommendations move while the tab sits in the background, and the step
 // estimates follow them, so refetch the list when the page comes back.
 function reloadWhenPlansTabVisible(): void {
+  refreshAutomationStateOnReturn();
   if (document.visibilityState !== 'visible') return;
   if (!document.getElementById('plans-tab')?.classList.contains('active')) return;
   void loadPlans();

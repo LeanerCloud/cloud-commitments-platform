@@ -5,6 +5,7 @@ import { formatCurrency, formatDate } from '../utils';
 import type { PlanPreviewResponse } from '../api/types-plans-history';
 import type { PlanPreviewState } from '../plan-preview-data';
 import { planPreviewBuyingSteps, planPreviewMoneyAvailable } from '../plan-preview-chart';
+import { withGlobalAutoPurchaseLink } from '../lib/global-auto-purchase-link';
 import { plansState } from './plansState';
 import { currentRampShape, parsePlanStepCap, planAutomationBlocks, wholeNumberInput } from './planRanges';
 
@@ -20,11 +21,13 @@ let previewed: PlanPreviewResponse | null = null;
 
 const el = (id: string): HTMLElement | null => document.getElementById(id);
 
-function setLine(id: string, text: string): void {
+function setLine(id: string, text: string, link = false): void {
   const line = el(id);
   if (!line) return;
   // A live region announces a rewrite even when the text is the same, so write only on change.
-  if (line.textContent !== text) line.textContent = text;
+  if (line.textContent !== text || (line.querySelector('a') !== null) !== link) {
+    line.replaceChildren(...(link ? withGlobalAutoPurchaseLink(text) : [text]));
+  }
   line.classList.toggle('hidden', text === '');
 }
 
@@ -35,7 +38,7 @@ function globalText(): string {
     case 'error': return 'Global Auto-Purchase state could not be loaded; the ladder saves either way.';
     case 'known': return globalState.on
       ? 'Global Auto-Purchase is on.'
-      : 'Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on in Settings.';
+      : 'Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on.';
   }
 }
 
@@ -72,8 +75,8 @@ function summaryTexts(cap: number): SummaryTexts {
   const limit = formatCurrency(cap, '$', Number.isInteger(cap) ? 0 : 2);
   const off = globalState.kind === 'known' && !globalState.on;
   const unknown = globalState.kind === 'no-access' || globalState.kind === 'error';
-  if (off) return { summary: `Nothing buys automatically while the global switch is off. Once it is on, this ladder buys up to ${limit} per step.`, warning: '' };
-  const lead = `Will buy automatically up to ${limit} per step${unknown ? ' if the global switch is on' : ''}.`;
+  if (off) return { summary: `Nothing buys automatically while Global Auto-Purchase is off. Once it is on, this ladder buys up to ${limit} per step.`, warning: '' };
+  const lead = `Will buy automatically up to ${limit} per step${unknown ? ' if Global Auto-Purchase is on' : ''}.`;
   const notice = wholeNumberInput('plan-notify-days', 1, 30);
   const shape = currentRampShape();
   const editing = (el('plan-id') as HTMLInputElement | null)?.value !== '';
@@ -115,8 +118,9 @@ function previewGateTexts(ticked: boolean): [string, string] {
 /** Re-render the informational lines and the armed summary from the form and the loaded global config. */
 export function renderAutomationInfo(): void {
   const ticked = (el('plan-auto-purchase') as HTMLInputElement | null)?.checked ?? false;
-  setLine('plan-auto-purchase-state', globalText());
-  el('plan-auto-purchase-state')?.classList.toggle('plan-info-warn', globalState.kind === 'known' && !globalState.on);
+  const off = globalState.kind === 'known' && !globalState.on;
+  setLine('plan-auto-purchase-state', globalText(), off);
+  el('plan-auto-purchase-state')?.classList.toggle('plan-info-warn', off);
   setLine('plan-four-eyes-state', ticked ? fourEyesText() : '');
   const enabled = (el('plan-enabled') as HTMLInputElement | null)?.checked ?? false;
   const cap = ticked && enabled && planAutomationBlocks().length === 0 ? capUsd() : null;
@@ -124,15 +128,18 @@ export function renderAutomationInfo(): void {
   const [overCap, currency] = previewGateTexts(ticked);
   setLine('plan-preview-cap-state', overCap);
   setLine('plan-preview-currency-state', currency);
-  setLine('plan-armed-summary-text', summary);
+  setLine('plan-armed-summary-text', summary, off);
   setLine('plan-armed-warning', warning);
   el('plan-armed-summary')?.classList.toggle('hidden', summary === '');
 }
 
-export async function refreshPlanAutomationState(): Promise<void> {
+/** keepCurrent leaves the shown state in place until the read lands, so live regions announce only a real change. */
+export async function refreshPlanAutomationState(opts: { keepCurrent?: boolean } = {}): Promise<void> {
   const request = ++plansState.planAutomationRead;
-  globalState = { kind: 'loading' };
-  renderAutomationInfo();
+  if (!opts.keepCurrent) {
+    globalState = { kind: 'loading' };
+    renderAutomationInfo();
+  }
   if (!canAccess('view', 'config')) {
     globalState = { kind: 'no-access' };
     renderAutomationInfo();
@@ -150,4 +157,12 @@ export async function refreshPlanAutomationState(): Promise<void> {
     globalState = { kind: 'error' };
   }
   renderAutomationInfo();
+}
+
+/** The switch is flipped in another tab, so re-read it when the user comes back to an open ladder modal. */
+export function refreshAutomationStateOnReturn(): void {
+  if (document.visibilityState !== 'visible') return;
+  const modal = el('plan-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  void refreshPlanAutomationState({ keepCurrent: true });
 }

@@ -6,9 +6,13 @@ import { suggestedPurchaseStartDate } from '../lib/calendar-date';
 import { loadPlannedPurchases } from './plannedLoad';
 import { wireRangeInput } from './planRanges';
 import { canAccess } from '../permissions';
+import { withGlobalAutoPurchaseLink } from '../lib/global-auto-purchase-link';
 
 const MAX_PURCHASES = 52;
-export const AUTO_PURCHASE_DISABLED_NOTICE = 'Automatic purchasing is disabled globally, so scheduling purchases for this ladder will be refused until it is turned on.';
+export const AUTO_PURCHASE_DISABLED_NOTICE = 'Global Auto-Purchase is off, so scheduling purchases for this ladder will be refused until it is turned on.';
+// Matches details.code on the 409 from POST /api/plans/{id}/purchases (internal/api/handler_plans_purchases.go).
+const AUTO_PURCHASE_DISABLED_CODE = 'auto_purchase_disabled_globally';
+export const AUTO_PURCHASE_OFF_REFUSAL = 'Automatic buying is off for this deployment. Global Auto-Purchase must be on before steps can be scheduled for an Auto-Purchase ladder.';
 
 export interface AddPurchasesPlanInfo {
   autoPurchase: boolean;
@@ -155,7 +159,7 @@ async function showAutoPurchaseNotice(modal: HTMLElement): Promise<void> {
   if (enabled !== false || !modal.isConnected) return;
   const notice = modal.querySelector<HTMLElement>('#add-purchases-auto-notice');
   if (!notice) return;
-  notice.textContent = AUTO_PURCHASE_DISABLED_NOTICE;
+  notice.replaceChildren(...withGlobalAutoPurchaseLink(AUTO_PURCHASE_DISABLED_NOTICE));
 }
 
 /** closeModal's onClose removes the dynamically-injected element, on every close path. */
@@ -216,9 +220,15 @@ async function handleAddPurchases(e: Event, modal: HTMLElement, ctl: SubmitState
     await loadPlannedPurchases();
     showToast({ message: `Successfully scheduled ${count} purchase${count > 1 ? 's' : ''}`, kind: 'success', timeout: 5_000 });
   } catch (error) {
-    const err = error as Error;
+    const err = error as Error & { status?: number; details?: Record<string, unknown> };
     if (errorDiv) {
-      errorDiv.textContent = err.message;
+      if (err.status === 409 && err.details?.['code'] === AUTO_PURCHASE_DISABLED_CODE) {
+        // The link needs view:config; without it the setting page would only show a read-only denial.
+        if (canAccess('view', 'config')) errorDiv.replaceChildren(...withGlobalAutoPurchaseLink(AUTO_PURCHASE_OFF_REFUSAL));
+        else errorDiv.textContent = AUTO_PURCHASE_OFF_REFUSAL;
+      } else {
+        errorDiv.textContent = err.message;
+      }
       errorDiv.classList.remove('hidden');
     }
   } finally {

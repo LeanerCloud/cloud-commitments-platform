@@ -103,7 +103,11 @@ test('the armed summary states the limit and date, and does not warn on weekly r
 
 test('says the ladder saves but nothing buys while the global switch is off, and states the 4-eyes rule', async ({ page }) => {
   await openNewPlan(page, PURCHASER_PERMISSIONS, { global: { auto_purchase_enabled: false, require_different_approver: true, purchase_delay_hours: 48 } });
-  await expect(page.locator('#plan-auto-purchase-state')).toHaveText('Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on in Settings.');
+  await expect(page.locator('#plan-auto-purchase-state')).toHaveText('Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on.');
+  const link = page.locator('#plan-auto-purchase-state a');
+  await expect(link).toHaveText('Global Auto-Purchase');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('href', '/admin/purchasing#global-auto-purchase');
   await expect(page.locator('#plan-four-eyes-state')).toHaveText('Each step still waits for a second approver (4-eyes approval is on), plus the purchase delay after approval (48 hours).');
   await page.locator('#plan-max-step-commitment').fill('5000');
   await expect(page.getByRole('button', { name: SAVE, exact: true })).toBeEnabled();
