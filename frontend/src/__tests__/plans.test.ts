@@ -503,5 +503,22 @@ describe('Ladders Module', () => {
       });
     });
 
+    test('card action buttons are described by their card title', async () => {
+      const plans = [{ id: 'p-1', name: 'Alpha', enabled: true }, { id: 'p-2', name: 'Beta', enabled: true }];
+      (api.getPlans as jest.Mock).mockResolvedValue({ plans });
+      (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
+      await loadPlans();
+      const cards = Array.from(document.querySelectorAll('.plan-card'));
+      expect(cards).toHaveLength(2);
+      for (const [i, card] of cards.entries()) {
+        const buttons = Array.from(card.querySelectorAll('.plan-actions button'));
+        expect(buttons.length).toBeGreaterThan(0);
+        for (const button of buttons) {
+          const target = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+          expect(target?.textContent).toBe(plans[i]!.name);
+        }
+      }
+    });
+
   });
 });
