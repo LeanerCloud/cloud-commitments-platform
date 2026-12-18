@@ -194,7 +194,7 @@ func validateScheduledRamp(plan *config.PurchasePlan, count int) error {
 	return nil
 }
 
-// autoPurchaseDisabledGloballyCode lets the UI recognise the 409 without
+// autoPurchaseDisabledGloballyCode lets the UI recognize the 409 without
 // matching message text.
 const autoPurchaseDisabledGloballyCode = "auto_purchase_disabled_globally"
 
