@@ -9,6 +9,7 @@ import (
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/auth"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -127,4 +128,84 @@ func TestPreviewPlan_StoredLadderIsDatedFromTodayNotItsCreation(t *testing.T) {
 	second, err := time.Parse("2006-01-02", out.Steps[1].Date[:10])
 	require.NoError(t, err)
 	assert.Equal(t, 7*24*time.Hour, second.Sub(first))
+}
+
+var viewPlans = auth.Permission{Action: auth.ActionView, Resource: auth.ResourcePlans}
+
+func grantOn(service string) auth.Permission {
+	return auth.Permission{Action: auth.ActionView, Resource: auth.ResourceRecommendations,
+		Constraints: &auth.PermissionConstraints{Providers: []string{"aws"}, Services: []string{service}, AccountIDs: []string{e2eAcct}}}
+}
+
+func TestPreviewPlan_StoredLadderIsNotFoundForAnUnknownOrOutOfScopeIDAlike(t *testing.T) {
+	bound := ec2Rec("aws|ec2|a", "m5.large")
+	// The caller is scoped to another account and targets it, so only the plan's own accounts are out of scope.
+	scoped := func() *previewFixture {
+		return withStoredPlans(newPreviewFixture(t, []auth.Permission{viewRecs[0], viewPlans}, []string{previewOtherAcc}, bound), boundPlan(t, bound, 0))
+	}
+	body := func(id string) string {
+		return fmt.Sprintf(`{"plan_id":%q,"ramp_schedule":"weekly-25pct","notification_days_before":3,"target_accounts":[%q]}`, id, previewOtherAcc)
+	}
+	_, outOfScope := scoped().call(body(storedPlanID))
+	_, unknown := scoped().call(body("22222222-2222-2222-2222-222222222222"))
+	require.ErrorIs(t, outOfScope, errNotFound)
+	assert.Equal(t, outOfScope, unknown, "a scoped caller cannot tell a hidden plan from a missing one")
+
+	f := withStoredPlans(newPreviewFixture(t, []auth.Permission{viewRecs[0], viewPlans}, nil, bound), boundPlan(t, bound, 0))
+	_, err := f.call(`{"plan_id":"22222222-2222-2222-2222-222222222222","ramp_schedule":"weekly-25pct","notification_days_before":3,"target_accounts":["` + e2eAcct + `"]}`)
+	requireStatus(t, err, 404)
+	_, err = f.call(`{"plan_id":"not-a-uuid","ramp_schedule":"weekly-25pct","notification_days_before":3,"target_accounts":["` + e2eAcct + `"]}`)
+	requireStatus(t, err, 400)
+}
+
+func TestPreviewPlan_StoredLadderCannotBeCombinedWithWhatItReplaces(t *testing.T) {
+	bound := ec2Rec("aws|ec2|a", "m5.large")
+	group := `,"groups":[{"provider":"aws","service":"ec2","term":1,"payment":"all-upfront","coverage":80,"recommendation_ids":["aws|ec2|a"]}]`
+	for name, extra := range map[string]string{"groups": group, "provider": `,"provider":"aws"`} {
+		f := withStoredPlans(newPreviewFixture(t, []auth.Permission{viewRecs[0], viewPlans}, nil, bound), boundPlan(t, bound, 0))
+		_, err := f.call(storedBody(extra))
+		requireStatus(t, err, 400)
+		assert.Zero(t, f.src.calls, name)
+	}
+}
+
+func TestPreviewPlan_StoredLadderNeedsViewPlans(t *testing.T) {
+	bound := ec2Rec("aws|ec2|a", "m5.large")
+	f := withStoredPlans(newPreviewFixture(t, viewRecs, nil, bound), boundPlan(t, bound, 0))
+	_, err := f.call(storedBody(""))
+	requireStatus(t, err, 403)
+	assert.Zero(t, f.src.calls)
+}
+
+func TestPreviewPlan_StoredLadderUnderAGrantForAnotherServiceIsForbidden(t *testing.T) {
+	bound := ec2Rec("aws|ec2|a", "m5.large")
+	f := withStoredPlans(newPreviewFixture(t, []auth.Permission{grantOn("rds"), viewPlans}, nil, bound), boundPlan(t, bound, 0))
+	_, err := f.call(storedBody(""))
+	requireStatus(t, err, 403)
+	assert.Zero(t, f.src.calls)
+}
+
+func TestPreviewPlan_StoredBoundKeyDerivesItsServiceForAConstrainedGrant(t *testing.T) {
+	bound := ec2Rec("aws|ec2|a", "m5.large")
+	perms := []auth.Permission{grantOn("ec2"), viewPlans}
+	out, err := withStoredPlans(newPreviewFixture(t, perms, nil, bound), boundPlan(t, bound, 0)).call(storedBody(""))
+	require.NoError(t, err)
+	assert.Equal(t, amountOK, out.AmountStatus)
+
+	key := newPreviewKeyFixture(perms, bound)
+	key.h.auth.(previewKeyAuth).MockAuthService.On("HasAPIKeyPermissionAPI", mock.Anything, "k", auth.ActionView, auth.ResourcePlans).Return("u-1", previewKeyID, true, nil)
+	out, err = withStoredPlans(key, boundPlan(t, bound, 0)).callAsKey(storedBody(""))
+	require.NoError(t, err)
+	assert.Equal(t, amountOK, out.AmountStatus)
+}
+
+func TestPreviewPlan_StoredBoundKeyNamingAnotherServiceIsRefusedBeforeTheGrantIsChecked(t *testing.T) {
+	rds := e2eRDS(100)
+	stored := boundPlan(t, rds, 0)
+	entry := stored.Services["aws/ec2#"+storedGroupID]
+	entry.Service = "rds"
+	stored.Services["aws/ec2#"+storedGroupID] = entry
+	f := withStoredPlans(newPreviewFixture(t, []auth.Permission{grantOn("rds"), viewPlans}, nil, rds), stored)
+	_, err := f.call(storedBody(""))
+	requireStatus(t, err, 409)
 }
