@@ -95,6 +95,19 @@ export function createModalHeader(heading: HTMLElement, opts: { dismissTargetId?
 // closeModal and confuse anything that inspects it).
 const openModals = new WeakMap<HTMLElement, ModalState>();
 
+// Open modals in open order; Escape closes the last connected one, wherever focus is.
+const modalStack: HTMLElement[] = [];
+
+// Bubble phase and defaultPrevented check: a nested confirmDialog (capture) or
+// an inner widget that handled Escape must not also close the modal beneath.
+function onDocumentEscape(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  const top = [...modalStack].reverse().find(m => m.isConnected);
+  if (!top) return;
+  e.preventDefault();
+  closeModal(top);
+}
+
 /**
  * Whether `el` is currently visible enough to focus. We deliberately
  * avoid `offsetParent` because jsdom (and some headless layout cases)
@@ -160,12 +173,6 @@ export function openModal(
   el.classList.remove('hidden');
 
   const keydownHandler = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      closeModal(el);
-      return;
-    }
-
     if (e.key !== 'Tab') return;
 
     // Re-query on each Tab — the modal body can change (e.g. a form
@@ -211,6 +218,8 @@ export function openModal(
 
   el.addEventListener('keydown', keydownHandler);
   el.addEventListener('click', clickHandler);
+  if (modalStack.length === 0) document.addEventListener('keydown', onDocumentEscape);
+  modalStack.push(el);
   openModals.set(el, { trigger, keydownHandler, clickHandler, onClose: opts?.onClose });
 
   const focusables = getFocusables(el);
@@ -248,4 +257,7 @@ function teardown(el: HTMLElement): void {
   el.removeEventListener('keydown', state.keydownHandler);
   el.removeEventListener('click', state.clickHandler);
   openModals.delete(el);
+  const i = modalStack.indexOf(el);
+  if (i !== -1) modalStack.splice(i, 1);
+  if (modalStack.length === 0) document.removeEventListener('keydown', onDocumentEscape);
 }

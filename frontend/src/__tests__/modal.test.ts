@@ -327,6 +327,39 @@ describe('modal focus-trap helper', () => {
       expect(modal.classList.contains('hidden')).toBe(true);
     });
 
+    test('Escape closes the modal when focus is on body', () => {
+      const { modal } = buildModal();
+      openModal(modal);
+      (document.activeElement as HTMLElement).blur();
+      expect(document.activeElement).toBe(document.body);
+
+      dispatchKey(document.body, 'Escape');
+      expect(modal.classList.contains('hidden')).toBe(true);
+    });
+
+    test('Escape closes only the topmost of stacked modals, then the next', () => {
+      const a = buildModal().modal;
+      const b = buildModal().modal;
+      openModal(a);
+      openModal(b);
+
+      dispatchKey(b.querySelector('button') as Element, 'Escape');
+      expect(b.classList.contains('hidden')).toBe(true);
+      expect(a.classList.contains('hidden')).toBe(false);
+
+      dispatchKey(document.body, 'Escape');
+      expect(a.classList.contains('hidden')).toBe(true);
+    });
+
+    test('an Escape already handled (defaultPrevented) does not close the modal', () => {
+      const { modal } = buildModal();
+      openModal(modal);
+      const evt = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      document.body.addEventListener('keydown', e => e.preventDefault(), { once: true });
+      document.body.dispatchEvent(evt);
+      expect(modal.classList.contains('hidden')).toBe(false);
+    });
+
     test('non-Escape, non-Tab keys are ignored', () => {
       const { modal, first } = buildModal();
       openModal(modal);
