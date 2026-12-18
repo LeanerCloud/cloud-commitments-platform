@@ -79,7 +79,7 @@ export async function loadPlans(): Promise<void> {
     const list = document.getElementById('plans-list');
     if (list) {
       teardownSkeleton(list);
-      const err = error as Error & { status?: number; retryAfterSeconds?: number };
+      const err = error as ApiError;
       const retry = () => void loadPlans();
       if (err.status === 403) {
         renderErrorCallout(list, {
@@ -89,8 +89,8 @@ export async function loadPlans(): Promise<void> {
       } else if (err.status === 429) {
         const wait = err.retryAfterSeconds ? `${err.retryAfterSeconds} second${err.retryAfterSeconds === 1 ? '' : 's'}` : 'a moment';
         renderErrorCallout(list, {
-          message: `Failed to load ladders: ${err.message}`,
-          hint: `Too many requests. Wait ${wait}, then try again.`,
+          message: 'Failed to load ladders: too many requests.',
+          hint: `Wait ${wait}, then try again.`,
           onRetry: retry,
         });
       } else {
@@ -162,11 +162,12 @@ function renderPlanCard(plan: BackendPlan, canManagePlan: boolean, canDeletePlan
   // Read-only mode: unassigned plans cannot be purchased against until an
   // operator re-assigns them to at least one account.
   const isUnassigned = Boolean(plan.unassigned);
+  const titleId = `plan-title-${escapeHtmlAttr(plan.id)}`;
 
   return `
     <div class="plan-card">
       <div class="plan-header">
-        <h3 id="plan-title-${escapeHtmlAttr(plan.id)}">${escapeHtml(plan.name)}</h3>
+        <h3 id="${titleId}">${escapeHtml(plan.name)}</h3>
         <div class="plan-status">
           <span class="badge badge-${status.class}">${status.label}</span>
           ${healthBadgeHtml(plan)}
@@ -224,10 +225,10 @@ function renderPlanCard(plan: BackendPlan, canManagePlan: boolean, canDeletePlan
           ` : ''}
         </div>
         <div class="plan-actions">
-          ${canAddPurchases && !isUnassigned ? `<button data-action="add-purchases" data-id="${escapeHtmlAttr(plan.id)}" aria-describedby="plan-title-${escapeHtmlAttr(plan.id)}" data-name="${escapeHtmlAttr(plan.name)}" data-notification-days="${escapeHtmlAttr(String(plan.notification_days_before))}" class="primary">Add Purchases</button>` : ''}
-          ${canManagePlan && !isUnassigned ? `<button data-action="edit-plan" data-id="${escapeHtmlAttr(plan.id)}" aria-describedby="plan-title-${escapeHtmlAttr(plan.id)}" class="plan-action-ghost">Edit</button>` : ''}
-          <button data-action="view-history" data-id="${escapeHtmlAttr(plan.id)}" aria-describedby="plan-title-${escapeHtmlAttr(plan.id)}" class="plan-action-ghost">History</button>
-          ${canDeletePlan ? `<button data-action="delete-plan" data-id="${escapeHtmlAttr(plan.id)}" aria-describedby="plan-title-${escapeHtmlAttr(plan.id)}" class="plan-action-delete">${iconSvg('trash-2')}Delete</button>` : ''}
+          ${canAddPurchases && !isUnassigned ? `<button data-action="add-purchases" data-id="${escapeHtmlAttr(plan.id)}" id="${titleId}-add-purchases" aria-labelledby="${titleId}-add-purchases ${titleId}" data-name="${escapeHtmlAttr(plan.name)}" data-notification-days="${escapeHtmlAttr(String(plan.notification_days_before))}" class="primary">Add Purchases</button>` : ''}
+          ${canManagePlan && !isUnassigned ? `<button data-action="edit-plan" data-id="${escapeHtmlAttr(plan.id)}" id="${titleId}-edit-plan" aria-labelledby="${titleId}-edit-plan ${titleId}" class="plan-action-ghost">Edit</button>` : ''}
+          <button data-action="view-history" data-id="${escapeHtmlAttr(plan.id)}" id="${titleId}-view-history" aria-labelledby="${titleId}-view-history ${titleId}" class="plan-action-ghost">History</button>
+          ${canDeletePlan ? `<button data-action="delete-plan" data-id="${escapeHtmlAttr(plan.id)}" id="${titleId}-delete-plan" aria-labelledby="${titleId}-delete-plan ${titleId}" class="plan-action-delete">${iconSvg('trash-2')}Delete</button>` : ''}
         </div>
       </div>
     </div>

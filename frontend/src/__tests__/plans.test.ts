@@ -6,6 +6,7 @@ import {
   mockConfirmDialog,
   mockOpenArcheraOfferModal,
 } from './plans-harness';
+import { httpStatusMessage } from '../api/errors';
 import {
   loadPlans,
   closePlanModal,
@@ -468,7 +469,7 @@ describe('Ladders Module', () => {
 
     describe('load error wording by status', () => {
       const fail = async (status: number, extra: object = {}) => {
-        (api.getPlans as jest.Mock).mockRejectedValue(Object.assign(new Error('server said no'), { status }, extra));
+        (api.getPlans as jest.Mock).mockRejectedValue(Object.assign(new Error(httpStatusMessage(status)), { status }, extra));
         (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
         console.error = jest.fn();
         await loadPlans();
@@ -487,6 +488,7 @@ describe('Ladders Module', () => {
       test('429 with Retry-After names the wait and keeps retry', async () => {
         const { text, retry, alert } = await fail(429, { retryAfterSeconds: 30 });
         expect(text).toContain('Wait 30 seconds, then try again.');
+        expect(text).not.toContain('Wait a moment and try again');
         expect(retry).not.toBeNull();
         expect(alert).not.toBeNull();
       });
@@ -494,6 +496,7 @@ describe('Ladders Module', () => {
       test('429 without Retry-After says to wait a moment', async () => {
         const { text } = await fail(429);
         expect(text).toContain('Wait a moment, then try again.');
+        expect(text).not.toContain('Wait a moment and try again');
       });
 
       test('other statuses keep the generic hint and retry', async () => {
@@ -503,7 +506,7 @@ describe('Ladders Module', () => {
       });
     });
 
-    test('card action buttons are described by their card title', async () => {
+    test('card action buttons carry unique names that include the ladder name', async () => {
       const plans = [{ id: 'p-1', name: 'Alpha', enabled: true }, { id: 'p-2', name: 'Beta', enabled: true }];
       (api.getPlans as jest.Mock).mockResolvedValue({ plans });
       (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
@@ -513,10 +516,11 @@ describe('Ladders Module', () => {
       for (const [i, card] of cards.entries()) {
         const buttons = Array.from(card.querySelectorAll('.plan-actions button'));
         expect(buttons.length).toBeGreaterThan(0);
-        for (const button of buttons) {
-          const target = document.getElementById(button.getAttribute('aria-describedby') ?? '');
-          expect(target?.textContent).toBe(plans[i]!.name);
-        }
+        const names = buttons.map((button) => (button.getAttribute('aria-labelledby') ?? '').split(' ')
+          .map((id) => document.getElementById(id)?.textContent?.trim()).join(' '));
+        for (const name of names) expect(name).toMatch(new RegExp(`${plans[i]!.name}$`));
+        expect(new Set(names).size).toBe(names.length);
+        expect(names.some((name) => name.startsWith('History '))).toBe(true);
       }
     });
 
