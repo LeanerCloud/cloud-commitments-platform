@@ -139,17 +139,17 @@ describe('Archera purchase quote result', () => {
     button()!.click();
     await flush();
     expect(box()).toContain(NO_QUOTE);
-    expect(box()).toContain('not a guarantee');
+    expect(box()).not.toContain('not a guarantee');
   });
 
-  test.each([500, 422, 404, 409, 504])('HTTP %s shows unavailable with the disclosure and leaves the button usable', async (code) => {
+  test.each([500, 422, 404, 409, 504])('HTTP %s shows unavailable without the figures caveat and leaves the button usable', async (code) => {
     quote.mockRejectedValue({ status: code });
     open([rec()]);
     await flush();
     button()!.click();
     await flush();
     expect(box()).toContain(MSG_UNAVAILABLE);
-    expect(box()).toContain('not a guarantee');
+    expect(box()).not.toContain('not a guarantee');
     expect(button()!.disabled).toBe(false);
   });
 

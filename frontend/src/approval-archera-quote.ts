@@ -16,7 +16,7 @@ import { getInsuranceExecutionRecommendation } from './api/insurance';
 import type { Recommendation } from './api/types';
 import { el } from './archera-comparison';
 import { insuranceEnabled, NO_QUOTE } from './archera-recommendation';
-import { describeOutcome, MSG_CAVEAT, QUOTE_TIMEOUT_MS, rowIdentity, toOutcome, type Outcome, type RowIdentity } from './recsflow/archeraPurchaseQuote';
+import { describeOutcome, QUOTE_TIMEOUT_MS, rowIdentity, toOutcome, type Outcome, type RowIdentity } from './recsflow/archeraPurchaseQuote';
 import { formatTerm } from './utils';
 
 interface Registered { executionId: string; recs: Recommendation[]; accountLabel: (rec: Recommendation) => string }
@@ -89,7 +89,7 @@ function buildItem(executionId: string, account: string, entry: Entry, ctrls: Se
       if (!settle()) return;
       const http = statusOf(err);
       if (http === 401 || http === 403) dropItem(item);
-      else if (http === 404) { status.textContent = NO_QUOTE; out.replaceChildren(el('p', MSG_CAVEAT, 'archera-note')); keepFocus(); }
+      else if (http === 404) { status.textContent = NO_QUOTE; out.replaceChildren(); keepFocus(); }
       else { show({ kind: 'failed' }); keepFocus(); }
     }).catch(() => undefined);
   });
