@@ -66,7 +66,7 @@ export function updateScrollHint(el: HTMLElement): void {
   setVar(el, '--scroll-hint-sb-h', `${Math.max(0, sbHeight)}px`);
 }
 
-const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 const SCROLL_FOCUS_ATTR = 'data-scroll-focus';
 
 function scrollerName(table: HTMLTableElement, scroller: HTMLElement): string {
@@ -85,17 +85,17 @@ function scrollerName(table: HTMLTableElement, scroller: HTMLElement): string {
 export function updateScrollFocus(scroller: HTMLElement, table: HTMLTableElement): void {
   const added = scroller.hasAttribute(SCROLL_FOCUS_ATTR);
   const overflows = scroller.scrollWidth - scroller.clientWidth > 1;
-  if (overflows && !added) {
-    if (scroller === table || scroller.hasAttribute('tabindex') || scroller.querySelector(FOCUSABLE)) return;
-    scroller.setAttribute(SCROLL_FOCUS_ATTR, '');
-    scroller.tabIndex = 0;
-    scroller.setAttribute('role', 'region');
-    scroller.setAttribute('aria-label', scrollerName(table, scroller));
-  } else if (!overflows && added) {
+  const focusable = scroller.querySelector(FOCUSABLE) !== null;
+  if (added && (!overflows || focusable)) {
     scroller.removeAttribute(SCROLL_FOCUS_ATTR);
     scroller.removeAttribute('tabindex');
     scroller.removeAttribute('role');
     scroller.removeAttribute('aria-label');
+  } else if (!added && overflows && !focusable && scroller !== table && !scroller.hasAttribute('tabindex')) {
+    scroller.setAttribute(SCROLL_FOCUS_ATTR, '');
+    scroller.tabIndex = 0;
+    scroller.setAttribute('role', 'region');
+    scroller.setAttribute('aria-label', scrollerName(table, scroller));
   }
 }
 
@@ -168,6 +168,7 @@ export function refreshTableScroll(root: ParentNode = document): void {
       updateScrollFocus(scroller, table);
     }
   });
+  root.querySelectorAll<HTMLElement>('.schedule-preview-scroll').forEach(updateScrollHint);
   root.querySelectorAll<HTMLElement>(STRIPPED_TABLE).forEach((table) => {
     syncScrollStrip(table);
   });

@@ -379,4 +379,33 @@ describe('scroll region keyboard focus', () => {
     expect(table.hasAttribute('role')).toBe(false);
     expect(table.hasAttribute('tabindex')).toBe(false);
   });
+
+  test('drops its attributes when a focusable child appears while still overflowing', () => {
+    const { box } = mount('<table><caption>Offers</caption><tbody><tr><td id="c">x</td></tr></tbody></table>');
+    stubSize(box, { scrollWidth: 800, clientWidth: 400 });
+    refreshTableScroll();
+    expect(box.getAttribute('role')).toBe('region');
+    document.getElementById('c')!.innerHTML = '<button>go</button>';
+    refreshTableScroll();
+    expect(box.hasAttribute('tabindex')).toBe(false);
+    expect(box.hasAttribute('role')).toBe(false);
+  });
+
+  test('disabled controls and hidden inputs do not count as focusable', () => {
+    const { box } = mount('<table><tbody><tr><td><button disabled>x</button><input type="hidden"><input disabled></td></tr></tbody></table>');
+    stubSize(box, { scrollWidth: 800, clientWidth: 400 });
+    refreshTableScroll();
+    expect(box.getAttribute('role')).toBe('region');
+  });
+});
+
+describe('plan schedule scroller hint', () => {
+  afterEach(() => { document.body.innerHTML = ''; });
+  test('refresh marks a clipped schedule preview with the right-edge cue', () => {
+    document.body.innerHTML = '<div class="schedule-preview-scroll"></div>';
+    const el = document.querySelector<HTMLElement>('.schedule-preview-scroll')!;
+    stubSize(el, { scrollWidth: 900, clientWidth: 500, offsetWidth: 500, clientHeight: 300, offsetHeight: 300 });
+    refreshTableScroll();
+    expect(el.classList.contains(HINT_RIGHT)).toBe(true);
+  });
 });
