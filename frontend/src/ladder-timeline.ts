@@ -195,7 +195,7 @@ export async function initLadderTimeline(root: HTMLElement, configs: readonly La
       if (request !== generation) return;
       events = loadedEvents; runs = loadedRuns;
       const cfg = configs.find(item => item.cloud_account_id === scope.account && item.provider === scope.provider);
-      state.textContent = !cfg ? 'No ladder configuration. Add an account config above to start planning.' : !globalEnabled || !cfg.enabled ? 'Ladder planning is disabled. Retained plans remain visible.' : runs.length === 0 ? 'No planning runs have been recorded for this account.' : 'Timeline loaded. All amounts are planning budgets.';
+      state.textContent = !cfg ? 'No ladder configuration. Add an account config above to start planning.' : !globalEnabled || !cfg.enabled ? 'Ladder planning is disabled. Retained ladder runs remain visible.' : runs.length === 0 ? 'No ladder runs have been recorded for this account.' : 'Timeline loaded. All amounts are planning budgets.';
       content.hidden = false; render();
     } catch (err) {
       if (request === generation) state.textContent = `Timeline unavailable: ${err instanceof Error ? err.message : 'load failed'}. Use Reload timeline to retry.`;

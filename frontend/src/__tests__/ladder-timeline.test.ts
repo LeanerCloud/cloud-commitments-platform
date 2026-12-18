@@ -394,7 +394,7 @@ test('refreshLadderTimeline re-evaluates the state after a config save and a kil
   const cfg = { cloud_account_id: 'account', provider: 'aws', enabled: true } as unknown as Parameters<typeof refreshLadderTimeline>[0][number];
   refreshLadderTimeline([cfg]);
   await new Promise(resolve => setTimeout(resolve, 0));
-  expect(state()).toContain('Ladder planning is disabled');
+  expect(state()).toContain('Ladder planning is disabled. Retained ladder runs remain visible.');
 
   refreshLadderTimeline([cfg], true);
   await new Promise(resolve => setTimeout(resolve, 0));

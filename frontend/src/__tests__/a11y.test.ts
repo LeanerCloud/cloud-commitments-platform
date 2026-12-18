@@ -5,6 +5,8 @@
  * separate initiative.
  */
 
+import * as fs from 'fs';
+import * as path from 'path';
 import { renderUsers } from '../users/userList';
 import { renderPermissionMatrix } from '../users/permissionMatrix';
 import { loadAccountsForProvider } from '../settings';
@@ -150,5 +152,11 @@ describe('accessibility smoke', () => {
       expect(btn.textContent?.trim()).toContain('Exchange settings');
       expect(btn.getAttribute('title')).toContain('Exchange Automation');
     });
+  });
+
+  it('the plan form account search input has an accessible name', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const tag = /<input[^>]*id="plan-account-search"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(tag).toMatch(/aria-label="[^"]+"/);
   });
 });
