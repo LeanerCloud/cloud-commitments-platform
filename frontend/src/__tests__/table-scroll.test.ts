@@ -313,3 +313,70 @@ test('every custom property the module sets has a stylesheet default', () => {
     .join('\n');
   expect(set.filter((name) => !new RegExp(`:root\\s*\\{[^}]*${name}\\s*:`).test(css))).toEqual([]);
 });
+
+describe('scroll region keyboard focus', () => {
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  function mount(inner: string): { box: HTMLElement; table: HTMLTableElement } {
+    document.body.innerHTML = `<div id="box">${inner}</div>`;
+    const box = document.getElementById('box')!;
+    box.style.overflowX = 'auto';
+    return { box, table: box.querySelector('table')! };
+  }
+
+  test('an overflowing container with no focusable content becomes a named region', () => {
+    const { box } = mount('<table><caption>Offers</caption><tbody><tr><td>x</td></tr></tbody></table>');
+    stubSize(box, { scrollWidth: 800, clientWidth: 400 });
+    refreshTableScroll();
+    expect(box.tabIndex).toBe(0);
+    expect(box.getAttribute('role')).toBe('region');
+    expect(box.getAttribute('aria-label')).toBe('Offers');
+  });
+
+  test('falls back to a heading, then a generic name', () => {
+    const { box } = mount('<h3>AWS</h3><table><tbody><tr><td>x</td></tr></tbody></table>');
+    stubSize(box, { scrollWidth: 800, clientWidth: 400 });
+    refreshTableScroll();
+    expect(box.getAttribute('aria-label')).toBe('AWS table');
+  });
+
+  test('removes what it added once the content fits', () => {
+    const { box } = mount('<table><caption>Offers</caption><tbody><tr><td>x</td></tr></tbody></table>');
+    stubSize(box, { scrollWidth: 800, clientWidth: 400 });
+    refreshTableScroll();
+    stubSize(box, { scrollWidth: 400, clientWidth: 400 });
+    refreshTableScroll();
+    expect(box.hasAttribute('tabindex')).toBe(false);
+    expect(box.hasAttribute('role')).toBe(false);
+    expect(box.hasAttribute('aria-label')).toBe(false);
+  });
+
+  test('leaves containers alone when they fit, hold focusable content or are already focusable', () => {
+    const fits = mount('<table><tbody><tr><td>x</td></tr></tbody></table>');
+    stubSize(fits.box, { scrollWidth: 400, clientWidth: 400 });
+    refreshTableScroll();
+    expect(fits.box.hasAttribute('tabindex')).toBe(false);
+
+    const withButton = mount('<table><tbody><tr><td><button>go</button></td></tr></tbody></table>');
+    stubSize(withButton.box, { scrollWidth: 800, clientWidth: 400 });
+    refreshTableScroll();
+    expect(withButton.box.hasAttribute('tabindex')).toBe(false);
+
+    const own = mount('<table><tbody><tr><td>x</td></tr></tbody></table>');
+    own.box.setAttribute('tabindex', '-1');
+    stubSize(own.box, { scrollWidth: 800, clientWidth: 400 });
+    refreshTableScroll();
+    expect(own.box.getAttribute('tabindex')).toBe('-1');
+    expect(own.box.hasAttribute('role')).toBe(false);
+  });
+
+  test('a table that is its own scroller never becomes a region', () => {
+    document.body.innerHTML = '<table id="t"><tbody><tr><td>x</td></tr></tbody></table>';
+    const table = document.getElementById('t') as HTMLTableElement;
+    table.style.overflowX = 'auto';
+    stubSize(table, { scrollWidth: 800, clientWidth: 400 });
+    refreshTableScroll();
+    expect(table.hasAttribute('role')).toBe(false);
+    expect(table.hasAttribute('tabindex')).toBe(false);
+  });
+});
