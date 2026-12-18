@@ -8,6 +8,7 @@ export interface Config {
   collection_schedule: string;
   notification_days_before: number;
   approval_required?: boolean;
+  auto_purchase_enabled?: boolean;
   default_term: number;
   default_payment: PaymentOption;
   default_coverage: number;

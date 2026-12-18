@@ -655,6 +655,20 @@
 
                     <fieldset class="settings-category" id="purchasing-four-eyes">
                         <legend>Approval controls</legend>
+                        <div class="setting-row" id="global-auto-purchase">
+                            <div class="setting-info">
+                                <span id="setting-auto-purchase-label" class="label-like">Global Auto-Purchase</span>
+                                <p class="setting-hint" id="setting-auto-purchase-hint">While off, no ladder buys automatically; while on, each ladder with Auto-Purchase ticked buys its steps on their dates, up to its own per-step limit, without per-step approval.</p>
+                                <p class="help-text hidden" id="setting-auto-purchase-note"></p>
+                                <p class="field-error hidden" id="setting-auto-purchase-error" role="alert"></p>
+                            </div>
+                            <div class="setting-input">
+                                <label class="toggle-label">
+                                    <input type="checkbox" id="setting-auto-purchase-enabled" data-gate="self" aria-labelledby="setting-auto-purchase-label" aria-describedby="setting-auto-purchase-hint setting-auto-purchase-note">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
                         <div class="setting-row">
                             <div class="setting-info">
                                 <label for="setting-require-different-approver">Require different approver (4-eyes mode)</label>

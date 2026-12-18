@@ -111,6 +111,11 @@ export function paymentLabel(value: string): string {
   }
 }
 
+// Controls that own their disabled state (the Global Auto-Purchase switch).
+function isSelfGated(el: HTMLElement): boolean {
+  return el.dataset['gate'] === 'self';
+}
+
 /**
  * Issue #365: render the global-settings form read-only for sessions
  * that lack `admin:*`. Disable every form control so the user can't
@@ -140,7 +145,7 @@ export function applyReadOnlySettings(formEl: HTMLElement | null): void {
     if (purchasingPanel) {
       purchasingPanel.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement>(
         controlSelector,
-      ).forEach((el) => { el.disabled = false; });
+      ).forEach((el) => { if (!isSelfGated(el)) el.disabled = false; });
     }
     document.querySelectorAll<HTMLButtonElement>(
       '#save-settings-btn, #reset-settings-btn, #save-purchasing-btn, #reset-purchasing-btn',
@@ -160,7 +165,7 @@ export function applyReadOnlySettings(formEl: HTMLElement | null): void {
   if (purchasingPanel) {
     purchasingPanel.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement>(
       controlSelector,
-    ).forEach((el) => { el.disabled = true; });
+    ).forEach((el) => { if (!isSelfGated(el)) el.disabled = true; });
   }
   document.querySelectorAll<HTMLButtonElement>(
     '#save-settings-btn, #reset-settings-btn, #save-purchasing-btn, #reset-purchasing-btn',

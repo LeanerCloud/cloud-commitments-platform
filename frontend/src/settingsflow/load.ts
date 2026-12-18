@@ -3,6 +3,7 @@ import { fetchAndPopulateCommitmentOptions, normalizePaymentValue } from '../com
 import { initFederationPanel } from '../federation';
 import { injectServiceFilterControls, populateServiceFilterControls } from '../serviceFilters';
 import { initLadderingSettings } from '../ladder';
+import { initAutoPurchaseSwitch } from './autoPurchaseSwitch';
 import { showSkeletonText } from '../lib/skeleton';
 import { canonicalizeServiceConfigs } from '../lib/settings-service-ids';
 import { loadAccountsForProvider } from '../modules/settings-accounts';
@@ -198,6 +199,7 @@ export async function loadGlobalSettings(): Promise<void> {
     // (shouldn't be possible with fieldset[disabled], but defense in
     // depth) still sees no Save prompt. Backend still 403s writes.
     applyReadOnlySettings(formEl as HTMLElement | null);
+    initAutoPurchaseSwitch(data.global?.auto_purchase_enabled === true);
 
     // Establish the clean baseline for dirty tracking
     snapshotAllFields();
