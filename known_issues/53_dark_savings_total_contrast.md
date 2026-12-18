@@ -8,6 +8,6 @@
 
 **Description:** In the dark theme the purchase modal savings total uses `--cudly-success-strong` (#22c55e) on `--cudly-success-bg` (#14532d), a ratio of about 4.0:1, below the 4.5:1 AA minimum. The light theme was fixed separately.
 
-**Why deferred:** The fix needs a lighter dark-theme token or a lighter background, which affects every other use of those tokens.
+**Why deferred:** A dark-only override of `.fanout-total-savings strong` (for example to `--cudly-success-fg`, #bbf7d0) touches no shared token; it was left out of the accessibility pass to keep that change to the findings under review.
 
 **Status:** Needs triage.
