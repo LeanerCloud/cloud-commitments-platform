@@ -120,17 +120,13 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
   // removed from the DOM on close (see closeAddPurchasesModal) instead
   // of just toggling .hidden, so the closeModal call there is what
   // actually triggers focus restoration to the trigger.
-  openModal(modal);
+  openModal(modal, { onClose: () => modal.remove() });
 }
 
-/**
- * Close add purchases modal — restore focus first (closeModal), then
- * remove the dynamically-injected element from the DOM.
- */
+/** closeModal's onClose removes the dynamically-injected element, on every close path. */
 function closeAddPurchasesModal(): void {
   const modal = document.getElementById('add-purchases-modal');
   if (modal) closeModal(modal);
-  modal?.remove();
 }
 
 /**

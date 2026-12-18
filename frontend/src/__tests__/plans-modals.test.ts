@@ -20,6 +20,7 @@ import {
   _resetRampHandlersForTest,
 } from '../plans';
 
+import { setPlanFieldsLocked } from '../plansflow/planModal';
 import * as api from '../api';
 import * as state from '../state';
 import { flushPromises } from './flush-promises';
@@ -266,6 +267,20 @@ describe('Ladders Module', () => {
       document.body.innerHTML = '';
 
       expect(() => closePlanModal()).not.toThrow();
+    });
+
+    test('Escape runs the same cleanup as Cancel: unlocks fields and clears the draft', () => {
+      openNewPlanModal();
+      const provider = document.getElementById('plan-provider') as HTMLSelectElement;
+      setPlanFieldsLocked(true, true);
+      sessionStorage.setItem('cudly:plan-form-draft', '{}');
+      expect(provider.disabled).toBe(true);
+
+      document.getElementById('plan-name')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+      expect(document.getElementById('plan-modal')!.classList.contains('hidden')).toBe(true);
+      expect(provider.disabled).toBe(false);
+      expect(sessionStorage.getItem('cudly:plan-form-draft')).toBeNull();
     });
   });
 

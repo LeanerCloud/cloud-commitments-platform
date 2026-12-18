@@ -65,13 +65,20 @@ export function openPlanForm(modal: HTMLElement, restartsFromToday = false): voi
     try { disposePanel?.(); }
     finally { form?.removeEventListener('invalid', revealInvalid, true); }
   };
-  openModal(modal, { initialFocus: '#plan-name', onClose: () => { disposePlanEditor?.(); disposePlanEditor = undefined; } });
+  openModal(modal, { initialFocus: '#plan-name', onClose: resetPlanModalState });
 }
 
 /**
- * Close plan modal
+ * Close plan modal. The cleanup runs as openModal's onClose, so Escape and
+ * every other close path get it too.
  */
 export function closePlanModal(): void {
+  const planModal = document.getElementById('plan-modal');
+  if (planModal) closeModal(planModal);
+}
+
+function resetPlanModalState(): void {
+  disposePlanEditor?.(); disposePlanEditor = undefined;
   plansState.planAutomationRead += 1;
   plansState.planModalEpoch++;
   clearSaveRefusal();
@@ -79,8 +86,6 @@ export function closePlanModal(): void {
   if (plansState.planDraftTimer) clearTimeout(plansState.planDraftTimer);
   plansState.planDraftTimer = null;
   clearPlanDraft();
-  const planModal = document.getElementById('plan-modal');
-  if (planModal) closeModal(planModal);
   // Invalidate the resolved-target snapshot stamped by openCreatePlanModal
   // so a subsequent flow doesn't accidentally inherit it. The snapshot
   // ties the plan to a specific button-click moment; once the modal
