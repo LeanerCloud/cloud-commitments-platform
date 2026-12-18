@@ -9,11 +9,17 @@ const NOTE_ID = 'setting-auto-purchase-note';
 const ERROR_ID = 'setting-auto-purchase-error';
 
 const ARM_NOTE = 'Turning it on needs the execute:purchases permission and access to all accounts.';
-const RELOAD_MESSAGE = 'Could not confirm the change. Reload this page before changing Global Auto-Purchase again.';
+const RELOAD_MESSAGE = 'Could not confirm the change, and the current state could not be read: Global Auto-Purchase may be on or off. Reload this page before changing it again.';
 
 let inFlight = false;
 // Set when the server's state could not be re-read; the box then stays disabled.
 let stateUnknown = false;
+// Counts started writes so a settings load that began before one cannot overwrite its result.
+let writes = 0;
+
+export function autoPurchaseWriteCount(): number {
+  return writes;
+}
 
 /** UX-only mirror of the backend gate: arming (off to on) needs execute:purchases. */
 export function autoPurchaseSwitchDisabled(checked: boolean): boolean {
@@ -59,6 +65,7 @@ async function recover(toggle: HTMLInputElement, previous: boolean, err: unknown
     setText(ERROR_ID, `Could not confirm the change. Global Auto-Purchase is now ${on ? 'on' : 'off'}.`);
   } catch {
     stateUnknown = true;
+    toggle.indeterminate = true;
     setText(ERROR_ID, RELOAD_MESSAGE);
   }
 }
@@ -71,6 +78,7 @@ async function onChange(toggle: HTMLInputElement): Promise<void> {
   const next = toggle.checked;
   const hadFocus = document.activeElement === toggle;
   inFlight = true;
+  writes += 1;
   setText(ERROR_ID, '');
   applyGate();
   try {
@@ -100,11 +108,12 @@ async function onChange(toggle: HTMLInputElement): Promise<void> {
 }
 
 /** Populate the switch from the loaded config and gate it by permission. */
-export function initAutoPurchaseSwitch(on: boolean): void {
+export function initAutoPurchaseSwitch(on: boolean, writesAtLoadStart?: number): void {
   const toggle = el<HTMLInputElement>(TOGGLE_ID);
   if (!toggle) return;
-  if (!inFlight) {
+  if (!inFlight && (writesAtLoadStart === undefined || writesAtLoadStart === writes)) {
     stateUnknown = false;
+    toggle.indeterminate = false;
     toggle.checked = on;
     setText(ERROR_ID, '');
   }

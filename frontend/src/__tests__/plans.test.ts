@@ -111,7 +111,7 @@ describe('Ladders Module', () => {
       (api.getConfig as jest.Mock).mockResolvedValue({ global: { auto_purchase_enabled: enabled } });
       openNewPlanModal();
       await Promise.resolve();
-      expect(document.getElementById('plan-auto-purchase-state')?.textContent).toContain(enabled === true ? 'Global Auto-Purchase is on.' : enabled === false ? 'but no step runs automatically until an admin turns it on' : 'could not be loaded');
+      expect(document.getElementById('plan-auto-purchase-state')?.textContent).toContain(enabled === true ? 'Global Auto-Purchase is on.' : enabled === false ? 'Global Auto-Purchase is off. The ladder will save, but no step runs automatically until an admin turns it on.' : 'could not be loaded');
     });
 
     test('does not fetch configuration without permission', () => {

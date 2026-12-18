@@ -11,11 +11,13 @@ jest.mock('../api', () => ({
 jest.mock('../state', () => ({ getCurrentUser: jest.fn() }));
 jest.mock('../toast', () => ({ showToast: jest.fn() }));
 
+import fs from 'fs';
+import path from 'path';
 import * as api from '../api';
 import * as state from '../state';
 import { showToast } from '../toast';
 import { applyReadOnlySettings } from '../modules/settings-fields';
-import { autoPurchaseSwitchDisabled, initAutoPurchaseSwitch } from '../settingsflow/autoPurchaseSwitch';
+import { autoPurchaseSwitchDisabled, autoPurchaseWriteCount, initAutoPurchaseSwitch } from '../settingsflow/autoPurchaseSwitch';
 
 type Perm = { action: string; resource: string };
 const PURCHASER: Perm[] = [{ action: 'update', resource: 'config' }, { action: 'execute', resource: 'purchases' }];
@@ -161,17 +163,29 @@ describe('Global Auto-Purchase switch', () => {
     expect(errorText()).toBe('Could not confirm the change. Global Auto-Purchase is now off.');
   });
 
-  it('a failed re-read keeps the box disabled and asks for a reload', async () => {
+  it('a failed re-read leaves the box indeterminate and disabled with an unknown-state alert', async () => {
     (api.updateConfig as jest.Mock).mockRejectedValue(apiErr('boom', 500));
     (api.getConfig as jest.Mock).mockRejectedValue(apiErr('boom', 500));
-    initAutoPurchaseSwitch(false);
+    initAutoPurchaseSwitch(true);
     await flip();
-    confirmBtn().click();
-    await flush();
+    expect(api.updateConfig).toHaveBeenCalledWith({ auto_purchase_enabled: false });
+    expect(toggle().indeterminate).toBe(true);
     expect(toggle().disabled).toBe(true);
     applyReadOnlySettings(null);
     expect(toggle().disabled).toBe(true);
-    expect(errorText()).toBe('Could not confirm the change. Reload this page before changing Global Auto-Purchase again.');
+    expect(errorText()).toContain('may be on or off');
+    expect(errorText()).toContain('Reload this page');
+  });
+
+  it('a load that started before a write does not overwrite the written value', async () => {
+    initAutoPurchaseSwitch(true);
+    const before = autoPurchaseWriteCount();
+    await flip();
+    expect(toggle().checked).toBe(false);
+    initAutoPurchaseSwitch(true, before);
+    expect(toggle().checked).toBe(false);
+    initAutoPurchaseSwitch(true, autoPurchaseWriteCount());
+    expect(toggle().checked).toBe(true);
   });
 
   it('after a 500 whose re-read is on, a user without execute:purchases can still turn it off', async () => {
@@ -238,4 +252,10 @@ describe('Global Auto-Purchase switch', () => {
       expect(autoPurchaseSwitchDisabled(true)).toBe(false);
     });
   });
+});
+
+test('index.html ships the switch disabled until a load reports the state', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  expect(doc.getElementById('setting-auto-purchase-enabled')?.hasAttribute('disabled')).toBe(true);
 });
