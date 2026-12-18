@@ -54,3 +54,12 @@ test('the /archera-insurance URL survives a reload', async ({ page }) => {
   await expect(page.locator('#archera-page-container h1')).toHaveText('Archera Insurance');
   expect(new URL(page.url()).pathname).toBe('/archera-insurance');
 });
+
+test('the tab title names the overlay while open and returns to Home on close', async ({ page }) => {
+  await page.goto('/archera-insurance');
+  await expect(page.locator('#archera-page-container h1')).toHaveText('Archera Insurance');
+  await expect(page).toHaveTitle('CUDly — Archera Insurance');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#archera-page-container')).toBeHidden();
+  await expect(page).toHaveTitle('CUDly — Home');
+});

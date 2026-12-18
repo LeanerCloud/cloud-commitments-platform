@@ -183,6 +183,15 @@ export function closeArcheraOfferModal(): void {
   closeModal(container);
 }
 
+const ARCHERA_PAGE_TITLE = 'CUDly — Archera Insurance';
+let titleBeforePage: string | null = null;
+
+function setPageTitle(): void {
+  if (document.title === ARCHERA_PAGE_TITLE) return;
+  titleBeforePage = document.title;
+  document.title = ARCHERA_PAGE_TITLE;
+}
+
 /**
  * Open the Archera education overlay.
  * Idempotent: calling twice replaces the content rather than stacking layers.
@@ -204,6 +213,7 @@ export function openArcheraPage(): void {
 
   const backBtn = container.querySelector<HTMLElement>('.archera-page-back') ?? undefined;
   if (wasHidden) {
+    setPageTitle();
     openModal(container, { initialFocus: backBtn, onClose: onPageClosed });
   } else {
     backBtn?.focus();
@@ -222,12 +232,17 @@ function clearPageContent(): void {
  */
 export function focusArcheraPageIfOpen(): void {
   const container = document.getElementById('archera-page-container');
-  if (!container || container.classList.contains('hidden') || container.contains(document.activeElement)) return;
+  if (!container || container.classList.contains('hidden')) return;
+  // Deep-link routing underneath the overlay sets the tab's title after the overlay opened.
+  setPageTitle();
+  if (container.contains(document.activeElement)) return;
   container.querySelector<HTMLElement>('.archera-page-back')?.focus();
 }
 
 function onPageClosed(): void {
   clearPageContent();
+  if (titleBeforePage !== null) document.title = titleBeforePage;
+  titleBeforePage = null;
   // Opened by an /archera-insurance deep-link: once dismissed, the URL must
   // describe the page underneath so a reload does not reopen the overlay.
   if (isArcheraPath(window.location.pathname)) {

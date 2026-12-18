@@ -48,6 +48,24 @@ describe('openArcheraPage', () => {
     buildArcheraContainer();
   });
 
+  it('sets the document title while open and restores it on close', () => {
+    document.title = 'CUDly — Home';
+    openArcheraPage();
+    expect(document.title).toBe('CUDly — Archera Insurance');
+    closeArcheraPage();
+    expect(document.title).toBe('CUDly — Home');
+  });
+
+  it('keeps the Archera title when routing under a deep-linked overlay resets it', () => {
+    document.title = 'CUDly - Cloud Commitment Optimizer';
+    openArcheraPage();
+    document.title = 'CUDly — Home';
+    focusArcheraPageIfOpen();
+    expect(document.title).toBe('CUDly — Archera Insurance');
+    closeArcheraPage();
+    expect(document.title).toBe('CUDly — Home');
+  });
+
   it('makes #archera-page-container visible', () => {
     openArcheraPage();
     const container = document.getElementById('archera-page-container')!;
