@@ -367,7 +367,7 @@ func TestHandler_executePurchase_SurfacesPaymentAdjustments(t *testing.T) {
 	// they both match this one stored row; the second rec's client
 	// upfront_cost is ignored.
 	expectStoredRecs(mockStore, config.RecommendationRecord{
-		Provider: "azure", Service: "vm", Count: 1, Term: 1, Payment: "monthly", UpfrontCost: 100, Savings: 50,
+		Provider: "azure", Service: "vm", Count: 2, Term: 1, Payment: "monthly", UpfrontCost: 200, Savings: 100,
 	})
 
 	handler := &Handler{config: mockStore, auth: mockAuth}

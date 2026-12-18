@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const currencyNote = "currency not provided by Archera"
+
 func rat(t *testing.T, s string) *big.Rat {
 	t.Helper()
 	r, ok := new(big.Rat).SetString(s)
@@ -179,4 +181,12 @@ func TestBuildComparison_CleansPlanID(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(dto.PlanID, "plan-p"))
 	assert.Len(t, dto.PlanID, 256)
+}
+
+func TestBuildComparisonWithPlan_SetsIsCalculating(t *testing.T) {
+	c := sample(t)
+	dto, err := BuildComparisonWithPlan(c, &insurance.Plan{ID: "plan-1", IsCalculating: true})
+	require.NoError(t, err)
+	require.NotNil(t, dto.IsCalculating)
+	assert.True(t, *dto.IsCalculating)
 }

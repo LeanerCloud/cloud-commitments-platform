@@ -34,7 +34,7 @@ export interface PlanPreviewControllerOptions {
   buildBody: () => PlanPreviewRequest | null;
   /** True when the user may view recommendations (the endpoint's permission). */
   canPreview: () => boolean;
-  /** True for an edit of a plan with CurrentStep > 0 or a bound plan: no request. */
+  /** True for an edit of a plan with CurrentStep > 0: no request. */
   isInProgress: () => boolean;
   /** Called on every state change. Exceptions thrown here are contained. */
   onState: (state: PlanPreviewState) => void;
@@ -52,7 +52,8 @@ function isComplete(body: PlanPreviewRequest): boolean {
   if (body.groups?.length) {
     // A plan from selected recommendations carries its service fields per group.
     if (!body.groups.every(g => g.provider && g.service && (g.coverage ?? 0) > 0)) return false;
-  } else {
+  } else if (!body.plan_id) {
+    // plan_id: the server owns the services of the stored ladder.
     if (!body.provider || !body.service) return false;
     if (!(body.term && body.term > 0)) return false;
     if (!(body.target_coverage && body.target_coverage > 0)) return false;

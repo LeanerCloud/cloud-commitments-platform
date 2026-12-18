@@ -90,6 +90,7 @@ type RecommendationPage struct {
 	TotalUpfront float64
 	// TotalAmortizedUpfront sums AmortizedUpfrontMonthly over the same rows.
 	TotalAmortizedUpfront float64
+	HasUnverifiedPayback  bool
 }
 
 // SuppressionTupleKey joins a suppression 6-tuple into the string

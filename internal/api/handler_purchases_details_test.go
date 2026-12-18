@@ -40,3 +40,19 @@ func TestLoadViewableExecution_NilExecutionIs404ForUnrestrictedAndScopedCallers(
 		})
 	}
 }
+
+func TestLoadViewableExecution_OutOfScopeBodyMatchesMissing(t *testing.T) {
+	store := new(MockConfigStore)
+	store.On("GetExecutionByID", mock.Anything, nilExecutionID).Return(&config.PurchaseExecution{ExecutionID: nilExecutionID}, nil)
+	m := new(MockAuthService)
+	m.On("HasPermissionAPI", mock.Anything, "u1", "view", "purchases").Return(true, nil)
+	m.On("GetAllowedAccountsAPI", mock.Anything, "u1").Return([]string{"acct-1"}, nil)
+	h := &Handler{config: store, auth: m}
+
+	_, err := h.loadViewableExecution(sessionPrincipalCtx(), &events.LambdaFunctionURLRequest{}, nilExecutionID)
+	requireStatus(t, err, 404)
+	ce, _ := IsClientError(err)
+	if ce.message != "execution not found" {
+		t.Fatalf("out-of-scope body %q differs from the missing-execution body", ce.message)
+	}
+}

@@ -76,6 +76,7 @@ export async function loadDashboard(): Promise<void> {
   const trendLoadingEl = showChartSkeleton(SAVINGS_TREND_LOADING_ID, 'savings-trend-chart', 'savings-trend-empty', dashboardState.savingsTrendChart);
   const byServiceLoadingEl = showChartSkeleton('savings-by-service-loading', 'savings-by-service-chart', 'savings-by-service-empty', dashboardState.savingsByServiceChart);
 
+  const loadGen = ++dashboardState.loadGen;
   try {
     const currentProvider = state.getCurrentProvider();
     const currentAccountIDs = state.getCurrentAccountIDs();
@@ -99,6 +100,7 @@ export async function loadDashboard(): Promise<void> {
       // breaking the dashboard.
       Promise.resolve().then(() => api.listAccountsMinimal()),
     ]);
+    if (loadGen !== dashboardState.loadGen) return;
 
     const summaryData = summaryResult.status === 'fulfilled' ? (summaryResult.value as DashboardSummary) : null;
     const upcomingData = upcomingResult.status === 'fulfilled' ? upcomingResult.value : null;
@@ -178,6 +180,7 @@ export async function loadDashboard(): Promise<void> {
     // fresh data instead of forcing a recs render.
     void triggerAutoRefreshIfStale(loadDashboard);
   } catch (error) {
+    if (loadGen !== dashboardState.loadGen) return;
     console.error('Failed to load dashboard:', error);
     const summary = document.getElementById('summary');
     if (summary) {

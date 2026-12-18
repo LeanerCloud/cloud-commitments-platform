@@ -291,7 +291,7 @@ func scanHandlerFileForPermission(fpath string, reFunc *regexp.Regexp, gated map
 // {param} and matched against all entries in declaration order with the
 // router's own first-match rule, so a broad prefix route (for example
 // GET /api/purchases/) does not claim operations that an earlier, more
-// specific route serves (GET /api/purchases/revoke/{id}).
+// specific route serves (GET /api/purchases/planned).
 func specPathsForRoute(entries []routeHandlerEntry, idx int, specOps map[string]bool) []string {
 	r := &Router{}
 	var matches []string

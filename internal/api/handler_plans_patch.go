@@ -46,10 +46,10 @@ func checkPatchedPlan(before, plan *config.PurchasePlan, req PatchPlanRequest) e
 func applyPatchFields(plan *config.PurchasePlan, req PatchPlanRequest) error {
 	if req.Name != nil {
 		if *req.Name == "" {
-			return NewClientError(400, "plan name cannot be empty")
+			return NewClientError(400, "ladder name cannot be empty")
 		}
 		if len(*req.Name) > 255 {
-			return NewClientError(400, "plan name too long (max 255 characters)")
+			return NewClientError(400, "ladder name too long (max 255 characters)")
 		}
 		plan.Name = *req.Name
 	}
@@ -97,11 +97,11 @@ func (h *Handler) patchPlan(ctx context.Context, httpReq *events.LambdaFunctionU
 	plan, err := h.config.GetPurchasePlan(ctx, planID)
 	if err != nil {
 		return nil, mapCreatePlanStorageError(err,
-			"plan not found", "failed to load plan",
+			"ladder not found", "failed to load ladder",
 			"patchPlan: GetPurchasePlan failed")
 	}
 	if plan == nil {
-		return nil, NewClientError(404, fmt.Sprintf("plan not found: %s", planID))
+		return nil, NewClientError(404, fmt.Sprintf("ladder not found: %s", planID))
 	}
 
 	before := *plan

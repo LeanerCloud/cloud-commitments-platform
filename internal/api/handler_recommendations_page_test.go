@@ -84,7 +84,7 @@ func TestGetRecommendations_PaginationBoundsResponse(t *testing.T) {
 	recs := pageTestRecs(total)
 	h := pageTestHandler(t, recs, false, true)
 
-	full, err := json.Marshal(buildRecommendationsResponse(append([]config.RecommendationRecord(nil), recs...)))
+	full, err := json.Marshal(buildRecommendationsResponse(append([]config.RecommendationRecord(nil), recs...), false))
 	require.NoError(t, err)
 	require.Greater(t, len(full), lambdaResponseCapBytes, "fixture must exceed the cap to be meaningful")
 
@@ -323,7 +323,7 @@ func TestGetRecommendations_PageCutByByteBudget(t *testing.T) {
 	recs := bigDetailsRecs(total, 1500) // ~10 KB per row in the envelope
 	h := pageTestHandler(t, recs, false, true)
 
-	_, fullSize := lambdaPayloadLen(t, buildRecommendationsResponse(append([]config.RecommendationRecord(nil), recs...)))
+	_, fullSize := lambdaPayloadLen(t, buildRecommendationsResponse(append([]config.RecommendationRecord(nil), recs...), false))
 	require.Greater(t, fullSize, 2*lambdaResponseCapBytes, "fixture must be far over the cap")
 
 	seen := make(map[string]int, total)

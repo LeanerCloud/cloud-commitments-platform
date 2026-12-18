@@ -76,10 +76,10 @@ func (p *PurchasePlan) checkBoundGroups(enabled bool) error {
 func (p *PurchasePlan) validate(boundGroups bool) error {
 	// Name is required
 	if p.Name == "" {
-		return fmt.Errorf("plan name is required")
+		return fmt.Errorf("ladder name is required")
 	}
 	if len(p.Name) > MaxPlanNameLength {
-		return fmt.Errorf("plan name is too long (max %d characters)", MaxPlanNameLength)
+		return fmt.Errorf("ladder name is too long (max %d characters)", MaxPlanNameLength)
 	}
 
 	if err := p.validateNotificationAndCap(); err != nil {
@@ -93,7 +93,7 @@ func (p *PurchasePlan) validate(boundGroups bool) error {
 
 	// Enabled plans must have at least one service; disabled/draft plans may not yet
 	if p.Enabled && len(p.Services) == 0 {
-		return fmt.Errorf("plan must have at least one service")
+		return fmt.Errorf("ladder must have at least one service")
 	}
 	for key := range p.Services {
 		svc := p.Services[key]

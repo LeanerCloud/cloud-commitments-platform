@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 	"testing"
 	"time"
@@ -1221,26 +1222,91 @@ func TestBuildTrancheDBRows_NonPositiveAmountErrors(t *testing.T) {
 	}
 }
 
-// The display plan's immediate amounts are the floored amounts the rows store,
-// so plan_json never shows more than the rows netting reads; a layer whose
-// immediate tranches all floor to 0 gets no purchase amount.
-func TestImmediateTrancheAmounts_SumsStoredAmounts(t *testing.T) {
-	now := time.Now()
-	sums, err := immediateTrancheAmounts([]pkgladder.Tranche{
-		flooringTestTranche("tr-a", pkgladder.LayerComputeSP, "1/3", now),
-		flooringTestTranche("tr-b", pkgladder.LayerComputeSP, "1/3", now.Add(-time.Minute)),
-		flooringTestTranche("tr-later", pkgladder.LayerComputeSP, "5", now.Add(24*time.Hour)),
-		flooringTestTranche("tr-tiny", pkgladder.LayerConvertibleRI, "9/10000000", now),
-	}, now)
-	require.NoError(t, err)
-	require.Len(t, sums, 1, "a layer whose immediate amount floors to 0 has no entry")
-	require.NotNil(t, sums[ladderAmountKey{layer: pkgladder.LayerComputeSP}])
-	assert.Equal(t, "0.666666", sums[ladderAmountKey{layer: pkgladder.LayerComputeSP}].FloatString(6), "two floored 1/3 tranches, not 2/3")
+// BuildPlan + ValidateRunCaps parity and regression checks: delayed-first-step
+// ramps persist scheduled tranches and emit a delayed ActionHold in the plan,
+// while invalid caps (hourly or action count) fail before DB persistence.
+func TestBuildValidatedLadderPlan_DelayedFirstStepAndCapsRegression(t *testing.T) {
+	ctx := testutil.TestContext(t)
+	now := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 
-	_, err = immediateTrancheAmounts([]pkgladder.Tranche{
-		flooringTestTranche("tr-zero", pkgladder.LayerComputeSP, "0", now),
-	}, now)
-	require.ErrorContains(t, err, "tr-zero")
+	// 1. Delayed-first-step via executeLadderRun: persists scheduled tranche and
+	// emits delayed hold ("first purchase is scheduled for ...").
+	dbCfg := validTestDBConfig("cfg-delayed")
+	rampJSON, err := json.Marshal(pkgladder.RampSchedule{
+		Steps: []pkgladder.RampStep{{AfterDays: 14, Fraction: 1.0}},
+	})
+	require.NoError(t, err)
+	dbCfg.RampSchedule = rampJSON
+	store := &ladderTestStore{}
+	app := &Application{Config: store}
+	cap := &fakeLadderCapability{t: t, baseline: testBaseline()}
+	require.NoError(t, app.executeLadderRun(ctx, &dbCfg, cap, "123456789012", ladderTestGlobal, now))
+
+	require.NotNil(t, store.savedRun)
+	require.NotEmpty(t, store.savedTranches)
+	assert.Equal(t, now.AddDate(0, 0, 14), store.savedTranches[0].ScheduledDate)
+	var dto ladderPlanJSONDTO
+	require.NoError(t, json.Unmarshal(store.savedRun.Plan, &dto))
+	var holds []string
+	for _, a := range dto.Actions {
+		assert.NotEqual(t, string(pkgladder.ActionPurchase), a.Action)
+		if a.Action == string(pkgladder.ActionHold) {
+			holds = append(holds, a.Rationale)
+		}
+	}
+	require.NotEmpty(t, holds)
+	assert.Contains(t, holds[0], "first purchase is scheduled for 2026-07-15T12:00:00Z")
+
+	// 2. ValidateRunCaps catches hourly and action-count cap violations.
+	engineCfg, err := ladderConfigToEngine(&dbCfg, "123456789012")
+	require.NoError(t, err)
+	maxHourly := 1.0
+	engineCfg.MaxHourlyCommitPerRun = &maxHourly
+	engineCfg.MaxActionsPerRun = 1
+
+	trImmediate := flooringTestTranche("tr-1", pkgladder.LayerComputeSP, "2", now)
+	allocRes := &pkgladder.AllocateResult{
+		NetExistingUSDPerHour: new(big.Rat),
+		Allocations: []pkgladder.Allocation{{
+			Layer: pkgladder.LayerComputeSP, OnDemandEquivalentUSDPerHour: big.NewRat(2, 1), Rationale: "gap",
+		}},
+	}
+	_, err = buildValidatedLadderPlan(now, allocRes, &pkgladder.TrancheResult{Tranches: []pkgladder.Tranche{trImmediate}}, testBaseline(), &engineCfg)
+	require.ErrorContains(t, err, "ValidateRunCaps")
+	require.ErrorContains(t, err, "max_hourly_commit_per_run")
+
+	engineCfg.MaxHourlyCommitPerRun = nil
+	trReshape := pkgladder.PlannedAction{Action: pkgladder.ActionReshape, Layer: pkgladder.LayerConvertibleRI, Rationale: "reshape"}
+	allocRes.Reshapes = []pkgladder.PlannedAction{trReshape}
+	_, err = buildValidatedLadderPlan(now, allocRes, &pkgladder.TrancheResult{Tranches: []pkgladder.Tranche{trImmediate}}, testBaseline(), &engineCfg)
+	require.ErrorContains(t, err, "ValidateRunCaps")
+	require.ErrorContains(t, err, "max_actions_per_run")
+
+	// 3. Repeating rationals (1/3) and sub-microdollar tranches (9/10000000):
+	// marshalLadderPlan floors ActionPurchase amounts to 6 decimals and drops
+	// sub-microdollar purchases, keeping plan_json consistent with buildTrancheDBRows.
+	engineCfg.MaxActionsPerRun = 5
+	planner := &ladderRunPlanner{dbCfg: &dbCfg, baseline: testBaseline(), now: now}
+	trRepeating := flooringTestTranche("tr-third", pkgladder.LayerComputeSP, "1/3", now)
+	trTiny := flooringTestTranche("tr-tiny", pkgladder.LayerConvertibleRI, "9/10000000", now)
+	allocFloor := &pkgladder.AllocateResult{
+		NetExistingUSDPerHour: new(big.Rat),
+		Allocations: []pkgladder.Allocation{
+			{Layer: pkgladder.LayerComputeSP, OnDemandEquivalentUSDPerHour: big.NewRat(1, 3), Rationale: "third"},
+			{Layer: pkgladder.LayerConvertibleRI, OnDemandEquivalentUSDPerHour: big.NewRat(9, 10000000), Rationale: "tiny"},
+		},
+	}
+	floorPlan, err := buildValidatedLadderPlan(now, allocFloor, &pkgladder.TrancheResult{Tranches: []pkgladder.Tranche{trRepeating, trTiny}}, testBaseline(), &engineCfg)
+	require.NoError(t, err)
+	runRow, trRows, err := planner.buildRows("run-floor", floorPlan, &pkgladder.TrancheResult{Tranches: []pkgladder.Tranche{trRepeating, trTiny}})
+	require.NoError(t, err)
+	require.Len(t, trRows, 1)
+	assert.InDelta(t, 0.333333, trRows[0].AmountUSDHr, 1e-9)
+	var floorDTO ladderPlanJSONDTO
+	require.NoError(t, json.Unmarshal(runRow.Plan, &floorDTO))
+	require.Len(t, floorDTO.Actions, 1)
+	require.NotNil(t, floorDTO.Actions[0].AmountUSDHr)
+	assert.InDelta(t, trRows[0].AmountUSDHr, *floorDTO.Actions[0].AmountUSDHr, 1e-9)
 }
 
 // ============================================================

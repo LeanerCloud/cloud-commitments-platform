@@ -24,6 +24,9 @@ type settleFake struct {
 	pending     []string
 	committed   []string
 	outside     []string
+	runCounts   map[string]map[ladder.TrancheStatus]int
+	rollupErr   error
+	runMoves    []runMove
 	withTx      int
 	cancelFails bool
 	moveFails   bool
@@ -68,6 +71,20 @@ func (f *fakeFireStore) TransitionLadderTrancheTx(_ context.Context, _ pgx.Tx, i
 	f.record("transition:" + id + ":" + string(from) + ">" + string(to))
 	f.settle.reason = reason
 	return !f.settle.moveFails, nil
+}
+
+func (f *fakeFireStore) CountLadderRunTrancheStatuses(_ context.Context, runID string) (map[ladder.TrancheStatus]int, error) {
+	f.record("count:" + runID)
+	if f.settle.rollupErr != nil {
+		return nil, f.settle.rollupErr
+	}
+	return f.settle.runCounts[runID], nil
+}
+
+func (f *fakeFireStore) TransitionLadderRunStatus(_ context.Context, id string, from []ladder.RunStatus, to ladder.RunStatus) (*config.LadderRunDB, error) {
+	f.record("rollup:" + id + ":" + string(to))
+	f.settle.runMoves = append(f.settle.runMoves, runMove{id: id, from: from, to: to})
+	return &config.LadderRunDB{ID: id, Status: to}, nil
 }
 
 func settleSubject() (*fakeFireStore, *config.LadderTrancheDB, *config.PurchaseExecution) {
@@ -184,4 +201,32 @@ func TestAnnounce_ASpentSendBudgetStillLeavesTimeToSettle(t *testing.T) {
 	announceClaimed(context.Background(), d, plan, []config.LadderTrancheDB{{ID: "t1"}}, map[string]*config.PurchaseExecution{"t1": exec}, &res)
 	assert.Zero(t, res.SettleFailed)
 	assert.Equal(t, []string{"lock:t1", "cancel:e1", "transition:t1:fired>failed"}, f.settle.committed)
+}
+
+func TestSettle_RollsUpRunAfterCommitWhenAllTranchesSettled(t *testing.T) {
+	runID := "run-1"
+	f, tr, exec := settleSubject()
+	tr.RunID = &runID
+	f.settle.runCounts = map[string]map[ladder.TrancheStatus]int{
+		runID: {ladder.TrancheStatusCompleted: 1, ladder.TrancheStatusFailed: 1},
+	}
+	require.NoError(t, settleNoticeFailed(context.Background(), f, tr, exec))
+	assert.Equal(t, []runMove{{id: runID, from: []ladder.RunStatus{ladder.RunStatusPlanned}, to: ladder.RunStatusFailed}}, f.settle.runMoves)
+	assert.Equal(t, []string{"count:run-1", "rollup:run-1:failed"}, f.settle.outside, "rollup must run after WithTx commits")
+
+	// Still-scheduled sibling keeps the run planned.
+	f, tr, exec = settleSubject()
+	tr.RunID = &runID
+	f.settle.runCounts = map[string]map[ladder.TrancheStatus]int{
+		runID: {ladder.TrancheStatusScheduled: 1, ladder.TrancheStatusFailed: 1},
+	}
+	require.NoError(t, settleNoticeFailed(context.Background(), f, tr, exec))
+	assert.Empty(t, f.settle.runMoves)
+
+	// A rollup failure after the tranche settle committed must not fail settleNoticeFailed.
+	f, tr, exec = settleSubject()
+	tr.RunID = &runID
+	f.settle.rollupErr = errors.New("count boom")
+	require.NoError(t, settleNoticeFailed(context.Background(), f, tr, exec))
+	assert.Empty(t, f.settle.runMoves)
 }

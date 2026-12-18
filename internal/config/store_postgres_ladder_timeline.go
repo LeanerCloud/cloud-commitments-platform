@@ -3,9 +3,12 @@ package config
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // The timeline reads return the whole account scope from ONE statement, so
@@ -36,11 +39,7 @@ SELECT COUNT(*), COALESCE(SUM(amount_usd_hr::numeric), 0::numeric(20,6))::text,
        COALESCE(jsonb_agg(jsonb_build_array(amount_usd_hr, amount_basis, commitment_rate)), '[]'::jsonb)
 FROM scoped s`
 
-// ladderTimelineRunsQuery is a var only so the claim grace stays the one Go
-// constant (LadderFireGrace) instead of a second copy in the SQL text.
-var ladderTimelineRunsQuery = fmt.Sprintf(`
-WITH scoped AS (
- SELECT r.id, r.config_id, r.started_at, r.created_at, r.status,
+const ladderTimelineRunColumnsSQL = `r.id, r.config_id, r.started_at, r.created_at, r.status,
         r.baseline_usd_hr::text AS baseline_usd_hr, r.target_usd_hr::text AS target_usd_hr,
         r.existing_usd_hr::text AS existing_usd_hr, r.gap_usd_hr::text AS gap_usd_hr,
         r.total_hourly_commit::text AS total_hourly_commit,
@@ -60,7 +59,13 @@ WITH scoped AS (
           'canceled', COUNT(*) FILTER (WHERE t.status IN ('canceled', 'cancelled')))
           FROM ladder_tranches t WHERE t.run_id = r.id AND t.config_id = r.config_id) AS tranche_counts,
         COALESCE((SELECT MIN(t.scheduled_date) > r.started_at + make_interval(secs => %d)
-          FROM ladder_tranches t WHERE t.run_id = r.id AND t.config_id = r.config_id), false) AS delayed_first_step
+          FROM ladder_tranches t WHERE t.run_id = r.id AND t.config_id = r.config_id), false) AS delayed_first_step`
+
+// ladderTimelineRunsQuery is a var only so the claim grace stays the one Go
+// constant (LadderFireGrace) instead of a second copy in the SQL text.
+var ladderTimelineRunsQuery = fmt.Sprintf(`
+WITH scoped AS (
+ SELECT `+ladderTimelineRunColumnsSQL+`
  FROM ladder_runs r
  JOIN ladder_configs c ON c.id = r.config_id
  JOIN cloud_accounts a ON a.id = c.cloud_account_id AND a.provider = c.provider
@@ -70,6 +75,30 @@ SELECT COUNT(*),
        COALESCE(jsonb_agg(to_jsonb(s) ORDER BY created_at, id)
          FILTER (WHERE $3::timestamptz IS NULL OR (created_at, id) > ($3, $4::uuid)), '[]'::jsonb)
 FROM scoped s`, int64(LadderFireGrace/time.Second))
+
+var ladderTimelineRunDetailQuery = fmt.Sprintf(`
+WITH run_row AS (
+ SELECT c.cloud_account_id, c.provider,
+        `+ladderTimelineRunColumnsSQL+`
+ FROM ladder_runs r
+ JOIN ladder_configs c ON c.id = r.config_id
+ JOIN cloud_accounts a ON a.id = c.cloud_account_id AND a.provider = c.provider
+ WHERE r.id = $1
+)
+SELECT rr.cloud_account_id, rr.provider,
+       to_jsonb(rr) - 'cloud_account_id' - 'provider',
+       COALESCE((
+         SELECT jsonb_agg(to_jsonb(tr) ORDER BY tr.scheduled_date, tr.id)
+         FROM (
+           SELECT t.id, t.run_id, t.config_id, t.layer_type, t.term, t.payment_option,
+                  t.status, rr.status AS run_status, t.execution_id, t.revision,
+                  t.amount_usd_hr::text AS amount_usd_hr, t.amount_basis, t.commitment_rate,
+                  t.scheduled_date, t.created_at, t.family
+           FROM ladder_tranches t
+           WHERE t.run_id = rr.id AND t.config_id = rr.config_id
+         ) tr
+       ), '[]'::jsonb)
+FROM run_row rr`, int64(LadderFireGrace/time.Second))
 
 func ladderTimelineArgs(accountID, provider string, cursor *LadderTimelineCursor) []any {
 	if cursor == nil {
@@ -113,4 +142,36 @@ func (s *PostgresStore) ListLadderTimelineRuns(ctx context.Context, accountID, p
 		return nil, fmt.Errorf("decode ladder runs: %w", err)
 	}
 	return page, nil
+}
+
+// GetLadderTimelineRun returns one ladder run with its tranche counts and
+// ordered tranches from a single snapshot. Returns ErrNotFound when absent.
+func (s *PostgresStore) GetLadderTimelineRun(ctx context.Context, id string) (*LadderTimelineRunDetail, error) {
+	ready, err := s.migrationApplied(ctx, s.db, familyMigrationVersion)
+	if err != nil {
+		return nil, err
+	}
+	query := ladderTimelineRunDetailQuery
+	if !ready {
+		query = strings.Replace(query, "t.family", familyNotMigrated, 1)
+	}
+	detail := &LadderTimelineRunDetail{}
+	var runRaw, tranchesRaw []byte
+	err = s.db.QueryRow(ctx, query, id).Scan(&detail.AccountID, &detail.Provider, &runRaw, &tranchesRaw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get ladder run %s: %w", id, err)
+	}
+	if err := json.Unmarshal(runRaw, &detail.LadderTimelineRun); err != nil {
+		return nil, fmt.Errorf("decode ladder run %s: %w", id, err)
+	}
+	if err := json.Unmarshal(tranchesRaw, &detail.Tranches); err != nil {
+		return nil, fmt.Errorf("decode ladder run tranches %s: %w", id, err)
+	}
+	if err := fillLadderEventsOnDemand(detail.Tranches); err != nil {
+		return nil, err
+	}
+	return detail, nil
 }

@@ -8,7 +8,7 @@ import (
 )
 
 // Issue #579: the RI-exchange emails must link to the SPA deep link
-// (/inventory/ri-exchange/{approve,reject}/:id?token=), which confirms and
+// (/inventory/ri-exchange/{approve,reject}/:id#token=), which confirms and
 // then POSTs. The API paths only route POST, so a click (a GET) returned 401.
 // The history links must open the RI Exchange sub-tab; /#ri-exchange landed
 // on Home because the SPA routes by path, not by hash.
@@ -29,17 +29,18 @@ func riExchangeLinksData() RIExchangeNotificationData {
 }
 
 const (
-	riExchangeApproveLink = riExchangeLinksDashboard + "/inventory/ri-exchange/approve/rec-579?token=tok%2F%2B%26%3D"
-	riExchangeRejectLink  = riExchangeLinksDashboard + "/inventory/ri-exchange/reject/rec-579?token=tok%2F%2B%26%3D"
+	riExchangeApproveLink = riExchangeLinksDashboard + "/inventory/ri-exchange/approve/rec-579#token=tok%2F%2B%26%3D"
+	riExchangeRejectLink  = riExchangeLinksDashboard + "/inventory/ri-exchange/reject/rec-579#token=tok%2F%2B%26%3D"
 	riExchangeHistoryLink = riExchangeLinksDashboard + "/inventory/ri-exchange"
 )
 
-// assertNoBrokenRIExchangeLinks rejects the two link shapes #579 replaced.
+// assertNoBrokenRIExchangeLinks rejects the link shapes replaced by #579 and fragment tokens.
 func assertNoBrokenRIExchangeLinks(t *testing.T, body string) {
 	t.Helper()
 	assert.NotContains(t, body, "/api/ri-exchange/approve/", "approve link must not hit the POST-only API route")
 	assert.NotContains(t, body, "/api/ri-exchange/reject/", "reject link must not hit the POST-only API route")
 	assert.NotContains(t, body, "/#ri-exchange", "history link must use the /inventory/ri-exchange path")
+	assert.NotContains(t, body, "?token=", "action tokens must ride in the URL fragment, not the query string")
 }
 
 func TestRIExchangePendingApprovalEmail_LinksToSPADeepLink(t *testing.T) {

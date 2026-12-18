@@ -24,6 +24,8 @@ export const ERROR_CALLOUT_HINT = 'Try again; if the problem continues, contact 
 export interface ErrorCalloutSpec {
   /** The failure line, e.g. "Failed to load plans: internal error". */
   message: string;
+  /** Replaces the default "Try again; ..." hint when retrying is wrong advice (403, 429). */
+  hint?: string;
   /** Re-runs the failed load. Without it the callout has no button. */
   onRetry?: () => void;
 }
@@ -76,7 +78,7 @@ export function buildErrorCallout(spec: ErrorCalloutSpec): HTMLDivElement {
 
   const hint = document.createElement('p');
   hint.className = 'error-callout-hint';
-  hint.textContent = ERROR_CALLOUT_HINT;
+  hint.textContent = spec.hint ?? ERROR_CALLOUT_HINT;
 
   body.append(message, hint);
 

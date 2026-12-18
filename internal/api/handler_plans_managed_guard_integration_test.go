@@ -97,7 +97,7 @@ func TestManagedPlanRefusalIsHTTP409WithCode(t *testing.T) {
 	resp, err := f.handler.HandleRequest(ctx, req)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusConflict, resp.StatusCode, resp.Body)
-	require.JSONEq(t, `{"error":"this plan is managed by the schedule editor; make this change in the editor","code":"editor_reconciliation_required"}`, resp.Body)
+	require.JSONEq(t, `{"error":"this ladder is managed by the schedule editor; make this change in the editor","code":"editor_reconciliation_required"}`, resp.Body)
 }
 
 // limitedHandler serves the same store to a caller holding only perms, with

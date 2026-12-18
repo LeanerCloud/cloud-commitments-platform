@@ -6,8 +6,9 @@ import { switchTab, setActiveNav, applyTabFromPath, initRouter, canonicalTabPath
 import { restorePlanDraft } from '../plans';
 import { handlePurchaseDeeplink } from '../purchases-deeplink';
 import { handleRIExchangeDeeplink } from '../riexchange-deeplink';
-import { handleArcheraDeeplink } from '../archera';
+import { handleArcheraDeeplink, focusArcheraPageIfOpen } from '../archera';
 import { renderInitError } from '../init-error';
+import { stripTokenFromUrl } from '../utils';
 import { setupEventListeners } from './events';
 
 function describePublicInfoFailure(err: unknown): string {
@@ -26,25 +27,29 @@ export async function init(): Promise<void> {
     // index.html hides the shell until auth state is known; clear it on every
     // exit path (signed in, signed out, init error) so it is never left blank.
     document.body.classList.remove('auth-pending');
+    focusArcheraPageIfOpen();
   }
 }
 
 async function initApp(): Promise<void> {
   api.initAuth();
 
-  // Check if this is a password reset link. Must be scoped to the
-  // /reset-password path specifically — other deep-links (e.g. the
-  // purchase approve/cancel flow at /purchases/{action}/:id?token=…)
-  // also carry a `token` query param and would otherwise hijack into
-  // the reset-password modal. The backend emits exactly
-  // `${dashboardURL}/reset-password?token=…` in
-  // internal/auth/service_password.go:276, so pinning the check to
-  // that path matches the issuer contract.
-  const urlParams = new URLSearchParams(window.location.search);
-  const resetToken = urlParams.get('token');
-  if (resetToken && window.location.pathname.replace(/\/+$/, '') === '/reset-password') {
-    await showResetPasswordModal(resetToken);
-    return;
+  // Check if this is a password reset or invite link. Must be scoped to the
+  // /reset-password path specifically: legacy purchase or RI-exchange
+  // deep-links can still carry a `token` param and would otherwise hijack
+  // into the reset-password modal. Prefer `#token=` in the fragment (never
+  // sent to the server); `?token=` remains as a 30-day fallback for old
+  // emails. Strip the token from the URL immediately before probing status
+  // or rendering so legacy query tokens never leak in Referer headers.
+  if (window.location.pathname.replace(/\/+$/, '') === '/reset-password') {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const urlParams = new URLSearchParams(window.location.search);
+    const resetToken = hashParams.get('token') || urlParams.get('token');
+    if (resetToken) {
+      stripTokenFromUrl();
+      await showResetPasswordModal(resetToken);
+      return;
+    }
   }
 
   // The server-rendered markup marks Home active; correct it from the URL
@@ -121,15 +126,19 @@ async function initApp(): Promise<void> {
     // Archera education deep-links (/archera-insurance, /archera-insurance/
     // how-it-works) open the overlay panel on top of the dashboard. Normal
     // tab routing still runs underneath so the app is fully functional.
-    handleArcheraDeeplink();
+    const archeraOpen = handleArcheraDeeplink();
     const target = applyTabFromPath();
     // switchTab below re-reads the sub-tab from the URL, so this rewrite must
     // keep the segment of a deep-linked /inventory/<subtab> or /admin/<subtab>.
-    window.history.replaceState(
-      { tab: target, id: 0 },
-      '',
-      canonicalTabPath(target) + window.location.search + window.location.hash,
-    );
+    // An open Archera overlay keeps its /archera-insurance URL so a reload
+    // lands on it again; closeArcheraPage rewrites the URL when it is dismissed.
+    if (!archeraOpen) {
+      window.history.replaceState(
+        { tab: target, id: 0 },
+        '',
+        canonicalTabPath(target) + window.location.search + window.location.hash,
+      );
+    }
     switchTab(target, { push: false });
     setupEventListeners();
     updateUserUI();

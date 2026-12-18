@@ -1095,7 +1095,7 @@ func TestHandler_createPlannedPurchases_PlanNotFound(t *testing.T) {
 	require.True(t, ok, "DB error must surface as a ClientError, not propagate raw to the router log")
 	assert.Equal(t, 500, ce.code)
 	assert.NotContains(t, ce.Error(), "99999999-9999-9999-9999-999999999999", "500 message must not echo the plan UUID")
-	assert.NotContains(t, ce.Error(), "plan not found", "500 message must not be the 404 branch (it would mask a real DB outage)")
+	assert.NotContains(t, ce.Error(), "ladder not found", "500 message must not be the 404 branch (it would mask a real DB outage)")
 }
 
 func TestCalculateNextExecutionDate(t *testing.T) {
@@ -1513,7 +1513,7 @@ func TestHandler_patchPlan_NilPlan(t *testing.T) {
 	result, err := handler.patchPlan(ctx, req, "99999999-9999-9999-9999-999999999999")
 	assert.Error(t, err)
 	assert.Nil(t, result)
-	assert.Contains(t, err.Error(), "plan not found")
+	assert.Contains(t, err.Error(), "ladder not found")
 }
 
 func TestHandler_patchPlan_EmptyName(t *testing.T) {
@@ -1670,7 +1670,7 @@ func TestHandler_patchPlan_UpdateError(t *testing.T) {
 	ce, ok := IsClientError(err)
 	require.True(t, ok, "want ClientError, got %T: %v", err, err)
 	assert.Equal(t, 500, ce.code)
-	assert.Equal(t, "failed to update plan", ce.message)
+	assert.Equal(t, "failed to update ladder", ce.message)
 	assert.Nil(t, result)
 }
 

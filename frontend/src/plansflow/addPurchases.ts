@@ -5,6 +5,16 @@ import { openModal, closeModal, modalCloseButtonHtml } from '../modal';
 import { suggestedPurchaseStartDate } from '../lib/calendar-date';
 import { loadPlannedPurchases } from './plannedLoad';
 import { wireRangeInput } from './planRanges';
+import { canAccess } from '../permissions';
+
+const MAX_PURCHASES = 52;
+export const AUTO_PURCHASE_DISABLED_NOTICE = 'Automatic purchasing is disabled globally, so scheduling purchases for this ladder will be refused until it is turned on.';
+
+export interface AddPurchasesPlanInfo {
+  autoPurchase: boolean;
+  /** total_steps - current_step; unknown (NaN) leaves the cap at 52, 0 or less means nothing is left. */
+  stepsLeft: number;
+}
 
 /**
  * Close purchase modal
@@ -17,7 +27,9 @@ export function closePurchaseModal(): void {
 /**
  * Open modal to add planned purchases for a plan
  */
-export async function openAddPurchasesModal(planId: string, planName: string, notificationDays: number): Promise<void> {
+export async function openAddPurchasesModal(planId: string, planName: string, notificationDays: number, info?: AddPurchasesPlanInfo): Promise<void> {
+  const noStepsLeft = !!info && Number.isInteger(info.stepsLeft) && info.stepsLeft <= 0;
+  const maxCount = info && Number.isInteger(info.stepsLeft) && info.stepsLeft >= 1 ? Math.min(MAX_PURCHASES, info.stepsLeft) : MAX_PURCHASES;
   // Remove existing modal if present
   document.getElementById('add-purchases-modal')?.remove();
 
@@ -39,9 +51,9 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
           <input type="hidden" id="add-purchases-plan-id" value="${escapeHtmlAttr(planId)}">
 
           <label>Number of Purchases:
-            <input type="number" id="add-purchases-count" min="1" max="52" value="1" required>
+            <input type="number" id="add-purchases-count" min="1" max="${maxCount}" value="1" required>
           </label>
-          <p class="help-text">How many purchase steps to schedule (based on the ladder's ramp schedule settings)</p>
+          <p class="help-text">How many purchase steps to schedule, at most ${maxCount}${maxCount < MAX_PURCHASES ? ' (the steps this ladder has left)' : ''} (based on the ladder's ramp schedule settings)</p>
 
           <label>Start Date:
             <input type="date" id="add-purchases-start-date" aria-describedby="add-purchases-date-help add-purchases-date-warning" required>
@@ -49,6 +61,7 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
           <p id="add-purchases-date-help" class="help-text"></p>
           <p id="add-purchases-date-warning" class="help-text" role="status"></p>
 
+          <p id="add-purchases-auto-notice" class="help-text" role="status"></p>
           <div id="add-purchases-error" class="error-message hidden"></div>
 
           <div class="modal-buttons">
@@ -88,11 +101,17 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
   }
 
   // Add event listeners
-  document.getElementById('add-purchases-cancel')?.addEventListener('click', closeAddPurchasesModal);
+  const ctl: SubmitState = { inFlight: false, sync: () => undefined };
+  document.getElementById('add-purchases-cancel')?.addEventListener('click', () => closeAddPurchasesModal(modal));
   document.getElementById('add-purchases-form')?.addEventListener('submit', (e) => {
-    if (validNotice) void handleAddPurchases(e);
+    if (validNotice && !noStepsLeft) void handleAddPurchases(e, modal, ctl);
     else e.preventDefault();
   });
+  if (noStepsLeft) {
+    const error = document.getElementById('add-purchases-error')!;
+    error.textContent = 'This ladder has no steps left to schedule.';
+    error.classList.remove('hidden');
+  }
 
   // Inline range validation on the count field: surfaces a
   // "Must be a whole number between 1 and 52" message under the input
@@ -100,7 +119,7 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
   // the value (mirrors the wireRangeInput pattern from #702/#714,
   // closes #771). The modal is built fresh on every open so no
   // data-range-wired guard is needed here.
-  wireRangeInput('add-purchases-count', 1, 52);
+  wireRangeInput('add-purchases-count', 1, maxCount);
 
   // Keep the submit button disabled while the count field is invalid.
   // Checked after every input/blur so the button reflects the live
@@ -109,8 +128,9 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
   const submitBtn = modal.querySelector<HTMLButtonElement>('button[type="submit"]');
   if (countInput && submitBtn) {
     const syncSubmitBtn = (): void => {
-      submitBtn.disabled = !validNotice || countInput.getAttribute('aria-invalid') === 'true';
+      submitBtn.disabled = !validNotice || noStepsLeft || countInput.getAttribute('aria-invalid') === 'true';
     };
+    ctl.sync = syncSubmitBtn;
     countInput.addEventListener('input', syncSubmitBtn);
     countInput.addEventListener('blur', syncSubmitBtn);
     syncSubmitBtn();
@@ -120,17 +140,27 @@ export async function openAddPurchasesModal(planId: string, planName: string, no
   // removed from the DOM on close (see closeAddPurchasesModal) instead
   // of just toggling .hidden, so the closeModal call there is what
   // actually triggers focus restoration to the trigger.
-  openModal(modal);
+  openModal(modal, { onClose: () => modal.remove() });
+
+  if (info?.autoPurchase && canAccess('view', 'config')) void showAutoPurchaseNotice(modal);
 }
 
-/**
- * Close add purchases modal — restore focus first (closeModal), then
- * remove the dynamically-injected element from the DOM.
- */
-function closeAddPurchasesModal(): void {
-  const modal = document.getElementById('add-purchases-modal');
-  if (modal) closeModal(modal);
-  modal?.remove();
+async function showAutoPurchaseNotice(modal: HTMLElement): Promise<void> {
+  let enabled: boolean | undefined;
+  try {
+    enabled = (await api.getConfig()).global?.auto_purchase_enabled;
+  } catch {
+    return; // advisory only: the server still refuses with the same reason
+  }
+  if (enabled !== false || !modal.isConnected) return;
+  const notice = modal.querySelector<HTMLElement>('#add-purchases-auto-notice');
+  if (!notice) return;
+  notice.textContent = AUTO_PURCHASE_DISABLED_NOTICE;
+}
+
+/** closeModal's onClose removes the dynamically-injected element, on every close path. */
+function closeAddPurchasesModal(modal: HTMLElement): void {
+  if (modal.isConnected) closeModal(modal);
 }
 
 /**
@@ -144,26 +174,34 @@ function earliestStartDate(now: Date): string {
 /**
  * Handle form submission for adding planned purchases
  */
-async function handleAddPurchases(e: Event): Promise<void> {
+interface SubmitState { inFlight: boolean; sync: () => void }
+
+async function handleAddPurchases(e: Event, modal: HTMLElement, ctl: SubmitState): Promise<void> {
   e.preventDefault();
-  const errorDiv = document.getElementById('add-purchases-error');
+  if (ctl.inFlight) return;
+  ctl.inFlight = true;
+  const errorDiv = modal.querySelector<HTMLElement>('#add-purchases-error');
   errorDiv?.classList.add('hidden');
+  const submitBtn = modal.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
 
   try {
-    const planId = (document.getElementById('add-purchases-plan-id') as HTMLInputElement).value;
+    const planId = (modal.querySelector('#add-purchases-plan-id') as HTMLInputElement).value;
     // Use Number() (not parseInt) so fractional input like "2.5" fails
     // Number.isInteger() instead of silently truncating to 2. Mirrors
     // the strict parse pattern from #471/#702 (feedback_strict_int_parse).
-    const rawCount = Number((document.getElementById('add-purchases-count') as HTMLInputElement).value);
-    if (!Number.isFinite(rawCount) || !Number.isInteger(rawCount) || rawCount < 1 || rawCount > 52) {
+    const countInput = modal.querySelector('#add-purchases-count') as HTMLInputElement;
+    const maxCount = Number(countInput.max);
+    const rawCount = Number(countInput.value);
+    if (!Number.isFinite(rawCount) || !Number.isInteger(rawCount) || rawCount < 1 || rawCount > maxCount) {
       if (errorDiv) {
-        errorDiv.textContent = 'Number of Purchases must be a whole number between 1 and 52';
+        errorDiv.textContent = `Number of Purchases must be a whole number between 1 and ${maxCount}`;
         errorDiv.classList.remove('hidden');
       }
       return;
     }
     const count = rawCount;
-    const startDate = (document.getElementById('add-purchases-start-date') as HTMLInputElement).value;
+    const startDate = (modal.querySelector('#add-purchases-start-date') as HTMLInputElement).value;
     if (startDate < earliestStartDate(new Date())) {
       if (errorDiv) {
         errorDiv.textContent = 'Start date must be in the future (after today UTC)';
@@ -174,7 +212,7 @@ async function handleAddPurchases(e: Event): Promise<void> {
 
     await api.createPlannedPurchases(planId, count, startDate);
 
-    closeAddPurchasesModal();
+    closeAddPurchasesModal(modal);
     await loadPlannedPurchases();
     showToast({ message: `Successfully scheduled ${count} purchase${count > 1 ? 's' : ''}`, kind: 'success', timeout: 5_000 });
   } catch (error) {
@@ -183,5 +221,8 @@ async function handleAddPurchases(e: Event): Promise<void> {
       errorDiv.textContent = err.message;
       errorDiv.classList.remove('hidden');
     }
+  } finally {
+    ctl.inFlight = false;
+    if (modal.isConnected) ctl.sync();
   }
 }

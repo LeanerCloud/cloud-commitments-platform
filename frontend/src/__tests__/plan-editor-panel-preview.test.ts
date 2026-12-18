@@ -44,6 +44,28 @@ beforeEach(() => {
 });
 afterEach(() => { dispose?.(); jest.useRealTimers(); });
 
+describe('loading preview', () => {
+  it('says amounts are loading in the reason and the live region, never the select-an-account prompt', async () => {
+    (previewPlan as jest.Mock).mockReturnValue(new Promise(() => {}));
+    await mount();
+    expect(q('reason').hidden).toBe(false);
+    expect(q('reason').textContent).toBe('Loading amounts...');
+    expect(q('status').textContent).toBe('Loading amounts...');
+    expect(q('preview').hidden).toBe(true);
+  });
+
+  it('replaces a showing chart with the loading text while the next request is pending', async () => {
+    await mount();
+    expect(q('preview').hidden).toBe(false);
+    (previewPlan as jest.Mock).mockReturnValue(new Promise(() => {}));
+    edit('plan-coverage', '70');
+    document.dispatchEvent(new Event(PLAN_ACCOUNTS_CHANGED));
+    expect(q('preview').hidden).toBe(true);
+    expect(q('reason').textContent).toBe('Loading amounts...');
+    expect(q('status').textContent).toBe('Loading amounts...');
+  });
+});
+
 describe('priced preview', () => {
   it('shows tiles, legend host, chart and the estimate note, and hides the second date set', async () => {
     await mount();
@@ -57,6 +79,26 @@ describe('priced preview', () => {
     expect(host.querySelector<HTMLElement>('.schedule-preview-scroll')!.hidden).toBe(true);
     expect(q('summary').hidden).toBe(true);
     expect(q('status').textContent).toBe('Preview: 4 steps, first purchase Dec 9, 2026 (UTC).');
+  });
+
+  it('quotes the first step that buys in the live status, not the first step date', async () => {
+    const steps = okResponse.steps.map((s, i) => (i < 2 ? { ...s, no_purchase_reason: 'target_met' as const } : s));
+    (previewPlan as jest.Mock).mockResolvedValue({ ...okResponse, steps });
+    await mount();
+    expect(q('status').textContent).toBe(`Preview: 2 of 4 steps buy, first purchase Dec 23, 2026 (UTC).`);
+  });
+
+  it('says when no step buys anything', async () => {
+    const steps = okResponse.steps.map(s => ({ ...s, no_purchase_reason: 'target_met' as const }));
+    (previewPlan as jest.Mock).mockResolvedValue({ ...okResponse, steps });
+    await mount();
+    expect(q('status').textContent).toBe('Preview: 4 steps, none buys anything.');
+  });
+
+  it('reads naturally for a one-step preview that buys nothing', async () => {
+    (previewPlan as jest.Mock).mockResolvedValue({ ...okResponse, steps: [{ ...okResponse.steps[0]!, no_purchase_reason: 'target_met' as const }] });
+    await mount();
+    expect(q('status').textContent).toBe('Preview: 1 step, it buys nothing.');
   });
 
   it('announces the reason when no amounts show', async () => {

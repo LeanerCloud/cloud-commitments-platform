@@ -285,7 +285,7 @@ func (s *Service) sendInviteEmail(ctx context.Context, user *User, inviteToken s
 		logging.Errorf("CreateUser invite: skipping send for user_id=%s — DashboardURL empty", user.ID)
 		return
 	}
-	setupURL := fmt.Sprintf("%s/reset-password?token=%s", s.dashboardURL, inviteToken)
+	setupURL := fmt.Sprintf("%s/reset-password#token=%s", s.dashboardURL, inviteToken)
 	err := s.emailSender.SendUserInviteEmail(ctx, user.Email, setupURL)
 	sent := err == nil
 	result.InviteEmailSent = &sent

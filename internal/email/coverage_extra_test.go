@@ -712,3 +712,23 @@ func TestSMTPSender_SendToEmail_AuthPath(t *testing.T) {
 		strings.Contains(err.Error(), "refused") || strings.Contains(err.Error(), "dial"),
 		"expected a network-level SMTP error, got: %v", err)
 }
+
+// TestApprovalEmailLinks_TokenInFragment pins P5-3: the action token rides in
+// the URL fragment so it never reaches a server log or the SPA host.
+func TestApprovalEmailLinks_TokenInFragment(t *testing.T) {
+	data := NotificationData{DashboardURL: "https://d.example.com", ApprovalToken: "a/b", ExecutionID: "exec-1"}
+	text, err := RenderPurchaseApprovalRequestEmail(data)
+	require.NoError(t, err)
+	html, err := RenderPurchaseApprovalRequestEmailHTML(data)
+	require.NoError(t, err)
+	sched, err := RenderScheduledPurchaseEmail(data)
+	require.NoError(t, err)
+	for _, body := range []string{text, html} {
+		assert.Contains(t, body, "/purchases/approve/exec-1#token=a%2Fb")
+		assert.Contains(t, body, "/purchases/cancel/exec-1#token=a%2Fb")
+	}
+	assert.Contains(t, sched, "/purchases/cancel/exec-1#token=a%2Fb")
+	for _, body := range []string{text, html, sched} {
+		assert.NotContains(t, body, "?token=")
+	}
+}

@@ -6,6 +6,7 @@ import {
   mockConfirmDialog,
   mockOpenArcheraOfferModal,
 } from './plans-harness';
+import { httpStatusMessage } from '../api/errors';
 import {
   loadPlans,
   closePlanModal,
@@ -25,7 +26,7 @@ describe('Ladders Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create ladder</h3>
+        <h3 id="plan-modal-title">New ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -464,6 +465,63 @@ describe('Ladders Module', () => {
 
       const list = document.getElementById('plans-list');
       expect(list?.innerHTML).toContain('Failed to load ladders');
+    });
+
+    describe('load error wording by status', () => {
+      const fail = async (status: number, extra: object = {}) => {
+        (api.getPlans as jest.Mock).mockRejectedValue(Object.assign(new Error(httpStatusMessage(status)), { status }, extra));
+        (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
+        console.error = jest.fn();
+        await loadPlans();
+        const list = document.getElementById('plans-list')!;
+        return { text: list.textContent ?? '', retry: list.querySelector('.error-callout-retry'), alert: list.querySelector('[role="alert"]') };
+      };
+
+      test('403 says permission and offers no retry', async () => {
+        const { text, retry, alert } = await fail(403);
+        expect(text).toContain('you do not have permission');
+        expect(text).not.toContain('Try again');
+        expect(retry).toBeNull();
+        expect(alert).not.toBeNull();
+      });
+
+      test('429 with Retry-After names the wait and keeps retry', async () => {
+        const { text, retry, alert } = await fail(429, { retryAfterSeconds: 30 });
+        expect(text).toContain('Wait 30 seconds, then try again.');
+        expect(text).not.toContain('Wait a moment and try again');
+        expect(retry).not.toBeNull();
+        expect(alert).not.toBeNull();
+      });
+
+      test('429 without Retry-After says to wait a moment', async () => {
+        const { text } = await fail(429);
+        expect(text).toContain('Wait a moment, then try again.');
+        expect(text).not.toContain('Wait a moment and try again');
+      });
+
+      test('other statuses keep the generic hint and retry', async () => {
+        const { text, retry } = await fail(503);
+        expect(text).toContain('Try again; if the problem continues');
+        expect(retry).not.toBeNull();
+      });
+    });
+
+    test('card action buttons carry unique names that include the ladder name', async () => {
+      const plans = [{ id: 'p-1', name: 'Alpha', enabled: true }, { id: 'p-2', name: 'Beta', enabled: true }];
+      (api.getPlans as jest.Mock).mockResolvedValue({ plans });
+      (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
+      await loadPlans();
+      const cards = Array.from(document.querySelectorAll('.plan-card'));
+      expect(cards).toHaveLength(2);
+      for (const [i, card] of cards.entries()) {
+        const buttons = Array.from(card.querySelectorAll('.plan-actions button'));
+        expect(buttons.length).toBeGreaterThan(0);
+        const names = buttons.map((button) => (button.getAttribute('aria-labelledby') ?? '').split(' ')
+          .map((id) => document.getElementById(id)?.textContent?.trim()).join(' '));
+        for (const name of names) expect(name).toMatch(new RegExp(`${plans[i]!.name}$`));
+        expect(new Set(names).size).toBe(names.length);
+        expect(names.some((name) => name.startsWith('History '))).toBe(true);
+      }
     });
 
   });

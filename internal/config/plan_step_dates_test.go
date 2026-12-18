@@ -34,8 +34,8 @@ func TestPlannedStepDates_PresetsMatchScheduler(t *testing.T) {
 		notify int
 	}{
 		{"immediate notify 3", "immediate", []int{3}, 3},
-		{"weekly notify 3", "weekly-25pct", []int{7, 10, 14, 21}, 3},
-		{"monthly notify 3", "monthly-10pct", []int{30, 33, 60, 90, 120, 150, 180, 210, 240, 270}, 3},
+		{"weekly notify 3", "weekly-25pct", []int{7, 14, 21, 28}, 3},
+		{"monthly notify 3", "monthly-10pct", []int{30, 60, 90, 120, 150, 180, 210, 240, 270, 300}, 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -59,7 +59,8 @@ func TestPlannedStepDates_CustomIntervalAgainstNotify(t *testing.T) {
 	}{
 		{"interval below notify", []int{3, 6, 9}, 2, 3},
 		{"interval equals notify", []int{3, 6, 9}, 3, 3},
-		{"interval above notify", []int{10, 13, 20}, 10, 3},
+		{"interval barely above notify", []int{4, 8, 12}, 4, 3},
+		{"interval above notify", []int{10, 20, 30}, 10, 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -76,8 +77,8 @@ func TestPlannedStepDates_AttachIsMaxOfNowAndDateMinusNotify(t *testing.T) {
 	got, err := PlannedStepDates(planAtCreate(datesNow, PresetRampSchedules["weekly-25pct"], 3), datesNow)
 	require.NoError(t, err)
 	assert.Equal(t, datesNow.AddDate(0, 0, 3), got[0].Attach, "gate admits at int(hours/24) <= notify")
-	assert.Equal(t, datesNow.AddDate(0, 0, 7), got[1].Attach, "compressed step attaches on completion")
-	assert.Equal(t, datesNow.AddDate(0, 0, 10), got[2].Attach)
+	assert.Equal(t, datesNow.AddDate(0, 0, 10), got[1].Attach, "step 2 attaches a full interval after step 1")
+	assert.Equal(t, datesNow.AddDate(0, 0, 17), got[2].Attach)
 
 	got, err = PlannedStepDates(planAtCreate(datesNow, PresetRampSchedules["immediate"], 3), datesNow)
 	require.NoError(t, err)
@@ -97,7 +98,8 @@ func TestPlannedStepDates_MonthEndAndDST(t *testing.T) {
 	got, err := PlannedStepDates(planAtCreate(start, PresetRampSchedules["monthly-10pct"], 3), start)
 	require.NoError(t, err)
 	assert.Equal(t, start.AddDate(0, 0, 30), got[0].Date)
-	assert.Equal(t, start.AddDate(0, 0, 60), got[2].Date)
+	assert.Equal(t, start.AddDate(0, 0, 60), got[1].Date)
+	assert.Equal(t, start.AddDate(0, 0, 90), got[2].Date)
 
 	ny, err := time.LoadLocation("America/New_York")
 	require.NoError(t, err)
@@ -109,7 +111,8 @@ func TestPlannedStepDates_MonthEndAndDST(t *testing.T) {
 	got, err = PlannedStepDates(plan, local)
 	require.NoError(t, err)
 	assert.Equal(t, local.UTC().AddDate(0, 0, 30), got[0].Date, "30 fixed days in UTC across the March DST change")
-	assert.Equal(t, local.UTC().AddDate(0, 0, 60), got[2].Date, "a local-zone StartDate is read in UTC")
+	assert.Equal(t, local.UTC().AddDate(0, 0, 60), got[1].Date, "a local-zone StartDate is read in UTC")
+	assert.Equal(t, local.UTC().AddDate(0, 0, 90), got[2].Date)
 	assert.Equal(t, time.UTC, got[0].Date.Location())
 	assert.Equal(t, time.UTC, got[0].Attach.Location())
 }
@@ -184,7 +187,7 @@ func TestPlannedStepDatesHeld_EarlierFloorChangesNothing(t *testing.T) {
 	plan := planAtCreate(datesNow, PresetRampSchedules["weekly-25pct"], 3)
 	got, err := PlannedStepDatesHeld(plan, datesNow, func(PlannedStep) time.Time { return datesNow })
 	require.NoError(t, err)
-	assert.Equal(t, []int{7, 10, 14, 21}, offsets(t, got, datesNow))
+	assert.Equal(t, []int{7, 14, 21, 28}, offsets(t, got, datesNow))
 }
 
 func TestPlannedStepDates_NextIsTheSchedulersPlanDate(t *testing.T) {
@@ -195,5 +198,5 @@ func TestPlannedStepDates_NextIsTheSchedulersPlanDate(t *testing.T) {
 	for i, s := range got {
 		next[i] = int(s.Next.Sub(datesNow).Hours() / 24)
 	}
-	assert.Equal(t, []int{7, 7, 14, 21}, next)
+	assert.Equal(t, []int{7, 14, 21, 28}, next)
 }

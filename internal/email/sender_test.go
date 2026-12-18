@@ -816,7 +816,7 @@ func TestSender_SendPurchaseApprovalRequest_Multipart_Issue287(t *testing.T) {
 	assert.NotContains(t, textBody, "<a ", "plain-text body should not carry HTML anchors")
 
 	// HTML shape: includes inline-styled anchors.
-	assert.Contains(t, htmlBody, `href="https://dashboard.example.com/purchases/approve/exec-123?token=tkn-abc"`)
+	assert.Contains(t, htmlBody, `href="https://dashboard.example.com/purchases/approve/exec-123#token=tkn-abc"`)
 	assert.Contains(t, htmlBody, "Approve this purchase")
 
 	// From is the configured value, not a hardcoded literal.
@@ -873,6 +873,7 @@ func TestSendNotification_RejectsTokenBearingBody(t *testing.T) {
 	ctx := context.Background()
 	tokenBodies := []string{
 		"Review: https://app.example.com/approve?token=abc123",
+		"Review: https://app.example.com/inventory/ri-exchange/approve/rec-1#token=abc123",
 		"token=somesecret",
 		"?token=xyz&action=pause",
 		// Mixed-case variants: the guard is case-insensitive so future

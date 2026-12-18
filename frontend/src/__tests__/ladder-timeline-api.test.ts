@@ -1,6 +1,6 @@
 jest.mock('../api/client', () => ({ apiRequest: jest.fn() }));
 
-import { getLadderEvents, getLadderRuns, type LadderEvent, type LadderRun } from '../api/ladder';
+import { getLadderEvents, getLadderRuns, resolveLadderEvent, type LadderEvent, type LadderRun } from '../api/ladder';
 import { apiRequest } from '../api/client';
 
 beforeEach(() => jest.resetAllMocks());
@@ -40,4 +40,15 @@ test('loaders normalize both stored spellings of canceled', async () => {
   const run = { id: 'r1', config_id: 'config', status: 'cancelled', started_at: '2026-01-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z', baseline_usd_hr: null, target_usd_hr: null, existing_usd_hr: null, actions: [] } as unknown as LadderRun;
   jest.mocked(apiRequest).mockResolvedValueOnce({ total_count: 2, runs: [run, { ...run, id: 'r2', status: 'executing' }] });
   expect((await getLadderRuns('account', 'aws')).map(r => r.status)).toEqual(['canceled', 'executing']);
+});
+
+test('resolveLadderEvent posts to /ladder/tranches/{id}/resolve', async () => {
+  jest.mocked(apiRequest).mockResolvedValueOnce({ id: 'tr-1', status: 'failed', status_reason: 'operator:failed:proven', replayed: false });
+  const body = { outcome: 'failed' as const, reason: 'verified no purchase in console' };
+  const res = await resolveLadderEvent('tr/1', body);
+  expect(res.status).toBe('failed');
+  expect(jest.mocked(apiRequest)).toHaveBeenCalledWith('/ladder/tranches/tr%2F1/resolve', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 });

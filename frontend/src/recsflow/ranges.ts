@@ -1,7 +1,7 @@
 import { formatCurrency, NO_VALUE } from '../utils';
 import type { LocalRecommendation } from '../types';
 import { formatTermShort } from '../lib/table-format';
-import { grossMonthlySavings } from '../lib/payback';
+import { grossMonthlySavings, isPaybackUnverified } from '../lib/payback';
 
 /** Summary metrics for a single cell's variants. Exported for tests. */
 export interface CellRangeSummary {
@@ -54,6 +54,8 @@ export interface PageLevelRange {
   paybackMonthsMin: number;
   /** payback months at the max-savings end. */
   paybackMonthsMax: number;
+  /** true when any contributing upfront recommendation has unverified payback semantics. */
+  paybackUnverified: boolean;
   cellCount: number;
 }
 
@@ -98,6 +100,7 @@ export function pageLevelRange(groups: Map<string, LocalRecommendation[]>): Page
   let paybackBestSavings = 0;
   let paybackWorstUpfront = 0;
   let paybackWorstSavings = 0;
+  let paybackUnverified = false;
   for (const variants of groups.values()) {
     const s = cellSummary(variants);
     savingsMin += s.savingsMin;
@@ -111,27 +114,35 @@ export function pageLevelRange(groups: Map<string, LocalRecommendation[]>): Page
     let bestRatio = Infinity;
     let bestUpfront = 0;
     let bestSavings = 0;
+    let bestUnverified = false;
     let worstRatio = -Infinity;
     let worstUpfront = 0;
     let worstSavings = 0;
+    let worstUnverified = false;
     for (const v of variants) {
       const gross = grossMonthlySavings(v);
       const ratio = gross > 0 ? v.upfront_cost / gross : Infinity;
+      const unverified = isPaybackUnverified(v);
       if (ratio < bestRatio) {
         bestRatio = ratio;
         bestUpfront = v.upfront_cost;
         bestSavings = gross;
+        bestUnverified = unverified;
       }
       if (ratio > worstRatio) {
         worstRatio = ratio;
         worstUpfront = v.upfront_cost;
         worstSavings = gross;
+        worstUnverified = unverified;
       }
     }
     paybackBestUpfront += bestUpfront;
     paybackBestSavings += bestSavings;
     paybackWorstUpfront += worstUpfront;
     paybackWorstSavings += worstSavings;
+    if ((bestUpfront > 0 && bestUnverified) || (worstUpfront > 0 && worstUnverified)) {
+      paybackUnverified = true;
+    }
   }
   // Clamp to 0 when total savings is non-positive to avoid Infinity / NaN.
   const paybackMonthsMin = paybackBestSavings > 0 ? paybackBestUpfront / paybackBestSavings : 0;
@@ -140,6 +151,7 @@ export function pageLevelRange(groups: Map<string, LocalRecommendation[]>): Page
     savingsMin, savingsMax,
     upfrontMin, upfrontMax,
     paybackMonthsMin, paybackMonthsMax,
+    paybackUnverified: paybackMonthsMax > 0 && paybackUnverified,
     cellCount: groups.size,
   };
 }

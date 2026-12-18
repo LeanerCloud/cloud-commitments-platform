@@ -200,3 +200,21 @@ func TestLadderInstrument_EC2SPExecutionVisibleThroughPrefetch(t *testing.T) {
 	ok, _ = vis.CommitmentVisible(context.Background(), config.LadderTrancheDB{}, execID)
 	assert.False(t, ok)
 }
+
+func TestLadderInstrument_EC2SPFloatSumOneULPAboveTrancheStillBuilds(t *testing.T) {
+	// 1.627 split 4:1 floors to 1.3016 + 0.3254, which sums to
+	// 1.6270000000000002 in float64 although it equals the tranche exactly.
+	parts := buildEC2(t, ec2Input(1.627, storedEC2SP("a", 4), storedEC2SP("b", 1)))
+	assert.Equal(t, []ec2Part{{"a", 1.3016}, {"b", 0.3254}}, parts)
+}
+
+func TestPartsExceedTotalBoundaries(t *testing.T) {
+	assert.False(t, partsExceedTotal(162700, 1.627))
+	assert.True(t, partsExceedTotal(162701, 1.627), "one unit above the tranche must still be refused")
+	// A tranche with more than five decimals: parts are floored, so the sum
+	// can be at most the floor of the total in units.
+	assert.False(t, partsExceedTotal(162700, 1.62700049))
+	assert.True(t, partsExceedTotal(162701, 1.62700049))
+	parts := buildEC2(t, ec2Input(1.62700049, storedEC2SP("a", 4), storedEC2SP("b", 1)))
+	assert.Equal(t, []ec2Part{{"a", 1.3016}, {"b", 0.3254}}, parts)
+}

@@ -65,6 +65,10 @@ export interface LocalRecommendation {
   details?: unknown;
   region: string;
   count: number;
+  // H5: derived per list response by the backend (see api Recommendation);
+  // read only by the headline tiles via recsflow/headline. `savings` stays gross.
+  net_savings?: number | null;
+  net_savings_reason?: import('./api/types-dashboard-recs').NetSavingsReason;
   // recommended_count is the pre-scaling count this rec carried before the
   // bulk-purchase Capacity % slider scaled it down. Stamped onto the scaled
   // copy at purchase-submit time so the backend can verify capacity_percent
@@ -80,6 +84,7 @@ export interface LocalRecommendation {
   payment?: string;
   savings: number;
   upfront_cost: number;
+  break_even_months?: number | null;
   // null = provider API did not return a monthly breakdown (renders as "—").
   monthly_cost?: number | null;
   // Canonical on-demand monthly baseline straight from the cloud provider
@@ -125,6 +130,8 @@ export interface RecommendationsSummary {
   total_monthly_savings?: number;
   total_upfront_cost?: number;
   avg_payback_months?: number;
+  payback_unverified?: boolean;
+  payback_note?: string;
 }
 
 // Plans types

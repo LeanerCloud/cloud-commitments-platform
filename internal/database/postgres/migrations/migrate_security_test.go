@@ -90,8 +90,8 @@ func TestEnsureAdminUserWithPassword_LogsToStderr_NotStdout(t *testing.T) {
 
 	// Assertion: the log messages landed in the stderr-bound logging buffer.
 	logContent := logBuf.String()
-	assert.Contains(t, logContent, "admin@example.com",
-		"admin email must appear in log output (stderr path)")
+	assert.Contains(t, logContent, "ad***@ex***.com",
+		"redacted admin email must appear in log output (stderr path)")
 	// The message describes the operation but must NOT include the actual password.
 	assert.NotContains(t, logContent, "supersecretpassword",
 		"log messages must never include the actual password value")
@@ -111,7 +111,7 @@ func TestEnsureAdminUser_NoPasswordVariant_LogsToStderr(t *testing.T) {
 
 	assert.Empty(t, stdoutContent,
 		"logging.Infof must not write to stdout")
-	assert.Contains(t, logBuf.String(), "admin@example.com")
+	assert.Contains(t, logBuf.String(), "ad***@ex***.com")
 }
 
 // TestBuildMigrateDSN_PasswordNotInLogs verifies that buildMigrateDSN embeds

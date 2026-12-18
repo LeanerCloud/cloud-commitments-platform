@@ -88,6 +88,19 @@ const flush = async (): Promise<void> => { for (let i = 0; i < 10; i++) await Pr
 const toastMessages = (): string[] => showToast.mock.calls.map((c) => (c[0] as { message: string }).message);
 
 describe('fan-out partial failure retry (issue #757)', () => {
+  test('H5: the derived net_savings fields never go back in a bucket request body', async () => {
+    current = [{ ...bucket('bucket-0', 'ec2'), recs: [{ service: 'ec2', savings: 9, net_savings: 5, net_savings_reason: 'zero_covered' }] }];
+    renderModal(current);
+    (api.executePurchase as jest.Mock).mockResolvedValue({ execution_id: 'a', status: 'pending', email_sent: true });
+
+    await handleExecutePurchase();
+
+    const sent = (api.executePurchase as jest.Mock).mock.calls[0]![0] as Array<Record<string, unknown>>;
+    expect(sent[0]).not.toHaveProperty('net_savings');
+    expect(sent[0]).not.toHaveProperty('net_savings_reason');
+    expect(sent[0]).toHaveProperty('savings', 9);
+  });
+
   test('keeps the modal open, marks each bucket, and narrows to the failed ones', async () => {
     (api.executePurchase as jest.Mock)
       .mockResolvedValueOnce({ execution_id: 'aaaa0000-1', status: 'pending', email_sent: true, approval_recipient: 'boss@example.com' })

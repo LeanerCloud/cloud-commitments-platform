@@ -241,7 +241,9 @@ func TestService_CreateUser(t *testing.T) {
 		mockStore.On("CreateUser", ctx, mock.AnythingOfType("*auth.User")).
 			Run(func(args mock.Arguments) { captured = args.Get(1).(*User) }).
 			Return(nil).Once()
+		var inviteURL string
 		mockEmail.On("SendUserInviteEmail", ctx, "invitee@example.com", mock.AnythingOfType("string")).
+			Run(func(args mock.Arguments) { inviteURL = args.String(2) }).
 			Return(nil).Once()
 
 		req := CreateUserRequest{
@@ -272,6 +274,8 @@ func TestService_CreateUser(t *testing.T) {
 		require.NotNil(t, result.InviteEmailSent)
 		assert.True(t, *result.InviteEmailSent)
 		assert.Empty(t, result.InviteEmailError)
+		assert.Contains(t, inviteURL, "/reset-password#token=")
+		assert.NotContains(t, inviteURL, "?token=")
 
 		mockStore.AssertExpectations(t)
 		mockEmail.AssertExpectations(t)

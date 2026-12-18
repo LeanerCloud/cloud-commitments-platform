@@ -79,11 +79,23 @@ export async function loadPlans(): Promise<void> {
     const list = document.getElementById('plans-list');
     if (list) {
       teardownSkeleton(list);
-      const err = error as Error;
-      renderErrorCallout(list, {
-        message: `Failed to load ladders: ${err.message}`,
-        onRetry: () => void loadPlans(),
-      });
+      const err = error as ApiError;
+      const retry = () => void loadPlans();
+      if (err.status === 403) {
+        renderErrorCallout(list, {
+          message: 'Failed to load ladders: you do not have permission to view them.',
+          hint: 'Retrying will not help. Ask your administrator for access.',
+        });
+      } else if (err.status === 429) {
+        const wait = err.retryAfterSeconds ? `${err.retryAfterSeconds} second${err.retryAfterSeconds === 1 ? '' : 's'}` : 'a moment';
+        renderErrorCallout(list, {
+          message: 'Failed to load ladders: too many requests.',
+          hint: `Wait ${wait}, then try again.`,
+          onRetry: retry,
+        });
+      } else {
+        renderErrorCallout(list, { message: `Failed to load ladders: ${err.message}`, onRetry: retry });
+      }
     }
   }
 
@@ -150,11 +162,12 @@ function renderPlanCard(plan: BackendPlan, canManagePlan: boolean, canDeletePlan
   // Read-only mode: unassigned plans cannot be purchased against until an
   // operator re-assigns them to at least one account.
   const isUnassigned = Boolean(plan.unassigned);
+  const titleId = `plan-title-${escapeHtmlAttr(plan.id)}`;
 
   return `
     <div class="plan-card">
       <div class="plan-header">
-        <h3>${escapeHtml(plan.name)}</h3>
+        <h3 id="${titleId}">${escapeHtml(plan.name)}</h3>
         <div class="plan-status">
           <span class="badge badge-${status.class}">${status.label}</span>
           ${healthBadgeHtml(plan)}
@@ -212,10 +225,10 @@ function renderPlanCard(plan: BackendPlan, canManagePlan: boolean, canDeletePlan
           ` : ''}
         </div>
         <div class="plan-actions">
-          ${canAddPurchases && !isUnassigned ? `<button data-action="add-purchases" data-id="${escapeHtmlAttr(plan.id)}" data-name="${escapeHtmlAttr(plan.name)}" data-notification-days="${escapeHtmlAttr(String(plan.notification_days_before))}" class="primary">Add Purchases</button>` : ''}
-          ${canManagePlan && !isUnassigned ? `<button data-action="edit-plan" data-id="${escapeHtmlAttr(plan.id)}" class="plan-action-ghost">Edit</button>` : ''}
-          <button data-action="view-history" data-id="${escapeHtmlAttr(plan.id)}" class="plan-action-ghost">History</button>
-          ${canDeletePlan ? `<button data-action="delete-plan" data-id="${escapeHtmlAttr(plan.id)}" class="plan-action-delete">${iconSvg('trash-2')}Delete</button>` : ''}
+          ${canAddPurchases && !isUnassigned ? `<button data-action="add-purchases" data-id="${escapeHtmlAttr(plan.id)}" id="${titleId}-add-purchases" aria-labelledby="${titleId}-add-purchases ${titleId}" data-name="${escapeHtmlAttr(plan.name)}" data-notification-days="${escapeHtmlAttr(String(plan.notification_days_before))}" data-auto-purchase="${plan.auto_purchase ? 'true' : 'false'}" data-steps-left="${escapeHtmlAttr(String(rampSchedule ? rampSchedule.total_steps - rampSchedule.current_step : NaN))}" class="primary">Add Purchases</button>` : ''}
+          ${canManagePlan && !isUnassigned ? `<button data-action="edit-plan" data-id="${escapeHtmlAttr(plan.id)}" id="${titleId}-edit-plan" aria-labelledby="${titleId}-edit-plan ${titleId}" class="plan-action-ghost">Edit</button>` : ''}
+          <button data-action="view-history" data-id="${escapeHtmlAttr(plan.id)}" id="${titleId}-view-history" aria-labelledby="${titleId}-view-history ${titleId}" class="plan-action-ghost">History</button>
+          ${canDeletePlan ? `<button data-action="delete-plan" data-id="${escapeHtmlAttr(plan.id)}" id="${titleId}-delete-plan" aria-labelledby="${titleId}-delete-plan ${titleId}" class="plan-action-delete">${iconSvg('trash-2')}Delete</button>` : ''}
         </div>
       </div>
     </div>
@@ -287,7 +300,7 @@ function renderPlans(plans: LocalPlan[]): void {
     toggle.addEventListener('change', () => void togglePlan(toggle.dataset['id'] || '', toggle));
   });
   container.querySelectorAll<HTMLButtonElement>('[data-action="add-purchases"]').forEach(btn => {
-    btn.addEventListener('click', () => void openAddPurchasesModal(btn.dataset['id'] || '', btn.dataset['name'] || '', Number(btn.dataset['notificationDays'])));
+    btn.addEventListener('click', () => void openAddPurchasesModal(btn.dataset['id'] || '', btn.dataset['name'] || '', Number(btn.dataset['notificationDays']), { autoPurchase: btn.dataset['autoPurchase'] === 'true', stepsLeft: Number(btn.dataset['stepsLeft']) }));
   });
   container.querySelectorAll<HTMLButtonElement>('[data-action="edit-plan"]').forEach(btn => {
     btn.addEventListener('click', () => void editPlan(btn.dataset['id'] || ''));

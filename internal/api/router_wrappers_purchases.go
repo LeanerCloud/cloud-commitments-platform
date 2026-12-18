@@ -26,11 +26,9 @@ func (r *Router) getPurchaseDetailsHandler(ctx context.Context, req *events.Lamb
 // the rawQueryString but not the body). Two body encodings are supported:
 //
 //   - application/json: {"token": "<value>"}
-//   - application/x-www-form-urlencoded: token=<value>  (used by the revoke
-//     confirmation form rendered by the GET /revoke handler)
+//   - application/x-www-form-urlencoded: token=<value>
 //
-// The query string is still accepted as a fallback so legacy GET clicks from
-// email links (which carry the token in the URL) continue to work.
+// The query string is still accepted as a fallback for legacy email links.
 //
 // Priority: POST body (JSON) > POST body (form) > query string.
 func resolveApprovalToken(req *events.LambdaFunctionURLRequest) string {
@@ -42,7 +40,7 @@ func resolveApprovalToken(req *events.LambdaFunctionURLRequest) string {
 		if err := json.Unmarshal([]byte(req.Body), &body); err == nil && body.Token != "" {
 			return body.Token
 		}
-		// Fall through to form-encoded body (used by the HTML confirmation form).
+		// Fall through to form-encoded body.
 		vals, err := url.ParseQuery(req.Body)
 		if err == nil {
 			if t := vals.Get("token"); t != "" {
@@ -84,9 +82,8 @@ func (r *Router) retryPurchaseHandler(ctx context.Context, req *events.LambdaFun
 	return r.h.retryPurchase(ctx, req, params["id"])
 }
 
-// revokeViaEmailTokenHandler handles GET/POST /api/purchases/revoke/{execID}
-// (issue #291 email one-click link). GET renders a confirmation form;
-// POST executes the token-based revocation.
+// revokeViaEmailTokenHandler handles POST /api/purchases/revoke/{execID}
+// (issue #291 email revocation link).
 func (r *Router) revokeViaEmailTokenHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
 	if err := r.h.checkRateLimitStrict(ctx, req, "approve_cancel_public"); err != nil {
 		return nil, err

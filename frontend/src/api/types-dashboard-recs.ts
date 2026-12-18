@@ -46,6 +46,9 @@ export interface UpcomingPurchasesResponse {
 }
 
 // Recommendation types
+/** Why an eligible Savings Plan rec has no net_savings. */
+export type NetSavingsReason = 'no_covered_figure' | 'zero_covered' | 'filtered_scope';
+
 export interface Recommendation {
   id: string;
   provider: string;
@@ -77,12 +80,25 @@ export interface Recommendation {
   // null when the provider API did not return a monthly recurring breakdown.
   monthly_cost: number | null;
   savings: number;
+  break_even_months?: number | null;
   // Canonical on-demand monthly baseline straight from the cloud provider
   // (Azure CostWithNoReservedInstances, AWS EstimatedMonthlyOnDemandCost).
   // Optional/null when the provider didn't return a baseline; in that case
   // the frontend reconstructs on-demand from monthly_cost + savings +
   // amortized_upfront. When populated it's preferred — see #274.
   on_demand_cost?: number | null;
+  // Monthly USD at on-demand rates of the usage this commitment would cover;
+  // used only for RI-overlap netting. Absent/null when the provider did not
+  // report it, including rows collected before the field existed. The
+  // formula is unverified against live Cost Explorer.
+  covered_on_demand_cost?: number | null;
+  // Derived per list response (never stored): savings net of the usage an EC2
+  // reservation in the same account already covers, set only on AWS Compute
+  // and EC2 Instance Savings Plan recs. Absent when not netted; the reason
+  // says why. `savings` stays gross. Estimate, unverified against live Cost
+  // Explorer.
+  net_savings?: number | null;
+  net_savings_reason?: NetSavingsReason;
   selected: boolean;
   purchased: boolean;
   purchase_id?: string;

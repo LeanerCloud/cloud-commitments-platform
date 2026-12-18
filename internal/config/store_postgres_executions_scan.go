@@ -41,6 +41,7 @@ func scanExecutionRows(rows pgx.Rows) ([]PurchaseExecution, error) {
 	for rows.Next() {
 		var exec PurchaseExecution
 		var recommendationsJSON []byte
+		var quantityOverrideJSON []byte
 		var notifSent, completedAt, expiresAt, tokenExpiresAt, executedAt, scheduledExecutionAt sql.NullTime
 		// plan_id is nullable since migration 000033 (direct-execute
 		// rows from the Recommendations page have no originating plan).
@@ -87,6 +88,7 @@ func scanExecutionRows(rows pgx.Rows) ([]PurchaseExecution, error) {
 			&exec.NoSubmission,
 			&exec.CreatedBySystem,
 			&exec.FirstDispatchAt,
+			&quantityOverrideJSON,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan execution: %w", err)
@@ -105,6 +107,9 @@ func scanExecutionRows(rows pgx.Rows) ([]PurchaseExecution, error) {
 		if err := json.Unmarshal(recommendationsJSON, &exec.Recommendations); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal recommendations: %w", err)
 		}
+		if err := unmarshalQuantityOverride(quantityOverrideJSON, &exec.QuantityOverride); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal quantity_override: %w", err)
+		}
 
 		applyNullTimesToExecution(&exec, notifSent, completedAt, expiresAt, tokenExpiresAt, executedAt, scheduledExecutionAt)
 
@@ -120,6 +125,10 @@ func scanExecutionRows(rows pgx.Rows) ([]PurchaseExecution, error) {
 // Results are ordered oldest-due-first so the scheduler fires them in FIFO order.
 // Capped at MaxListLimit per sweep to bound the per-tick blast radius.
 func (s *PostgresStore) GetScheduledExecutionsDue(ctx context.Context) ([]PurchaseExecution, error) {
+	qoCol, err := s.quantityOverrideColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	query := `
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
 		       notification_sent, approval_token_hash, recommendations,
@@ -128,7 +137,8 @@ func (s *PostgresStore) GetScheduledExecutionsDue(ctx context.Context) ([]Purcha
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       ` + qoCol + `
 		FROM purchase_executions
 		WHERE status = 'scheduled'
 		  AND scheduled_execution_at IS NOT NULL
@@ -142,4 +152,16 @@ func (s *PostgresStore) GetScheduledExecutionsDue(ctx context.Context) ([]Purcha
 	}
 	defer rows.Close()
 	return scanExecutionRows(rows)
+}
+
+func unmarshalQuantityOverride(raw []byte, dst **QuantityOverride) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	var parsed QuantityOverride
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return err
+	}
+	*dst = &parsed
+	return nil
 }

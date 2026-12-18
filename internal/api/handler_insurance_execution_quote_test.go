@@ -199,7 +199,7 @@ func TestExecutionQuote_ExecutionOutsideThePurchaseScopeIs404(t *testing.T) {
 	m.On("HasPermissionAPI", mock.Anything, "u1", "view", "purchases").Return(true, nil)
 	r.h.auth = m
 	_, err := r.get(sessionPrincipalCtx(), execQuoteID, recRouteID)
-	require.ErrorIs(t, err, errNotFound)
+	requireStatus(t, err, 404)
 	r.requireNoVendorTraffic(t)
 }
 

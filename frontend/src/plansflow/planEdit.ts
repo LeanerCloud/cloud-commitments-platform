@@ -38,7 +38,7 @@ export async function editPlan(planId: string): Promise<boolean> {
     if (titleEl) titleEl.textContent = 'Edit ladder';
     plansState.pendingPlanRecommendations = [];
     plansState.editingBoundPlan = backendPlan.ramp_schedule?.allocation_mode === 'bound_groups';
-    plansState.editingInProgress = plansState.editingBoundPlan || (backendPlan.ramp_schedule?.current_step ?? 0) > 0;
+    plansState.editingInProgress = (backendPlan.ramp_schedule?.current_step ?? 0) > 0;
     plansState.editingServices = Object.values(backendPlan.services ?? {}).map((svc) => svc.service);
     setPlanFieldsLocked(plansState.editingBoundPlan, plansState.editingBoundPlan);
     showSelectionGroups(plansState.editingBoundPlan ? Object.values(backendPlan.services ?? {}).map((svc) => describeGroup(svc, svc.bound_count ?? 0)) : []);

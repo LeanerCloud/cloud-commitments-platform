@@ -12,7 +12,7 @@ function scheduler(ramp: RampTiming, notice: number, now: Date): string[] {
   const dates: string[] = [];
   let completed = now.getTime();
   for (let i = 0; i < Math.min(ramp.steps, 2); i++) {
-    const next = i === 0 ? now.getTime() + (ramp.immediate ? 1 : ramp.intervalDays) * DAY : now.getTime() + i * ramp.intervalDays * DAY;
+    const next = now.getTime() + (i === 0 && ramp.immediate ? 1 : (i + 1) * ramp.intervalDays) * DAY;
     const date = Math.max(next, completed + notice * DAY);
     dates.push(new Date(date).toISOString().slice(0, 10));
     completed = date;
@@ -25,12 +25,12 @@ describe('firstStepDates', () => {
     ['immediate, notify 3', IMMEDIATE, 3, '2026-12-06', null, null],
     ['immediate, notify 1', IMMEDIATE, 1, '2026-12-04', null, null],
     ['immediate, notify 0 still waits the day to the next run', IMMEDIATE, 0, '2026-12-04', null, null],
-    ['weekly, notify 3', WEEKLY, 3, '2026-12-10', '2026-12-13', 3],
+    ['weekly, notify 3', WEEKLY, 3, '2026-12-10', '2026-12-17', 7],
     ['weekly, notify 7', WEEKLY, 7, '2026-12-10', '2026-12-17', 7],
     ['weekly, notify 10 (notice longer than the interval)', WEEKLY, 10, '2026-12-13', '2026-12-23', 10],
-    ['monthly, notify 3', MONTHLY, 3, '2027-01-02', '2027-01-05', 3],
+    ['monthly, notify 3', MONTHLY, 3, '2027-01-02', '2027-02-01', 30],
     ['custom 2 days, notify 3', custom(2), 3, '2026-12-06', '2026-12-09', 3],
-    ['custom 7 days, notify 3', custom(7), 3, '2026-12-10', '2026-12-13', 3],
+    ['custom 7 days, notify 3', custom(7), 3, '2026-12-10', '2026-12-17', 7],
     ['a one-step custom ramp has no second step', custom(7, 1), 3, '2026-12-10', null, null],
   ])('%s', (_name, ramp, notice, first, second, gap) => {
     expect(firstStepDates(ramp, notice, NOW)).toEqual({ first, second, gapDays: gap });
@@ -60,24 +60,28 @@ describe('firstStepDates', () => {
 
 describe('stepsAreCompressed', () => {
   it.each([
-    ['weekly notify 3', WEEKLY, 3, true],
+    ['weekly notify 3', WEEKLY, 3, false],
     ['weekly notify 7 (gap equals the interval)', WEEKLY, 7, false],
     ['weekly notify 10', WEEKLY, 10, false],
-    ['monthly notify 3', MONTHLY, 3, true],
+    ['monthly notify 3', MONTHLY, 3, false],
     ['custom 2 days, notify 3', custom(2), 3, false],
     ['custom 3 days, notify 3', custom(3), 3, false],
-    ['custom 7 days, notify 3', custom(7), 3, true],
+    ['custom 7 days, notify 3', custom(7), 3, false],
     ['immediate', IMMEDIATE, 3, false],
     ['one-step custom', custom(7, 1), 3, false],
   ])('%s: %s', (_name, ramp, notice, compressed) => {
     expect(stepsAreCompressed(ramp, firstStepDates(ramp, notice, NOW))).toBe(compressed);
   });
+
+  it('flags when a previewed hold makes step 1 to step 2 shorter than the interval', () => {
+    expect(stepsAreCompressed(WEEKLY, { first: '2026-12-12', second: '2026-12-17', gapDays: 5 })).toBe(true);
+  });
 });
 
 describe('stepDayOffsets', () => {
   it.each([
-    ['weekly, notify 3: steps 3+ return to the interval grid', WEEKLY, 3, [7, 10, 14, 21]],
-    ['monthly, notify 3', { ...MONTHLY, steps: 4 }, 3, [30, 33, 60, 90]],
+    ['weekly, notify 3: full interval per step', WEEKLY, 3, [7, 14, 21, 28]],
+    ['monthly, notify 3', { ...MONTHLY, steps: 4 }, 3, [30, 60, 90, 120]],
     ['weekly, notify 10: every step waits the notice', WEEKLY, 10, [10, 20, 30, 40]],
     ['immediate has one step whatever the count', { ...IMMEDIATE, steps: 4 }, 3, [3]],
   ])('%s', (_name, ramp, notice, expected) => {

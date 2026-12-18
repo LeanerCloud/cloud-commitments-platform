@@ -25,9 +25,9 @@ export const golden = JSON.parse(fs.readFileSync(GOLDEN_PATH, 'utf8')) as Archer
 // satisfies makes tsc fail when the TS DTO gains or loses a key; the
 // runtime check below fails when the Go golden file drifts from the TS keys.
 export const TOP_KEYS = {
-  title: 1, plan_id: 1, fetched_at: 1, currency: 1, currency_note: 1, premium_included: 1,
-  basis_note: 1, delta_basis_note: 1, current: 1, hypotheticals: 1, rows: 1,
-  non_gating_disclosure: 1, sponsorship_disclosure: 1,
+  title: 1, plan_id: 1, fetched_at: 1, currency: 1, is_calculating: 1, currency_note: 1,
+  premium_included: 1, basis_note: 1, delta_basis_note: 1, current: 1, hypotheticals: 1,
+  rows: 1, non_gating_disclosure: 1, sponsorship_disclosure: 1,
 } satisfies Record<keyof ArcheraComparison, 1>;
 export const SUPPORT_KEYS = {
   status: 1, source: 1, evidence: 1, underwriting_allowance: 1, customer_eligibility: 1,

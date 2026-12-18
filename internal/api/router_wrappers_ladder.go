@@ -24,6 +24,10 @@ func (r *Router) getLadderTimelineRunsHandler(ctx context.Context, req *events.L
 	return r.h.getLadderTimelineRuns(ctx, req)
 }
 
+func (r *Router) getLadderRunHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
+	return r.h.getLadderRun(ctx, req, params["id"])
+}
+
 func (r *Router) amendLadderTrancheHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
 	return r.h.amendLadderTranche(ctx, req, params["id"])
 }

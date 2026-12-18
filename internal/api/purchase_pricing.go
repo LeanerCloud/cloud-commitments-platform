@@ -18,11 +18,15 @@ import (
 // (issue #1905, audit A01-001). Wrapped in one call so
 // validateExecutePurchaseRequest keeps its gocyclo score (it is at the
 // pre-commit ceiling of 10).
-func (h *Handler) priceAndEnforcePurchaseConstraints(ctx context.Context, session *Session, recs []config.RecommendationRecord, capacityPercent int) error {
-	if err := h.priceRecommendationsFromStore(ctx, recs, capacityPercent); err != nil {
-		return err
+func (h *Handler) priceAndEnforcePurchaseConstraints(ctx context.Context, session *Session, recs []config.RecommendationRecord, capacityPercent int, quantityOverrideConfirmation string) (*config.QuantityOverride, error) {
+	override, err := h.priceRecommendationsFromStore(ctx, session, recs, capacityPercent, quantityOverrideConfirmation)
+	if err != nil {
+		return nil, err
 	}
-	return h.enforcePurchaseConstraints(ctx, session, "execute", recs)
+	if err := h.enforcePurchaseConstraints(ctx, session, "execute", recs); err != nil {
+		return nil, err
+	}
+	return override, nil
 }
 
 // priceRecommendationsFromStore rewrites recs in place. Each rec must match
@@ -32,19 +36,21 @@ func (h *Handler) priceAndEnforcePurchaseConstraints(ctx context.Context, sessio
 // term/payment change (#111, #197, #1903) resolve to the stored variant the
 // user actually chose: AWS stores every (term, payment) combination and
 // Azure stores both payment variants, each under its own id.
-func (h *Handler) priceRecommendationsFromStore(ctx context.Context, recs []config.RecommendationRecord, capacityPercent int) error {
+func (h *Handler) priceRecommendationsFromStore(ctx context.Context, session *Session, recs []config.RecommendationRecord, capacityPercent int, quantityOverrideConfirmation string) (*config.QuantityOverride, error) {
 	byKey, byID, err := h.loadStoredRecommendationIndex(ctx, recs)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	recKeys := make([]string, len(recs))
 	for i := range recs {
 		key, keyErr := config.RecIdentityKey(&recs[i])
 		if keyErr != nil {
-			return NewClientError(400, fmt.Sprintf("recommendation %d (%s): details are malformed: %v", i, describeRec(&recs[i]), keyErr))
+			return nil, NewClientError(400, fmt.Sprintf("recommendation %d (%s): details are malformed: %v", i, describeRec(&recs[i]), keyErr))
 		}
+		recKeys[i] = key
 		match, ok := byKey[key]
 		if !ok {
-			return NewClientError(409, fmt.Sprintf(
+			return nil, NewClientError(409, fmt.Sprintf(
 				"recommendation %d (%s) is not in the current recommendation set; refresh the recommendations and try again",
 				i, describeRec(&recs[i])))
 		}
@@ -60,23 +66,23 @@ func (h *Handler) priceRecommendationsFromStore(ctx context.Context, recs []conf
 				// client whose origin row went stale must not silently fall
 				// through to whatever configuration `match` happens to
 				// carry. Same refusal shape as the tuple-miss case above.
-				return NewClientError(409, fmt.Sprintf(
+				return nil, NewClientError(409, fmt.Sprintf(
 					"recommendation %d (%s): originally selected recommendation %q is no longer in the current recommendation set; refresh recommendations and try again",
 					i, describeRec(&recs[i]), recs[i].ID))
 			}
 			if err := checkPurchaseDetailIdentity(&origin, &match, &recs[i], i); err != nil {
-				return err
+				return nil, err
 			}
 		} else if err := checkRequestDetailDiscriminators(&recs[i], &match, i); err != nil {
-			return err
+			return nil, err
 		}
 		priced, err := priceFromStored(&recs[i], &match, i, capacityPercent)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		recs[i] = priced
 	}
-	return nil
+	return enforceRecommendedQuantities(session, recs, recKeys, byKey, quantityOverrideConfirmation)
 }
 
 // loadStoredRecommendationIndex reads the stored rows for every provider in
@@ -124,8 +130,8 @@ func (h *Handler) loadStoredRecommendationIndex(ctx context.Context, recs []conf
 }
 
 // priceFromStored returns a copy of stored carrying the request's Count,
-// RecommendedCount and Selected, with UpfrontCost, MonthlyCost, Savings and
-// OnDemandCost scaled by Count/stored.Count (stored costs are totals for
+// RecommendedCount and Selected, with UpfrontCost, MonthlyCost, Savings,
+// OnDemandCost and CoveredOnDemandCost scaled by Count/stored.Count (stored costs are totals for
 // stored.Count; RI/CUD/Azure prices are linear in count). Savings Plans are
 // not count-denominated, so their Count must equal the stored placeholder.
 // A stored row that cannot yield a positive price is refused: the cap must
@@ -167,6 +173,7 @@ func priceFromStored(req, stored *config.RecommendationRecord, idx, capacityPerc
 	out.Savings = stored.Savings * ratio
 	out.MonthlyCost = scaledCost(stored.MonthlyCost, ratio)
 	out.OnDemandCost = scaledCost(stored.OnDemandCost, ratio)
+	out.CoveredOnDemandCost = scaledCost(stored.CoveredOnDemandCost, ratio)
 	return out, nil
 }
 

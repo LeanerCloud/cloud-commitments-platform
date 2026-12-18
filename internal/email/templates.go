@@ -60,7 +60,7 @@ Actions:
 
 [Pause Ladder] {{.DashboardURL}}/plans?plan={{.PlanID}}
 
-[Cancel This Purchase] {{.DashboardURL}}/purchases/cancel/{{.ExecutionID}}?token={{urlquery .ApprovalToken}}
+[Cancel This Purchase] {{.DashboardURL}}/purchases/cancel/{{.ExecutionID}}#token={{urlquery .ApprovalToken}}
 
 {{if .NeedsApproval}}This purchase is not bought automatically. It needs a human approval in the approval queue; you have {{.DaysUntilPurchase}} days to review, modify or cancel it.{{else}}You have {{.DaysUntilPurchase}} days to modify or cancel before automatic execution.{{end}}
 

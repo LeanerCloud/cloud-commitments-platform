@@ -110,8 +110,8 @@ test('submits a ladder bound to the selected recommendation ids', async ({ page 
   const selected = RECS.find((rec) => rec.id === 'r01') as SmokeRec;
 
   await selectRecommendation(page, selected.id);
-  await page.getByRole('button', { name: 'Ladder from 1 selected' }).click();
-  const modal = page.getByRole('dialog', { name: 'Create ladder' });
+  await page.getByRole('button', { name: 'Ladder 1 selected' }).click();
+  const modal = page.getByRole('dialog', { name: 'New ladder' });
   await expect(modal).toBeVisible();
   await expect(modal.getByLabel('Provider:')).toHaveValue(selected.provider);
   await expect(modal.getByLabel('Service:')).toHaveValue(selected.service);
@@ -153,8 +153,8 @@ test('a mixed selection becomes one ladder with one group per combination (#1746
 
   await selectRecommendation(page, first.id);
   await selectRecommendation(page, second.id);
-  await page.getByRole('button', { name: 'Ladder from 2 selected' }).click();
-  const modal = page.getByRole('dialog', { name: 'Create ladder' });
+  await page.getByRole('button', { name: 'Ladder 2 selected' }).click();
+  const modal = page.getByRole('dialog', { name: 'New ladder' });
   await expect(modal).toBeVisible();
   await expect(modal.getByRole('list', { name: 'Selected recommendation groups' }).getByRole('listitem')).toHaveCount(2);
   await expect(modal.getByLabel('Provider:')).toBeHidden();

@@ -95,6 +95,35 @@ export function createModalHeader(heading: HTMLElement, opts: { dismissTargetId?
 // closeModal and confuse anything that inspects it).
 const openModals = new WeakMap<HTMLElement, ModalState>();
 
+// Open modals in open order; Escape closes the last connected one, wherever focus is.
+const modalStack: HTMLElement[] = [];
+
+// Auth dialogs are removed from the DOM without closeModal; drop their entries.
+function pruneModalStack(): void {
+  for (let i = modalStack.length - 1; i >= 0; i--) {
+    if (!modalStack[i]!.isConnected) modalStack.splice(i, 1);
+  }
+  if (modalStack.length === 0) document.removeEventListener('keydown', onDocumentEscape);
+}
+
+// Bubble phase and defaultPrevented check: a nested confirmDialog (capture) or
+// an inner widget that handled Escape must not also close the modal beneath.
+function onDocumentEscape(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  pruneModalStack();
+  const top = modalStack[modalStack.length - 1];
+  if (!top) return;
+  e.preventDefault();
+  if (!top.contains(e.target as Node | null)) {
+    // Focus left the dialog: give its own capture-phase busy guards (a request
+    // in flight) the chance to veto, as they would have with focus inside.
+    const probe = new KeyboardEvent('keydown', { key: 'Escape', bubbles: false, cancelable: true });
+    top.dispatchEvent(probe);
+    if (probe.defaultPrevented) return;
+  }
+  closeModal(top);
+}
+
 /**
  * Whether `el` is currently visible enough to focus. We deliberately
  * avoid `offsetParent` because jsdom (and some headless layout cases)
@@ -160,12 +189,6 @@ export function openModal(
   el.classList.remove('hidden');
 
   const keydownHandler = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      closeModal(el);
-      return;
-    }
-
     if (e.key !== 'Tab') return;
 
     // Re-query on each Tab — the modal body can change (e.g. a form
@@ -211,6 +234,9 @@ export function openModal(
 
   el.addEventListener('keydown', keydownHandler);
   el.addEventListener('click', clickHandler);
+  pruneModalStack();
+  if (modalStack.length === 0) document.addEventListener('keydown', onDocumentEscape);
+  modalStack.push(el);
   openModals.set(el, { trigger, keydownHandler, clickHandler, onClose: opts?.onClose });
 
   const focusables = getFocusables(el);
@@ -242,10 +268,28 @@ export function closeModal(el: HTMLElement): void {
   }
 }
 
+/**
+ * Close every open modal through its own close path, topmost first. Returns
+ * false at the first one that refuses (an acknowledgement-required dialog) and stays open;
+ * dialogs beneath it are left alone.
+ */
+export function closeOpenModals(): boolean {
+  pruneModalStack();
+  while (modalStack.length > 0) {
+    const top = modalStack[modalStack.length - 1]!;
+    closeModal(top);
+    if (modalStack[modalStack.length - 1] === top) return false;
+  }
+  return true;
+}
+
 function teardown(el: HTMLElement): void {
   const state = openModals.get(el);
   if (!state) return;
   el.removeEventListener('keydown', state.keydownHandler);
   el.removeEventListener('click', state.clickHandler);
   openModals.delete(el);
+  const i = modalStack.indexOf(el);
+  if (i !== -1) modalStack.splice(i, 1);
+  if (modalStack.length === 0) document.removeEventListener('keydown', onDocumentEscape);
 }

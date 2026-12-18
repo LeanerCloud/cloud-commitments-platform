@@ -116,7 +116,7 @@ func TestRenderScheduledPurchaseEmail(t *testing.T) {
 	assert.Contains(t, result, "db.r5.2xlarge")
 	assert.Contains(t, result, "mysql")
 	// Cancel link must use the direct API path with execution ID and token.
-	assert.Contains(t, result, "/purchases/cancel/exec-render-test-001?token=approval-token-xyz")
+	assert.Contains(t, result, "/purchases/cancel/exec-render-test-001#token=approval-token-xyz")
 	// Token must not appear in any other URL (review/edit or pause).
 	assert.NotContains(t, result, "action=edit")
 	assert.NotContains(t, result, "action=pause")
@@ -300,8 +300,8 @@ func TestRenderPurchaseApprovalRequestEmailHTML_Issue287(t *testing.T) {
 	require.NoError(t, err)
 
 	// Inline-styled approve + cancel anchors with the right hrefs.
-	assert.Contains(t, html, `href="https://dashboard.example.com/purchases/approve/exec-123?token=tkn-abc"`)
-	assert.Contains(t, html, `href="https://dashboard.example.com/purchases/cancel/exec-123?token=tkn-abc"`)
+	assert.Contains(t, html, `href="https://dashboard.example.com/purchases/approve/exec-123#token=tkn-abc"`)
+	assert.Contains(t, html, `href="https://dashboard.example.com/purchases/cancel/exec-123#token=tkn-abc"`)
 	assert.Contains(t, html, "Approve this purchase")
 	assert.Contains(t, html, "Cancel this purchase")
 	// Inline style on at least one button (prove CSS classes aren't relied
@@ -432,12 +432,12 @@ func TestRenderPurchaseApprovalRequestEmailHTML_NoApprovers(t *testing.T) {
 // the absolute URL appears in both the href and the fallback paragraph,
 // and the user's email is in the salutation.
 func TestRenderPasswordResetEmailHTML(t *testing.T) {
-	html, err := RenderPasswordResetEmailHTML("alice@example.com", "https://dashboard.example/reset-password?token=abc")
+	html, err := RenderPasswordResetEmailHTML("alice@example.com", "https://dashboard.example/reset-password#token=abc")
 	require.NoError(t, err)
 	assert.NotEmpty(t, html)
 
 	// CTA button with the right text and href.
-	assert.Contains(t, html, `href="https://dashboard.example/reset-password?token=abc"`)
+	assert.Contains(t, html, `href="https://dashboard.example/reset-password#token=abc"`)
 	assert.Contains(t, html, ">Reset your password<")
 
 	// Salutation pulls in the recipient.
@@ -445,16 +445,16 @@ func TestRenderPasswordResetEmailHTML(t *testing.T) {
 
 	// Fallback "paste this URL" block carries the full absolute URL so MUAs
 	// that strip <a> still let the user complete the flow.
-	assert.Contains(t, html, "https://dashboard.example/reset-password?token=abc")
+	assert.Contains(t, html, "https://dashboard.example/reset-password#token=abc")
 }
 
 // TestRenderUserInviteEmailHTML — same assertions for the invite flow.
 func TestRenderUserInviteEmailHTML(t *testing.T) {
-	html, err := RenderUserInviteEmailHTML("bob@example.com", "https://dashboard.example/reset-password?token=xyz")
+	html, err := RenderUserInviteEmailHTML("bob@example.com", "https://dashboard.example/reset-password#token=xyz")
 	require.NoError(t, err)
 	assert.NotEmpty(t, html)
 
-	assert.Contains(t, html, `href="https://dashboard.example/reset-password?token=xyz"`)
+	assert.Contains(t, html, `href="https://dashboard.example/reset-password#token=xyz"`)
 	assert.Contains(t, html, ">Set your password<")
 	assert.Contains(t, html, "Hello bob@example.com,")
 }
@@ -549,7 +549,8 @@ func TestPlainTextTemplates_NoHTMLEscaping(t *testing.T) {
 		assert.Contains(t, body, "Requested by: "+name+" <"+email+">",
 			"requester name and address must be verbatim in the plain-text executed notice")
 		// The revoke token is still query-escaped by urlquery, exactly once.
-		assert.Contains(t, body, "/purchases/revoke/exec-4?token=tok%2B%2F%3D")
+		assert.Contains(t, body, "/purchases/revoke/exec-4#token=tok%2B%2F%3D")
+		assert.NotContains(t, body, "?token=")
 		assert.NotContains(t, body, "&#39;")
 		assert.NotContains(t, body, "&amp;")
 		assert.NotContains(t, body, "&lt;")
@@ -678,8 +679,9 @@ func TestRenderRIExchangePendingApprovalEmailHTML_Issue296(t *testing.T) {
 	assert.NotEmpty(t, html)
 
 	// Inline-styled approve anchor with correct href.
-	assert.Contains(t, html, `href="https://dashboard.example.com/inventory/ri-exchange/approve/rec-001?token=tok-abc"`)
-	assert.Contains(t, html, `href="https://dashboard.example.com/inventory/ri-exchange/reject/rec-001?token=tok-abc"`)
+	assert.Contains(t, html, `href="https://dashboard.example.com/inventory/ri-exchange/approve/rec-001#token=tok-abc"`)
+	assert.Contains(t, html, `href="https://dashboard.example.com/inventory/ri-exchange/reject/rec-001#token=tok-abc"`)
+	assert.NotContains(t, html, "?token=")
 	assert.Contains(t, html, ">Approve<")
 	assert.Contains(t, html, ">Reject<")
 

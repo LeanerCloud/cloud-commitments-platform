@@ -32,7 +32,7 @@ func requireNameTakenResponse(t *testing.T, err error) {
 	ce, ok := IsClientError(err)
 	require.True(t, ok, "expected ClientError, got %T: %v", err, err)
 	assert.Equal(t, 409, ce.code)
-	assert.Equal(t, `a plan named "Weekly EC2" already exists; open it or choose another name`, ce.message)
+	assert.Equal(t, `a ladder named "Weekly EC2" already exists; open it or choose another name`, ce.message)
 	assert.Equal(t, codePlanNameTaken, ce.details["code"])
 	assert.Equal(t, existingPlanID, ce.details["existing_plan_id"])
 }
@@ -144,5 +144,5 @@ func TestCreatePlan_ProviderMismatchGets400WithTheStoreMessage(t *testing.T) {
 	ce, ok := IsClientError(err)
 	require.True(t, ok, "expected ClientError, got %T: %v", err, err)
 	assert.Equal(t, 400, ce.code)
-	assert.Equal(t, "plan provider mismatch: "+msg, ce.message)
+	assert.Equal(t, "ladder provider mismatch: "+msg, ce.message)
 }

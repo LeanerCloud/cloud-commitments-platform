@@ -20,6 +20,22 @@ are the full record until the next release.
 
 ### Notices
 
+- **Breaking change for API callers purchasing above the recommended quantity
+  on `POST /api/purchases/execute`:** non-Savings-Plan requests whose
+  aggregated count for any recommendation exceeds the stored recommended count
+  (tolerance 0) are now refused with HTTP 422 before persisting or executing.
+  When the request is not stale, the response carries
+  `code: "QUANTITY_ABOVE_RECOMMENDED"`, `over_recommended`, and a
+  server-computed `required_confirmation` phrase (`buy <requested> instead of
+  <recommended>`); callers must resubmit with `quantity_override_confirmation`
+  matching that exact phrase (trimmed, case-sensitive) to override, which is
+  recorded in `purchase_executions.quantity_override`. When the client's
+  `recommended_count` shows the tab is stale, the server returns HTTP 422
+  `RECOMMENDATION_CHANGED` with no override phrase so the user refreshes and
+  reviews. The web UI handles both responses (typed-phrase confirmation modal
+  and per-bucket fan-out override retry). Ladder tranches and scheduled plan
+  steps are exempt because they are spend-budgeted and have no interactive
+  human confirmation step.
 - **Federation IaC bundles downloaded before 2026-04-22 need to be
   re-downloaded** to get zero-touch registration. Older bundles silently
   skip auto-registration unless manually edited (Terraform `registration.tf`
@@ -108,6 +124,10 @@ are the full record until the next release.
 
 - The Plans page is now called Laddering in the UI; URLs, the API and
   permission names are unchanged.
+- Laddering wording: the create dialog is titled "New ladder", the Settings
+  link to the automatic laddering section is "Auto-laddering", the bulk action
+  reads "Ladder N selected", and ladder API error messages say "ladder"
+  instead of "plan". Routes, JSON fields and permission names are unchanged.
 
 - New ladders now start with Auto-Purchase ticked for users who can
   execute purchases; users without that permission still start with it
@@ -193,6 +213,9 @@ are the full record until the next release.
 
 ### Fixed
 
+- After a lockout expires the failed-login counter restarts, so one bad
+  request per lockout window no longer keeps an account locked; an attacker
+  gets up to MaxFailedLoginAttempts guesses per window.
 - The Home dashboard coverage tile is now labelled "Savings Coverage" with a
   tooltip: it is committed savings over committed plus potential savings, not
   Cost Explorer usage-hours coverage.
@@ -221,8 +244,8 @@ are the full record until the next release.
   the login lockout: after 5 the account is locked for 15 minutes and these
   routes answer 429 even for the correct password. The MFA setup and disable
   password checks count the same way. A correct password does not clear the
-  count; a successful login does. The lock lifts after 15 minutes, but the
-  next wrong attempt locks again. Before, a stolen
+  count; a successful login does. The lock lifts after 15 minutes and the
+  count then restarts (see Fixed). Before, a stolen
   session could guess the password on the profile route without limit.
 - The $10M purchase sanity cap now applies to the total commitment (upfront
   plus recurring cost over the term). It used to check upfront cost only, so a

@@ -23,7 +23,7 @@ func getExecutionByIDWithDriverError(t *testing.T, dbErr error) error {
 		WithArgs("exec-1").
 		WillReturnError(dbErr)
 
-	exec, err := storeWith(mock).GetExecutionByID(context.Background(), "exec-1")
+	exec, err := storeWithQuantityOverride(mock).GetExecutionByID(context.Background(), "exec-1")
 	require.NoError(t, mock.ExpectationsWereMet())
 	require.Error(t, err)
 	assert.Nil(t, exec)

@@ -27,35 +27,51 @@ const ladderReasonNoticeSendFailed = "notice_send_failed"
 // still scheduled and unretried, is left to the reconciler: an operator revoked
 // it first (that IS a revoke) or something else moved it.
 func settleNoticeFailed(ctx context.Context, store LadderFireStore, tr *config.LadderTrancheDB, exec *config.PurchaseExecution) error {
-	return store.WithTx(ctx, func(tx pgx.Tx) error {
-		chain, err := store.LockLadderTrancheChainTx(ctx, tx, tr.ID)
-		if errors.Is(err, config.ErrLadderTrancheNotFired) {
-			logging.Infof("ladder_fire: tranche %s is no longer fired; nothing to settle", tr.ID)
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if !plainUnannouncedChain(chain, exec.ExecutionID) {
-			logging.Infof("ladder_fire: tranche %s execution %s is no longer the plain scheduled tail; the reconciler decides", tr.ID, exec.ExecutionID)
-			return nil
-		}
-		canceled, status, err := store.CancelScheduledExecutionAtomic(ctx, tx, exec.ExecutionID, nil)
-		if err != nil {
-			return err
-		}
-		if !canceled {
-			return fmt.Errorf("execution %s was locked as scheduled but could not be canceled (status %s)", exec.ExecutionID, status)
-		}
-		moved, err := store.TransitionLadderTrancheTx(ctx, tx, tr.ID, ladder.TrancheStatusFired, ladder.TrancheStatusFailed, ladderReasonNoticeSendFailed)
-		if err != nil {
-			return err
-		}
-		if !moved {
-			return fmt.Errorf("tranche %s was locked as fired but could not be failed", tr.ID)
-		}
-		return nil
+	var settled bool
+	err := store.WithTx(ctx, func(tx pgx.Tx) error {
+		var txErr error
+		settled, txErr = settleNoticeFailedTx(ctx, store, tx, tr.ID, exec.ExecutionID)
+		return txErr
 	})
+	if err != nil {
+		return err
+	}
+	if settled && tr.RunID != nil {
+		if rollupErr := config.RollUpLadderRun(ctx, store, *tr.RunID); rollupErr != nil {
+			logging.Warnf("ladder_fire: tranche %s settled to failed, but roll up of ladder_run %s failed: %v", tr.ID, *tr.RunID, rollupErr)
+		}
+	}
+	return nil
+}
+
+func settleNoticeFailedTx(ctx context.Context, store LadderFireStore, tx pgx.Tx, trancheID, execID string) (bool, error) {
+	chain, err := store.LockLadderTrancheChainTx(ctx, tx, trancheID)
+	if errors.Is(err, config.ErrLadderTrancheNotFired) {
+		logging.Infof("ladder_fire: tranche %s is no longer fired; nothing to settle", trancheID)
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !plainUnannouncedChain(chain, execID) {
+		logging.Infof("ladder_fire: tranche %s execution %s is no longer the plain scheduled tail; the reconciler decides", trancheID, execID)
+		return false, nil
+	}
+	canceled, status, err := store.CancelScheduledExecutionAtomic(ctx, tx, execID, nil)
+	if err != nil {
+		return false, err
+	}
+	if !canceled {
+		return false, fmt.Errorf("execution %s was locked as scheduled but could not be canceled (status %s)", execID, status)
+	}
+	moved, err := store.TransitionLadderTrancheTx(ctx, tx, trancheID, ladder.TrancheStatusFired, ladder.TrancheStatusFailed, ladderReasonNoticeSendFailed)
+	if err != nil {
+		return false, err
+	}
+	if !moved {
+		return false, fmt.Errorf("tranche %s was locked as fired but could not be failed", trancheID)
+	}
+	return true, nil
 }
 
 func plainUnannouncedChain(chain []config.LadderChainNode, executionID string) bool {

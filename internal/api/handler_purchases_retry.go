@@ -72,7 +72,7 @@ func (h *Handler) retryPurchase(ctx context.Context, req *events.LambdaFunctionU
 	// successor that fails the same way.
 	if failedExec.PlanID != "" && len(failedExec.Recommendations) == 0 {
 		return nil, NewClientError(409,
-			"this plan step has no recommendations attached, so retrying it would buy nothing")
+			"this ladder step has no recommendations attached, so retrying it would buy nothing")
 	}
 
 	// A step whose plan was deleted stays refused: the successor a retry

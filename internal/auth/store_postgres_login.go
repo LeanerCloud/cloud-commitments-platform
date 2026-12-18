@@ -6,11 +6,19 @@ import (
 )
 
 func (s *PostgresStore) RecordFailedLogin(ctx context.Context, userID string) error {
+	// An elapsed lockout window starts a fresh count: otherwise the stale
+	// counter stays at the threshold and one failure per window re-locks the
+	// account forever.
 	result, err := s.db.Exec(ctx, `
 		UPDATE users SET
-			failed_login_attempts = failed_login_attempts + 1,
-			locked_until = CASE WHEN failed_login_attempts + 1 >= $2
-				THEN NOW() + make_interval(secs => $3) ELSE locked_until END,
+			failed_login_attempts = CASE WHEN locked_until IS NOT NULL AND locked_until <= NOW()
+				THEN 1 ELSE failed_login_attempts + 1 END,
+			locked_until = CASE
+				WHEN (CASE WHEN locked_until IS NOT NULL AND locked_until <= NOW()
+					THEN 1 ELSE failed_login_attempts + 1 END) >= $2
+					THEN GREATEST(COALESCE(locked_until, NOW()), NOW() + make_interval(secs => $3))
+				WHEN locked_until IS NOT NULL AND locked_until <= NOW() THEN NULL
+				ELSE locked_until END,
 			updated_at = NOW()
 		WHERE id = $1
 	`, userID, MaxFailedLoginAttempts, AccountLockoutDuration.Seconds())

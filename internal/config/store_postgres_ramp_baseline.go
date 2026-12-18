@@ -105,6 +105,10 @@ func (s *PostgresStore) GetPlanRampBaselineTx(ctx context.Context, tx pgx.Tx, pl
 // The caller must hold the plan's lock (LockPurchasePlanTx) in tx or the
 // answer is advisory.
 func (s *PostgresStore) ListPlanCommittedTx(ctx context.Context, tx pgx.Tx, planID string) (map[string]PlanRampQuantity, error) {
+	qoCol, err := s.quantityOverrideColumn(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, `
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
 		       notification_sent, approval_token_hash, recommendations,
@@ -113,7 +117,8 @@ func (s *PostgresStore) ListPlanCommittedTx(ctx context.Context, tx pgx.Tx, plan
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       `+qoCol+`
 		FROM purchase_executions
 		WHERE plan_id = $1`, planID)
 	if err != nil {

@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/pashagolub/pgxmock/v5"
 	"github.com/stretchr/testify/require"
 )
@@ -149,4 +151,102 @@ func TestLadderTimelineMalformedRateFailsLoud(t *testing.T) {
 			require.Nil(t, got)
 		})
 	}
+}
+
+func TestGetLadderTimelineRun(t *testing.T) {
+	t.Parallel()
+	runID := uuid.NewString()
+	commit := LadderAmountCommitment
+	rate := "2/3"
+	runRaw, err := json.Marshal(LadderTimelineRun{
+		ID:            runID,
+		TrancheCounts: LadderTrancheCounts{Scheduled: 1, Completed: 1},
+	})
+	require.NoError(t, err)
+	tranchesRaw, err := json.Marshal([]LadderTimelineEvent{
+		{ID: uuid.NewString(), RunID: runID, AmountUSDHr: "1.000001", AmountBasis: &commit, CommitmentRate: &rate},
+	})
+	require.NoError(t, err)
+
+	t.Run("returns run, counts, scope, and computed od_usd_hr", func(t *testing.T) {
+		pool, err := pgxmock.NewPool()
+		require.NoError(t, err)
+		defer pool.Close()
+		store := &PostgresStore{db: pool}
+		store.cleanVersion.Store(familyMigrationVersion)
+		pool.ExpectQuery(regexp.QuoteMeta(ladderTimelineRunDetailQuery)).
+			WithArgs(runID).
+			WillReturnRows(pgxmock.NewRows([]string{"account", "provider", "run", "tranches"}).
+				AddRow("acct-1", "aws", runRaw, tranchesRaw))
+
+		detail, err := store.GetLadderTimelineRun(context.Background(), runID)
+		require.NoError(t, err)
+		require.Equal(t, "acct-1", detail.AccountID)
+		require.Equal(t, "aws", detail.Provider)
+		require.Equal(t, runID, detail.ID)
+		require.Equal(t, LadderTrancheCounts{Scheduled: 1, Completed: 1}, detail.TrancheCounts)
+		require.Len(t, detail.Tranches, 1)
+		require.Equal(t, "1.500002", detail.Tranches[0].ODUSDHr)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("missing run returns ErrNotFound", func(t *testing.T) {
+		pool, err := pgxmock.NewPool()
+		require.NoError(t, err)
+		defer pool.Close()
+		store := &PostgresStore{db: pool}
+		store.cleanVersion.Store(familyMigrationVersion)
+		pool.ExpectQuery(regexp.QuoteMeta(ladderTimelineRunDetailQuery)).
+			WithArgs(runID).
+			WillReturnError(pgx.ErrNoRows)
+
+		detail, err := store.GetLadderTimelineRun(context.Background(), runID)
+		require.ErrorIs(t, err, ErrNotFound)
+		require.Nil(t, detail)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("unreadable commitment rate returns ErrLadderTimelineRate", func(t *testing.T) {
+		pool, err := pgxmock.NewPool()
+		require.NoError(t, err)
+		defer pool.Close()
+		store := &PostgresStore{db: pool}
+		store.cleanVersion.Store(familyMigrationVersion)
+		badRate := "0"
+		badTranches, err := json.Marshal([]LadderTimelineEvent{
+			{ID: uuid.NewString(), RunID: runID, AmountUSDHr: "1.000000", AmountBasis: &commit, CommitmentRate: &badRate},
+		})
+		require.NoError(t, err)
+		pool.ExpectQuery(regexp.QuoteMeta(ladderTimelineRunDetailQuery)).
+			WithArgs(runID).
+			WillReturnRows(pgxmock.NewRows([]string{"account", "provider", "run", "tranches"}).
+				AddRow("acct-1", "aws", runRaw, badTranches))
+
+		detail, err := store.GetLadderTimelineRun(context.Background(), runID)
+		require.ErrorIs(t, err, ErrLadderTimelineRate)
+		require.Nil(t, detail)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("pre-177 schema substitutes empty family without latching", func(t *testing.T) {
+		pool, err := pgxmock.NewPool()
+		require.NoError(t, err)
+		defer pool.Close()
+		store := &PostgresStore{db: pool}
+		pre177Query := strings.Replace(ladderTimelineRunDetailQuery, "t.family", familyNotMigrated, 1)
+		for range 2 {
+			expectVersionRow(pool, 176, false)
+			pool.ExpectQuery(regexp.QuoteMeta(pre177Query)).
+				WithArgs(runID).
+				WillReturnRows(pgxmock.NewRows([]string{"account", "provider", "run", "tranches"}).
+					AddRow("acct-1", "aws", runRaw, tranchesRaw))
+
+			detail, getErr := store.GetLadderTimelineRun(context.Background(), runID)
+			require.NoError(t, getErr)
+			require.Len(t, detail.Tranches, 1)
+			require.Empty(t, detail.Tranches[0].Family)
+		}
+		require.Less(t, store.cleanVersion.Load(), int64(familyMigrationVersion), "pre-177 schema version must not latch past 177")
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
 }

@@ -90,12 +90,15 @@ func (s *PostgresStore) ResolveLadderTrancheFailed(ctx context.Context, req Ladd
 		return nil, fmt.Errorf("%w: status reason is longer than %d", ErrLadderResolveInvalid, ladderStatusReasonMax)
 	}
 	res := &LadderResolveResult{ID: req.TrancheID, Status: string(ladder.TrancheStatusFailed), StatusReason: req.StatusReason}
+	var runID *string
 	err := s.WithTx(ctx, func(tx pgx.Tx) error {
 		chain, err := s.LockLadderTrancheChainTx(ctx, tx, req.TrancheID)
 		if err != nil {
 			return err
 		}
-		if checkErr := s.checkLadderResolveFailed(ctx, tx, req, chain); checkErr != nil {
+		var checkErr error
+		runID, checkErr = s.checkLadderResolveFailed(ctx, tx, req, chain)
+		if checkErr != nil {
 			return checkErr
 		}
 		moved, err := s.TransitionLadderTrancheTx(ctx, tx, req.TrancheID, ladder.TrancheStatusFired, ladder.TrancheStatusFailed, req.StatusReason)
@@ -112,6 +115,9 @@ func (s *PostgresStore) ResolveLadderTrancheFailed(ctx context.Context, req Ladd
 	}
 	if err != nil {
 		return nil, err
+	}
+	if runID != nil {
+		rollUpLadderRunsBestEffort(ctx, s, "ladder_resolve", []string{*runID})
 	}
 	return res, nil
 }
@@ -136,30 +142,34 @@ func (s *PostgresStore) replayLadderResolve(ctx context.Context, req LadderResol
 	return nil, fmt.Errorf("%w: tranche is %s", ErrLadderResolveConflict, status)
 }
 
-func (s *PostgresStore) checkLadderResolveFailed(ctx context.Context, tx pgx.Tx, req LadderResolveFailed, chain []LadderChainNode) error {
+func (s *PostgresStore) checkLadderResolveFailed(ctx context.Context, tx pgx.Tx, req LadderResolveFailed, chain []LadderChainNode) (*string, error) {
 	var layer, account, external string
-	err := tx.QueryRow(ctx, `SELECT t.layer_type, c.cloud_account_id::text, COALESCE(a.external_id, '')
+	var runID *string
+	err := tx.QueryRow(ctx, `SELECT t.layer_type, c.cloud_account_id::text, COALESCE(a.external_id, ''), t.run_id
 		FROM ladder_tranches t
 		JOIN ladder_configs c ON c.id = t.config_id
 		JOIN cloud_accounts a ON a.id = c.cloud_account_id
-		WHERE t.id = $1`, req.TrancheID).Scan(&layer, &account, &external)
+		WHERE t.id = $1`, req.TrancheID).Scan(&layer, &account, &external, &runID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && account != req.AccountID) {
-		return ErrLadderResolveNotFound
+		return nil, ErrLadderResolveNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("read ladder tranche scope %s: %w", req.TrancheID, err)
+		return nil, fmt.Errorf("read ladder tranche scope %s: %w", req.TrancheID, err)
 	}
 	if chain[len(chain)-1].RetryExecutionID != nil {
-		return fmt.Errorf("%w: retry chain is longer than %d executions or changed", ErrLadderResolveConflict, LadderChainMaxDepth)
+		return nil, fmt.Errorf("%w: retry chain is longer than %d executions or changed", ErrLadderResolveConflict, LadderChainMaxDepth)
 	}
 	unproven, lastChange, err := scanLadderResolveChain(chain)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !unproven {
-		return nil
+		return runID, nil
 	}
-	return validateLadderUnverifiedFail(req, layer, []string{account, external}, lastChange)
+	if err := validateLadderUnverifiedFail(req, layer, []string{account, external}, lastChange); err != nil {
+		return nil, err
+	}
+	return runID, nil
 }
 
 // scanLadderResolveChain applies the allowlist and completed-node rules and

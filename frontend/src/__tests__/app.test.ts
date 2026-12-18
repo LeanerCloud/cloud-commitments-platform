@@ -26,6 +26,7 @@ jest.mock('../state', () => ({
 jest.mock('../auth', () => ({
   showLoginModal: jest.fn(),
   showAdminSetupModal: jest.fn(),
+  showResetPasswordModal: jest.fn(),
   updateUserUI: jest.fn()
 }));
 
@@ -91,6 +92,61 @@ describe('App Module', () => {
       expect(api.initAuth).toHaveBeenCalled();
     });
 
+    describe('reset-password deep-link parsing', () => {
+      let originalURL: string;
+
+      beforeEach(() => {
+        originalURL = window.location.href;
+      });
+
+      afterEach(() => {
+        window.history.replaceState(null, '', originalURL);
+      });
+
+      test('parses #token= fragment on /reset-password, strips URL, and opens modal', async () => {
+        window.history.replaceState(null, '', '/reset-password#token=frag-tok');
+
+        await init();
+
+        expect(auth.showResetPasswordModal).toHaveBeenCalledWith('frag-tok');
+        expect(window.location.pathname).toBe('/reset-password');
+        expect(window.location.search).toBe('');
+        expect(window.location.hash).toBe('');
+        expect(api.getCurrentUser).not.toHaveBeenCalled();
+      });
+
+      test('falls back to ?token= query on /reset-password and strips URL', async () => {
+        window.history.replaceState(null, '', '/reset-password?token=query-tok');
+
+        await init();
+
+        expect(auth.showResetPasswordModal).toHaveBeenCalledWith('query-tok');
+        expect(window.location.search).toBe('');
+        expect(window.location.hash).toBe('');
+        expect(api.getCurrentUser).not.toHaveBeenCalled();
+      });
+
+      test('prefers #token= fragment over ?token= query when both are present', async () => {
+        window.history.replaceState(null, '', '/reset-password?token=query-tok#token=frag-tok');
+
+        await init();
+
+        expect(auth.showResetPasswordModal).toHaveBeenCalledWith('frag-tok');
+        expect(window.location.search).toBe('');
+        expect(window.location.hash).toBe('');
+      });
+
+      test('ignores #token= on non-/reset-password paths', async () => {
+        window.history.replaceState(null, '', '/home#token=other-tok');
+        (api.getCurrentUser as jest.Mock).mockRejectedValue({ status: 401 });
+
+        await init();
+
+        expect(auth.showResetPasswordModal).not.toHaveBeenCalled();
+        expect(api.getCurrentUser).toHaveBeenCalled();
+      });
+    });
+
     test('shows login modal when not authenticated', async () => {
       (api.getCurrentUser as jest.Mock).mockRejectedValue({ status: 401 });
 
@@ -145,6 +201,18 @@ describe('App Module', () => {
       expect(navigation.applyTabFromPath).toHaveBeenCalled();
       expect(navigation.switchTab).toHaveBeenCalledWith('dashboard', { push: false });
       expect(auth.updateUserUI).toHaveBeenCalled();
+    });
+
+    test('keeps an Archera deep-link URL so a reload reopens the overlay', async () => {
+      (api.getCurrentUser as jest.Mock).mockResolvedValue({ id: 'user-1', email: 'test@example.com' });
+      (navigation.applyTabFromPath as jest.Mock).mockReturnValue('dashboard');
+      window.history.replaceState(null, '', '/archera-insurance?utm=email');
+
+      await init();
+
+      expect(window.location.pathname).toBe('/archera-insurance');
+      expect(window.location.search).toBe('?utm=email');
+      window.history.replaceState(null, '', '/');
     });
 
     test('highlights the nav from the URL before any async fetch resolves (#187)', async () => {
@@ -274,7 +342,7 @@ describe('App Module', () => {
         expect(params.get('subject')).toBe('CUDly Feedback');
         expect(params.get('body')).toContain('## Steps to Reproduce (for bugs)');
         expect(params.get('body')).toContain(`- Browser: ${navigator.userAgent}`);
-        expect(params.get('body')).toContain(`- URL: ${window.location.href}`);
+        expect(params.get('body')).toContain(`- URL: ${window.location.href}\n`);
         expect(params.get('body')).toContain(`- Date: ${date}`);
       }
 
@@ -288,6 +356,31 @@ describe('App Module', () => {
         jest.setSystemTime(new Date('2026-10-14T00:01:00Z'));
         link.click();
         expectContext('2026-10-14T00:01:00.000Z');
+      });
+
+      test.each([
+        ['#details', '/purchases/approve/e1#details'],
+        ['#token=abc', '/purchases/approve/e1'],
+        ['#section=x&token=abc', '/purchases/approve/e1#section=x'],
+        ['?token=abc', '/purchases/approve/e1'],
+        ['?a=1&token=abc&b=2', '/purchases/approve/e1?a=1&b=2'],
+        ['?token=abc#details', '/purchases/approve/e1#details'],
+        ['?%74oken=abc&x=1', '/purchases/approve/e1?x=1'],
+        ['?token=abc&token=&token', '/purchases/approve/e1'],
+        ['?filter=a%26b%2Bc#details', '/purchases/approve/e1?filter=a%26b%2Bc#details'],
+        // Only the exact lowercase key `token` is the approval secret (purchases-deeplink.ts).
+        ['?to+ken=x', '/purchases/approve/e1?to+ken=x'],
+        ['?q=a+b&token=x&r=c+d', '/purchases/approve/e1?q=a+b&r=c+d'],
+        ['?%E0%A4=a&token=x', '/purchases/approve/e1?%E0%A4=a'],
+        ['?token=a&%E0%A4', '/purchases/approve/e1?%E0%A4'],
+        ['#%E0%A4&token=x', '/purchases/approve/e1#%E0%A4'],
+        ['?csrf_token=1&tokenizer=1&TOKEN=x', '/purchases/approve/e1?csrf_token=1&tokenizer=1&TOKEN=x'],
+      ])('fragment %s is shared as %s', (hash, expected) => {
+        window.history.pushState(null, '', `/purchases/approve/e1${hash}`);
+        link.click();
+        const body = new URLSearchParams(link.href.split('?')[1]).get('body') ?? '';
+        expect(body).toContain(`- URL: ${window.location.origin}${expected}\n`);
+        if (hash.includes('abc')) expect(body).not.toContain('abc');
       });
 
       test.each(['focus', 'contextmenu'])('refreshes context on %s for link inspection', event => {

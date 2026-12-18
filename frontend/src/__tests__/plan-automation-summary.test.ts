@@ -169,17 +169,13 @@ describe('armed summary', () => {
     expect(summary()).toBe('Will buy automatically up to $5,000 per step.');
   });
 
-  it('warns that weekly steps 1 and 2 are only the notice apart', async () => {
+  it('does not warn for weekly or monthly ramps once steps are spaced by the full interval', async () => {
     await openArmed();
     chooseRamp('weekly-25pct');
     expect(summary()).toContain('First purchase on or after Dec 10, 2026 (UTC)');
-    expect(warning()).toBe('Steps 1 and 2 buy only 3 days apart (Dec 10, 2026, Dec 13, 2026) because of a known scheduling issue; untick Auto-Purchase or use the Immediate ramp to avoid it.');
-  });
-
-  it('warns for monthly, and not once the notice reaches the interval', async () => {
-    await openArmed();
+    expect(warning()).toBe('');
     chooseRamp('monthly-10pct');
-    expect(warning()).toContain('only 3 days apart');
+    expect(warning()).toBe('');
     set('plan-notify-days', '30');
     expect(warning()).toBe('');
   });
@@ -194,8 +190,8 @@ describe('armed summary', () => {
   it.each([
     ['2', '3', ''],
     ['3', '3', ''],
-    ['7', '3', 'only 3 days apart'],
-    ['14', '3', 'only 3 days apart'],
+    ['7', '3', ''],
+    ['14', '3', ''],
   ])('custom interval %s days with notice %s: warning %j', async (interval, notice, expected) => {
     await openArmed();
     chooseRamp('custom');
@@ -265,7 +261,45 @@ describe('armed summary', () => {
       expect(el('plan-modal').className).not.toContain('plan-footer-has-dates');
     });
 
-    it('quotes the preview step dates in the summary and the warning instead of the client rule', async () => {
+    it('quotes the first step that buys when earlier steps buy nothing', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced({ steps: okResponse.steps.map((s, i) => (i === 0 ? { ...s, no_purchase_reason: 'target_met' as const } : s)) }));
+      expect(summary()).toContain(`First purchase on or after ${formatDate(okResponse.steps[1]!.date)} (UTC)`);
+    });
+
+    it('says no step buys anything instead of quoting a date, when the preview has none', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced({ steps: okResponse.steps.map(s => ({ ...s, no_purchase_reason: 'stalled_after_failure' as const })) }));
+      expect(summary()).toBe('Will buy automatically up to $5,000 per step. No step in this preview buys anything.');
+      expect(warning()).toBe('');
+    });
+
+    it('drops the steps 1 and 2 gap warning when step 1 buys nothing', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced({ steps: [
+        { ...okResponse.steps[0]!, date: '2026-12-12', no_purchase_reason: 'target_met' as const },
+        { ...okResponse.steps[1]!, date: '2026-12-13' },
+        ...okResponse.steps.slice(2),
+      ] }));
+      expect(summary()).toContain('First purchase on or after Dec 13, 2026 (UTC)');
+      expect(warning()).toBe('');
+    });
+
+    it('drops the steps 1 and 2 gap warning when step 2 buys nothing', async () => {
+      await openArmed();
+      chooseRamp('weekly-25pct');
+      setPlanPreviewState(priced({ steps: [
+        { ...okResponse.steps[0]!, date: '2026-12-12' },
+        { ...okResponse.steps[1]!, date: '2026-12-13', no_purchase_reason: 'target_met' as const },
+        ...okResponse.steps.slice(2),
+      ] }));
+      expect(warning()).toBe('');
+    });
+
+    it('quotes the preview step dates in the summary and warns only if step 1 delay compresses the gap', async () => {
       await openArmed();
       chooseRamp('weekly-25pct');
       const clientDate = formatDate('2026-12-10');
@@ -273,7 +307,14 @@ describe('armed summary', () => {
       setPlanPreviewState(priced());
       expect(summary()).toContain(`First purchase on or after ${formatDate('2026-12-09')} (UTC)`);
       expect(summary()).not.toContain(clientDate);
-      expect(warning()).toContain(`Steps 1 and 2 buy only 3 days apart (${formatDate('2026-12-09')}, ${formatDate('2026-12-12')})`);
+      expect(warning()).toBe('');
+      setPlanPreviewState(priced({
+        steps: [
+          { ...okResponse.steps[0]!, date: '2026-12-12' },
+          ...okResponse.steps.slice(1),
+        ],
+      }));
+      expect(warning()).toBe(`Steps 1 and 2 buy only 4 days apart (${formatDate('2026-12-12')}, ${formatDate('2026-12-16')}) because step 1 is delayed.`);
     });
 
     it('falls back to the client rule when the preview goes away', async () => {

@@ -562,3 +562,19 @@ func TestParseMinSavingsParam(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateContentType_CaseInsensitiveAnd415(t *testing.T) {
+	req := func(ct string) *events.LambdaFunctionURLRequest {
+		r := &events.LambdaFunctionURLRequest{Body: "{}", Headers: map[string]string{"content-type": ct}}
+		r.RequestContext.HTTP.Method = "POST"
+		return r
+	}
+	require.NoError(t, validateContentType(req("Application/JSON; charset=UTF-8")))
+
+	for _, ct := range []string{"text/plain", "application/jsonx", "application/json-patch+json"} {
+		err := validateContentType(req(ct))
+		var ce *clientError
+		require.ErrorAs(t, err, &ce, ct)
+		assert.Equal(t, 415, ce.code, ct)
+	}
+}

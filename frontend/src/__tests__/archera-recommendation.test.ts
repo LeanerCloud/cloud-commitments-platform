@@ -118,6 +118,14 @@ describe('responses', () => {
     const panel = root.querySelector('.rec-archera-panel')!;
     expect(panel.textContent).toContain('NG disclosure text');
     expect(panel.textContent).toContain('Sponsorship disclosure text');
+    expect(panel.textContent).toContain('comparison_basis_unproven');
+    expect(panel.textContent).toContain('stored_decimal_only');
+    expect(panel.textContent).toContain('1.2500');
+    expect(panel.textContent).toContain('ec2_instance / m5');
+    expect(panel.textContent).toContain('31536000');
+    expect(panel.textContent).toContain('Lease attached');
+    expect(panel.textContent).toContain('candidate_basis_unproven');
+    expect(panel.textContent).toContain('unavailable');
     expect(panel.textContent).toContain('912.50');
     expect(panel.textContent).toContain('287.60');
     expect(panel.textContent).toContain('Unknown');

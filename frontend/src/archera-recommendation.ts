@@ -18,7 +18,7 @@
 
 import { getInsuranceRecommendation, getInsuranceStatus } from './api/insurance';
 import type { ArcheraRecommendationComparison, ArcheraRecommendationOffer } from './api/types';
-import { el, table, totalsRows, formatFetchedAt, text } from './archera-comparison';
+import { el, table, totalsRows, formatFetchedAt, money, text } from './archera-comparison';
 import { iconSvg } from './icons';
 
 export const NO_QUOTE = 'No Archera quote';
@@ -55,12 +55,21 @@ export function resetArcheraRecommendation(): void {
   active = null;
 }
 
-function offerTable(caption: string, o: ArcheraRecommendationOffer): HTMLElement {
+function offerTable(
+  caption: string,
+  o: ArcheraRecommendationOffer,
+  extraMeta: Array<[string, string]> = [],
+): HTMLElement {
   const t = table(caption, ['Measure', 'Amount']);
   const identity: Array<[string, string]> = [
     ['Offer', text(o.offer_id)],
     ['Provider / commitment type', `${text(o.provider)} / ${text(o.commitment_type)}`],
     ['Term / payment option', `${text(o.effective_contract_term)} / ${text(o.payment_option)}`],
+    ['Lease attached', o.lease_attached ? 'Yes' : 'No'],
+    ['Hourly selected commitment', money(o.hourly_selected_commitment)],
+    ['Native plan type / family', `${text(o.native_plan_type)} / ${text(o.native_instance_family)}`],
+    ['Native duration (seconds)', text(o.native_duration_seconds)],
+    ...extraMeta,
   ];
   for (const [label, value] of identity) {
     const tr = el('tr');
@@ -77,14 +86,21 @@ export function buildQuoteView(q: ArcheraRecommendationComparison, current: Arch
   const root = el('div');
   root.appendChild(el('h4', 'Archera quote'));
   root.appendChild(el('p', formatFetchedAt(q.fetched_at), 'archera-fetched-at'));
+  root.appendChild(el('p', `Economic status: ${text(q.economic_status)} · Amount provenance: ${text(q.amount_provenance)}`, 'archera-note'));
   root.appendChild(el('p', q.currency_note, 'archera-note'));
   root.appendChild(el('p', q.non_gating_disclosure, 'archera-disclosure'));
   root.appendChild(el('p', q.sponsorship_disclosure, 'archera-disclosure'));
   root.appendChild(offerTable('Archera quote for this recommendation', current));
   for (const c of q.candidates) {
     root.appendChild(el('h5', `Alternative ${text(c.offer_id)} (${text(c.status)})`));
-    if (c.figures) root.appendChild(offerTable(`Figures for alternative ${text(c.offer_id)}`, c.figures));
-    else root.appendChild(el('p', 'No figures'));
+    if (c.figures) {
+      root.appendChild(offerTable(`Figures for alternative ${text(c.offer_id)}`, c.figures, [
+        ['Native identity status', text(c.native_identity_status)],
+        ['Reason', text(c.reason)],
+      ]));
+    } else {
+      root.appendChild(el('p', `No figures (${text(c.reason)}; native identity: ${text(c.native_identity_status)})`));
+    }
   }
   return root;
 }

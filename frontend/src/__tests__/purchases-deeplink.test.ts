@@ -145,6 +145,23 @@ describe('handlePurchaseDeeplink approve (issue #247)', () => {
     expect(api.getApprovalDetails).toHaveBeenCalledWith(EXEC_ID, 'tok-xyz');
     expect(api.getPurchaseDetails).not.toHaveBeenCalled();
   });
+
+  it('strips the token from the URL before fetching approval details', async () => {
+    let seenSearch = 'uncalled';
+    let seenHash = 'uncalled';
+    (api.getApprovalDetails as jest.Mock).mockImplementation(async () => {
+      seenSearch = window.location.search;
+      seenHash = window.location.hash;
+      throw Object.assign(new Error('execution not found'), { status: 404 });
+    });
+    window.history.replaceState({}, '', `/purchases/approve/${EXEC_ID}?token=legacy-q#token=frag-t`);
+
+    await handlePurchaseDeeplink();
+
+    expect(seenSearch).toBe('');
+    expect(seenHash).toBe('');
+    expect(api.getApprovalDetails).toHaveBeenCalledWith(EXEC_ID, 'frag-t');
+  });
 });
 
 describe('handlePurchaseDeeplink revoke (issue #1102 item 4)', () => {
@@ -160,6 +177,8 @@ describe('handlePurchaseDeeplink revoke (issue #1102 item 4)', () => {
   it('confirms, then posts the token with the session and skips the approval details', async () => {
     const done = handlePurchaseDeeplink();
     await new Promise(resolve => setTimeout(resolve, 0));
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('');
     expect(apiRequest).not.toHaveBeenCalled();
     const revoke = Array.from(document.querySelectorAll<HTMLButtonElement>('.modal-confirm-actions button'))
       .find(b => b.textContent === 'Revoke purchase');
@@ -174,9 +193,35 @@ describe('handlePurchaseDeeplink revoke (issue #1102 item 4)', () => {
     });
     expect(window.location.pathname).toBe('/purchases');
   });
+
+  it('reads #token= from the fragment, strips the URL before confirming, and POSTs in the body', async () => {
+    window.history.replaceState({}, '', `/purchases/revoke/${EXEC_ID}#token=tok-rev-frag`);
+    const done = handlePurchaseDeeplink();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(window.location.hash).toBe('');
+    expect(window.location.search).toBe('');
+    expect(apiRequest).not.toHaveBeenCalled();
+
+    const revoke = Array.from(document.querySelectorAll<HTMLButtonElement>('.modal-confirm-actions button'))
+      .find(b => b.textContent === 'Revoke purchase');
+    expect(revoke).toBeDefined();
+    revoke!.click();
+    await expect(done).resolves.toBe(true);
+
+    expect(apiRequest).toHaveBeenCalledWith(`/purchases/revoke/${EXEC_ID}`, {
+      method: 'POST',
+      body: JSON.stringify({ token: 'tok-rev-frag' }),
+    });
+    expect(window.location.pathname).toBe('/purchases');
+  });
 });
 
 describe('parsePurchaseDeeplink', () => {
+  it('reads the token from the URL fragment (P5-3)', () => {
+    expect(parsePurchaseDeeplink('/purchases/approve/abc-123', '', '#token=tok%2Fxyz'))
+      .toEqual({ action: 'approve', id: 'abc-123', token: 'tok/xyz' });
+  });
+
   it('parses a revoke deep-link with a token', () => {
     expect(parsePurchaseDeeplink('/purchases/revoke/abc-123', '?token=tok-xyz'))
       .toEqual({ action: 'revoke', id: 'abc-123', token: 'tok-xyz' });

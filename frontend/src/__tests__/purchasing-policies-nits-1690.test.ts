@@ -66,4 +66,10 @@ describe('Purchasing policies layout (issue #1690)', () => {
     expect(exchange.compareDocumentPosition(buttons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(buttons.compareDocumentPosition(laddering) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  test('the Settings link says Auto-laddering while the sidebar tab stays Laddering', () => {
+    document.body.innerHTML = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? '';
+    expect(document.querySelector('a[href="#commitment-laddering-settings"]')!.textContent).toBe('Auto-laddering');
+    expect(document.querySelector('#plans-tab-btn .sidebar-label')!.textContent).toBe('Laddering');
+  });
 });

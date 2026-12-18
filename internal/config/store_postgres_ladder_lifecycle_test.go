@@ -2,12 +2,15 @@ package config
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
 	"time"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/ladder"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/pashagolub/pgxmock/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -151,4 +154,77 @@ func TestLadderPlanningTerms_WireStrings(t *testing.T) {
 func TestLadderClaimPolicy_GracePin(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, 24*time.Hour, LadderFireGrace)
+}
+
+func ladderRunMockRows(runID string, cfgID *string, at time.Time, status ladder.RunStatus) *pgxmock.Rows {
+	return pgxmock.NewRows([]string{
+		"id", "config_id", "started_at", "completed_at", "status", "mode", "cadence",
+		"baseline_usd_hr", "target_usd_hr", "existing_usd_hr", "gap_usd_hr",
+		"plan", "total_hourly_commit", "total_upfront_cost", "estimated_savings",
+		"approval_token_hash", "approval_token_expires_at",
+		"approved_by", "cancelled_by", "fire_at", "created_at", "updated_at", //nolint:misspell // schema column is cancelled_by
+	}).AddRow(runID, cfgID, at, nil, status, nil, nil,
+		nil, nil, nil, nil, []byte(`{}`), 0.0, 0.0, 0.0, nil, nil, nil, nil, nil, at, at)
+}
+
+func TestRollUpLadderRun_AndOverdueSweepRollup(t *testing.T) {
+	t.Parallel()
+	t.Run("all completed rolls up to completed; open tranche skips transition", func(t *testing.T) {
+		pool, err := pgxmock.NewPool()
+		require.NoError(t, err)
+		defer pool.Close()
+		store := &PostgresStore{db: pool}
+		runID := uuid.NewString()
+
+		pool.ExpectQuery(`SELECT status, COUNT\(\*\) FROM ladder_tranches`).
+			WithArgs(runID).
+			WillReturnRows(pgxmock.NewRows([]string{"status", "count"}).AddRow("completed", 2))
+		pool.ExpectQuery(`UPDATE ladder_runs`).
+			WithArgs(runID, string(ladder.RunStatusCompleted), []string{string(ladder.RunStatusPlanned)}).
+			WillReturnRows(ladderRunMockRows(runID, nil, time.Now(), ladder.RunStatusCompleted))
+		require.NoError(t, RollUpLadderRun(context.Background(), store, runID))
+
+		pool.ExpectQuery(`SELECT status, COUNT\(\*\) FROM ladder_tranches`).
+			WithArgs(runID).
+			WillReturnRows(pgxmock.NewRows([]string{"status", "count"}).AddRow("scheduled", 1).AddRow("canceled", 1))
+		require.NoError(t, RollUpLadderRun(context.Background(), store, runID))
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("SaveLadderRunWithTranches rolls up runs whose overdue tranches were canceled after commit", func(t *testing.T) {
+		pool, err := pgxmock.NewPool()
+		require.NoError(t, err)
+		defer pool.Close()
+		store := &PostgresStore{db: pool}
+		cfgID := uuid.NewString()
+		newRunID := uuid.NewString()
+		oldRunID := uuid.NewString()
+		now := time.Now().UTC()
+
+		pool.ExpectBegin()
+		pool.ExpectQuery(`INSERT INTO ladder_runs`).
+			WithArgs(pgxmock.AnyArg(), &cfgID, now, pgxmock.AnyArg(), ladder.RunStatusPlanned,
+				pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg(),
+				pgxmock.AnyArg(), pgxmock.AnyArg(), 0.0, 0.0, 0.0, pgxmock.AnyArg(), pgxmock.AnyArg(),
+				pgxmock.AnyArg(), pgxmock.AnyArg(), pgxmock.AnyArg()).
+			WillReturnRows(ladderRunMockRows(newRunID, &cfgID, now, ladder.RunStatusPlanned))
+		pool.ExpectQuery(`WITH canceled AS`).
+			WithArgs(string(ladder.TrancheStatusCanceled), cfgID, string(ladder.TrancheStatusScheduled), ladderGraceCutoff(now)).
+			WillReturnRows(pgxmock.NewRows([]string{"run_id"}).AddRow(oldRunID))
+		pool.ExpectCommit()
+
+		pool.ExpectQuery(`SELECT status, COUNT\(\*\) FROM ladder_tranches`).
+			WithArgs(oldRunID).
+			WillReturnRows(pgxmock.NewRows([]string{"status", "count"}).AddRow("canceled", 1))
+		pool.ExpectQuery(`UPDATE ladder_runs`).
+			WithArgs(oldRunID, string(ladder.RunStatusFailed), []string{string(ladder.RunStatusPlanned)}).
+			WillReturnError(errors.New("transient"))
+
+		saved, err := store.SaveLadderRunWithTranches(context.Background(), &LadderRunDB{
+			ID: newRunID, ConfigID: &cfgID, StartedAt: now, Status: ladder.RunStatusPlanned,
+		}, nil)
+		require.NoError(t, err, "best-effort post-commit rollup failure must not mask the saved run")
+		require.Equal(t, newRunID, saved.ID)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
 }

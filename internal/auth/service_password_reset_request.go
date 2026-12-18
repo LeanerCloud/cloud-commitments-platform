@@ -113,8 +113,8 @@ func (s *Service) sendPasswordResetEmail(ctx context.Context, email, token strin
 		return
 	}
 
-	// Send reset email (use unhashed token in URL)
-	resetURL := fmt.Sprintf("%s/reset-password?token=%s", s.dashboardURL, token)
+	// Send reset email (use unhashed token in fragment so it stays out of server/CDN logs)
+	resetURL := fmt.Sprintf("%s/reset-password#token=%s", s.dashboardURL, token)
 	if err := s.emailSender.SendPasswordResetEmail(ctx, email, resetURL); err != nil {
 		logging.Errorf("Failed to send password reset email: %v", err)
 	}

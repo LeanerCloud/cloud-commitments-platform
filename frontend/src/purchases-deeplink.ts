@@ -22,6 +22,7 @@ import { apiRequest } from './api/client';
 import { showToast } from './toast';
 import { confirmDialog } from './confirmDialog';
 import { approvalDetailsUnavailableMessage, buildApprovalDetailsBody, isPermanentDetailsError } from './approval-details';
+import { stripTokenFromUrl } from './utils';
 
 type DeeplinkAction = 'approve' | 'cancel' | 'revoke';
 
@@ -41,13 +42,15 @@ interface ParsedDeeplink {
  * Parse the current URL as a purchase action deep-link. Returns null when
  * the path isn't `/purchases/{approve,cancel,revoke}/:id`.
  */
-export function parsePurchaseDeeplink(pathname: string, search: string): ParsedDeeplink | null {
+export function parsePurchaseDeeplink(pathname: string, search: string, hash = ''): ParsedDeeplink | null {
   const parts = pathname.split('/').filter(Boolean);
   if (parts.length !== 3 || parts[0] !== 'purchases') return null;
   const action = parts[1];
   const id = parts[2];
   if (!action || !id || !Object.prototype.hasOwnProperty.call(ACTION_LABELS, action)) return null;
-  const token = new URLSearchParams(search).get('token') || '';
+  // The fragment is never sent to a server; the query form stays for mails already sent.
+  const token = new URLSearchParams(hash.replace(/^#/, '')).get('token')
+    || new URLSearchParams(search).get('token') || '';
   return { action: action as DeeplinkAction, id: id, token };
 }
 
@@ -62,7 +65,7 @@ export function parsePurchaseDeeplink(pathname: string, search: string): ParsedD
  * browser back navigation.
  */
 export async function handlePurchaseDeeplink(): Promise<boolean> {
-  const dl = parsePurchaseDeeplink(window.location.pathname, window.location.search);
+  const dl = parsePurchaseDeeplink(window.location.pathname, window.location.search, window.location.hash);
   if (!dl) return false;
 
   if (!dl.token) {
@@ -74,6 +77,7 @@ export async function handlePurchaseDeeplink(): Promise<boolean> {
     window.history.replaceState({}, '', '/purchases');
     return true;
   }
+  stripTokenFromUrl();
 
   // Only one action button — "Approve purchase" / "Cancel purchase".
   // Dismissal is via the close-X, ESC, or a backdrop click, so a

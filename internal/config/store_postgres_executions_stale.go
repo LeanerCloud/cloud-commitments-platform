@@ -14,6 +14,10 @@ import (
 // TransitionExecutionStatus) and is not touched again unless the run finalizes,
 // so it is the age of the strand. Mirrors GetStaleProcessingExchanges.
 func (s *PostgresStore) GetStaleApprovedExecutions(ctx context.Context, olderThan time.Duration) ([]PurchaseExecution, error) {
+	qoCol, err := s.quantityOverrideColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	query := `
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
 		       notification_sent, approval_token_hash, recommendations,
@@ -22,7 +26,8 @@ func (s *PostgresStore) GetStaleApprovedExecutions(ctx context.Context, olderTha
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       ` + qoCol + `
 		FROM purchase_executions
 		WHERE status = 'approved' AND updated_at < NOW() - $1::interval
 	`
@@ -56,6 +61,10 @@ func (s *PostgresStore) ListStuckExecutions(ctx context.Context, statuses []stri
 	if olderThan <= 0 {
 		return nil, fmt.Errorf("ListStuckExecutions: olderThan must be > 0, got %s", olderThan)
 	}
+	qoCol, err := s.quantityOverrideColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	query := `
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
 		       notification_sent, approval_token_hash, recommendations,
@@ -64,7 +73,8 @@ func (s *PostgresStore) ListStuckExecutions(ctx context.Context, statuses []stri
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       ` + qoCol + `
 		FROM purchase_executions
 		WHERE status = ANY($1)
 		  AND updated_at < NOW() - $2::interval
@@ -77,6 +87,10 @@ func (s *PostgresStore) ListStuckExecutions(ctx context.Context, statuses []stri
 
 // GetPendingExecutions retrieves all pending purchase executions.
 func (s *PostgresStore) GetPendingExecutions(ctx context.Context) ([]PurchaseExecution, error) {
+	qoCol, err := s.quantityOverrideColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	query := `
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
 		       notification_sent, approval_token_hash, recommendations,
@@ -85,7 +99,8 @@ func (s *PostgresStore) GetPendingExecutions(ctx context.Context) ([]PurchaseExe
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       ` + qoCol + `
 		FROM purchase_executions
 		WHERE status IN ('pending', 'notified')
 		  AND (expires_at IS NULL OR expires_at > NOW())

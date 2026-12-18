@@ -66,14 +66,16 @@ func (r *Router) approveRIExchangeHandler(ctx context.Context, req *events.Lambd
 	if err := r.h.checkRateLimitStrict(ctx, req, "approve_cancel_public"); err != nil {
 		return nil, err
 	}
-	return r.h.approveRIExchange(ctx, req, params["id"], req.QueryStringParameters["token"])
+	// JSON body token preferred; query fallback kept for legacy email links until removal.
+	return r.h.approveRIExchange(ctx, req, params["id"], resolveApprovalToken(req))
 }
 
 func (r *Router) rejectRIExchangeHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, params map[string]string) (any, error) {
 	if err := r.h.checkRateLimitStrict(ctx, req, "approve_cancel_public"); err != nil {
 		return nil, err
 	}
-	return r.h.rejectRIExchange(ctx, params["id"], req.QueryStringParameters["token"])
+	// JSON body token preferred; query fallback kept for legacy email links until removal.
+	return r.h.rejectRIExchange(ctx, params["id"], resolveApprovalToken(req))
 }
 
 func (r *Router) listRIExchangeDirectExecutionsHandler(ctx context.Context, req *events.LambdaFunctionURLRequest, _ map[string]string) (any, error) {

@@ -215,3 +215,31 @@ export function amendLadderEvent(id: string, amendment: LadderAmendment): Promis
     method: 'PATCH', body: JSON.stringify(amendment),
   });
 }
+
+export interface LadderResolveCloudCheck {
+  checked_account_id: string;
+  checked_region: string;
+  checked_service: string;
+  checked_at: string;
+}
+
+export interface LadderResolveRequest {
+  outcome: 'failed';
+  reason: string;
+  note?: string;
+  acknowledge_unknown_outcome?: boolean;
+  cloud_check?: LadderResolveCloudCheck;
+}
+
+export interface LadderResolveResponse {
+  id: string;
+  status: string;
+  status_reason: string;
+  replayed: boolean;
+}
+
+export function resolveLadderEvent(id: string, body: LadderResolveRequest): Promise<LadderResolveResponse> {
+  return apiRequest(`/ladder/tranches/${encodeURIComponent(id)}/resolve`, {
+    method: 'POST', body: JSON.stringify(body),
+  });
+}

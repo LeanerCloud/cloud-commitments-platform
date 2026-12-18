@@ -122,6 +122,7 @@ func (r *Router) registerRoutes() {
 		{ExactPath: "/api/recommendations", Method: "GET", Handler: r.getRecommendationsHandler, Auth: AuthUser},
 		{ExactPath: "/api/insurance/comparison", Method: "GET", Handler: r.getInsuranceComparisonHandler, Auth: AuthUser},
 		{ExactPath: "/api/insurance/status", Method: "GET", Handler: r.getInsuranceStatusHandler, Auth: AuthUser},
+		{ExactPath: "/api/insurance/catalog-quote", Method: "GET", Handler: r.getInsuranceCatalogQuoteHandler, Auth: AuthUser},
 		{PathPrefix: "/api/insurance/recommendations/", Method: "GET", Handler: r.getInsuranceRecommendationHandler, Auth: AuthUser},
 		{PathPrefix: "/api/insurance/executions/", Method: "GET", Handler: r.getInsuranceExecutionRecommendationHandler, Auth: AuthUser},
 		{ExactPath: "/api/recommendations/freshness", Method: "GET", Handler: r.getRecommendationsFreshnessHandler, Auth: AuthUser},
@@ -168,11 +169,10 @@ func (r *Router) registerRoutes() {
 		{PathPrefix: "/api/purchases/approve/", PathSuffix: "/details", Method: "POST", Handler: r.approvalDetailsHandler, Auth: AuthPublic},
 		{PathPrefix: "/api/purchases/approve/", Method: "POST", Handler: r.approvePurchaseHandler, Auth: AuthPublic},
 		{PathPrefix: "/api/purchases/cancel/", Method: "POST", Handler: r.cancelPurchaseHandler, Auth: AuthPublic},
-		// Revoke a completed purchase via email one-click link (issue #291).
-		// AuthPublic + token-based auth pattern: the token is embedded in the
-		// post-execution notification email's one-click link. GET renders a
-		// confirmation form; POST executes the revocation.
-		{PathPrefix: "/api/purchases/revoke/", Method: "GET", Handler: r.revokeViaEmailTokenHandler, Auth: AuthPublic},
+		// Revoke a completed purchase via email link (issue #291).
+		// AuthPublic + token-based auth pattern: the email links to the SPA
+		// deep link /purchases/revoke/{id}#token=..., which POSTs here after
+		// user confirmation.
 		{PathPrefix: "/api/purchases/revoke/", Method: "POST", Handler: r.revokeViaEmailTokenHandler, Auth: AuthPublic},
 		// Retry a failed purchase execution (issue #47). Session-authed
 		// only — the original failed row's email-token has already been
@@ -238,6 +238,7 @@ func (r *Router) registerRoutes() {
 		{ExactPath: "/api/auth/setup-admin", Method: "POST", Handler: r.setupAdminHandler, Auth: AuthPublic},
 		{ExactPath: "/api/auth/forgot-password", Method: "POST", Handler: r.forgotPasswordHandler, Auth: AuthPublic},
 		{ExactPath: "/api/auth/reset-password", Method: "POST", Handler: r.resetPasswordHandler, Auth: AuthPublic},
+		{ExactPath: "/api/auth/reset-password/status", Method: "POST", Handler: r.resetPasswordStatusHandler, Auth: AuthPublic},
 		{ExactPath: "/api/auth/reset-password/status", Method: "GET", Handler: r.resetPasswordStatusHandler, Auth: AuthPublic},
 		{ExactPath: "/api/auth/profile", Method: "PUT", Handler: r.updateProfileHandler, Auth: AuthUser},
 		{ExactPath: "/api/auth/change-password", Method: "POST", Handler: r.changePasswordHandler, Auth: AuthUser},
@@ -347,6 +348,7 @@ func (r *Router) registerRoutes() {
 		{ExactPath: "/api/ladder/configs", Method: "GET", Handler: r.getLadderConfigsHandler, Auth: AuthUser},
 		{ExactPath: "/api/ladder/configs", Method: "PUT", Handler: r.upsertLadderConfigHandler, Auth: AuthUser},
 		{ExactPath: "/api/ladder/runs", Method: "GET", Handler: r.getLadderTimelineRunsHandler, Auth: AuthUser},
+		{PathPrefix: "/api/ladder/runs/", Method: "GET", Handler: r.getLadderRunHandler, Auth: AuthUser},
 		{ExactPath: "/api/ladder/tranches", Method: "GET", Handler: r.getLadderTimelineHandler, Auth: AuthUser},
 		{PathPrefix: "/api/ladder/tranches/", PathSuffix: "/resolve", Method: "POST", Handler: r.resolveLadderTrancheHandler, Auth: AuthUser},
 		{PathPrefix: "/api/ladder/tranches/", Method: "PATCH", Handler: r.amendLadderTrancheHandler, Auth: AuthUser},

@@ -259,12 +259,17 @@ func TestService_RequestPasswordReset(t *testing.T) {
 
 		testUser := createTestUser(t, "SecureS3cur3@123")
 
+		var resetURL string
 		mockStore.On("GetUserByEmail", ctx, "test@example.com").Return(testUser, nil).Once()
 		mockStore.On("SetPasswordResetToken", ctx, mock.AnythingOfType("*auth.User"), mock.Anything).Return(nil).Once()
-		mockEmail.On("SendPasswordResetEmail", ctx, "test@example.com", mock.AnythingOfType("string")).Return(nil).Once()
+		mockEmail.On("SendPasswordResetEmail", ctx, "test@example.com", mock.AnythingOfType("string")).
+			Run(func(args mock.Arguments) { resetURL = args.String(2) }).
+			Return(nil).Once()
 
 		err := service.RequestPasswordReset(ctx, "test@example.com")
 		require.NoError(t, err)
+		assert.Contains(t, resetURL, "/reset-password#token=")
+		assert.NotContains(t, resetURL, "?token=")
 
 		mockStore.AssertExpectations(t)
 		mockEmail.AssertExpectations(t)

@@ -25,7 +25,7 @@ describe('Ladders Module', () => {
       <div id="plans-list"></div>
       <div id="planned-purchases-list"></div>
       <div id="plan-modal" class="hidden">
-        <h3 id="plan-modal-title">Create ladder</h3>
+        <h3 id="plan-modal-title">New ladder</h3>
         <form id="plan-form">
           <input type="hidden" id="plan-id">
           <input type="text" id="plan-name">
@@ -311,7 +311,7 @@ describe('Ladders Module', () => {
       jest.useFakeTimers({ now: new Date('2026-10-15T12:00:00Z') });
       const form = document.getElementById('plan-form')!.innerHTML;
       document.body.innerHTML = `<div id="plans-list"></div><div id="planned-purchases-list"></div>
-        <div id="plan-modal" class="modal hidden"><div class="modal-content"><h2 id="plan-modal-title">Create ladder</h2>
+        <div id="plan-modal" class="modal hidden"><div class="modal-content"><h2 id="plan-modal-title">New ladder</h2>
         <div class="plan-editor-layout"><section id="plan-editor-panel" hidden></section><form id="plan-form">${form}</form></div>
         <div class="modal-buttons"><button type="button" id="close-plan-modal-btn">Cancel</button><button type="submit" form="plan-form">Save</button></div>
         </div></div><div id="purchase-modal" class="hidden"></div>`;

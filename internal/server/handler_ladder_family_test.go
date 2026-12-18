@@ -2,12 +2,14 @@ package server
 
 import (
 	"encoding/json"
+	"math/big"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	pkgcommon "github.com/LeanerCloud/cloud-commitments-go/pkg/common"
 	pkgladder "github.com/LeanerCloud/cloud-commitments-go/pkg/ladder"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/testutil"
@@ -82,17 +84,50 @@ func TestBuildTrancheDBRows_CopiesFamily(t *testing.T) {
 	assert.Empty(t, rows[1].Family, "a non-EC2-SP tranche has no family")
 }
 
-func TestImmediateTrancheAmounts_KeyedByFamily(t *testing.T) {
+func TestBuildValidatedLadderPlan_KeyedByFamily(t *testing.T) {
 	m5 := flooringTestTranche("tr-m5", pkgladder.LayerEC2InstanceSP, "3", familyTestNow)
 	m5.Family = "m5"
 	c5 := flooringTestTranche("tr-c5", pkgladder.LayerEC2InstanceSP, "1", familyTestNow)
 	c5.Family = "c5"
 
-	sums, err := immediateTrancheAmounts([]pkgladder.Tranche{m5, c5}, familyTestNow)
+	zero := new(big.Rat)
+	allocRes := &pkgladder.AllocateResult{
+		NetExistingUSDPerHour: zero,
+		Allocations: []pkgladder.Allocation{
+			{Layer: pkgladder.LayerEC2InstanceSP, Family: "m5", OnDemandEquivalentUSDPerHour: big.NewRat(3, 1), Rationale: "m5 gap"},
+			{Layer: pkgladder.LayerEC2InstanceSP, Family: "c5", OnDemandEquivalentUSDPerHour: big.NewRat(1, 1), Rationale: "c5 gap"},
+		},
+	}
+	cfg := pkgladder.LadderConfig{
+		Scope: pkgladder.Scope{
+			Provider:  pkgcommon.ProviderAWS,
+			AccountID: "123456789012",
+		},
+		Mode:                          pkgladder.ModeEmailApproval,
+		Cadence:                       pkgladder.CadenceDaily,
+		Ramp:                          pkgladder.RampSchedule{Steps: []pkgladder.RampStep{{AfterDays: 0, Fraction: 1}}},
+		TargetCoveragePct:             100,
+		BufferFraction:                0.2,
+		BaselinePercentile:            5,
+		LookbackDays:                  30,
+		MaxActionsPerRun:              5,
+		BufferUtilizationThresholdPct: 80,
+	}
+	plan, err := buildValidatedLadderPlan(
+		familyTestNow,
+		allocRes,
+		&pkgladder.TrancheResult{Tranches: []pkgladder.Tranche{m5, c5}},
+		testBaselineLowWater(4),
+		&cfg,
+	)
 	require.NoError(t, err)
-	require.Len(t, sums, 2)
-	assert.Equal(t, "3", sums[ladderAmountKey{layer: pkgladder.LayerEC2InstanceSP, family: "m5"}].FloatString(0))
-	assert.Equal(t, "1", sums[ladderAmountKey{layer: pkgladder.LayerEC2InstanceSP, family: "c5"}].FloatString(0))
+	got := map[string]string{}
+	for _, a := range plan.Actions {
+		if a.Action == pkgladder.ActionPurchase {
+			got[a.Family] = a.AmountUSDPerHour.RatString()
+		}
+	}
+	assert.Equal(t, map[string]string{"m5": "3", "c5": "1"}, got)
 }
 
 // Two family allocations on one layer each show their own immediate amount and

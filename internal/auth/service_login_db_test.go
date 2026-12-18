@@ -387,9 +387,8 @@ func TestIntegration_LoginLockoutExpiry(t *testing.T) {
 			} else {
 				require.EqualError(t, loginErr, genericLoginError)
 				assert.Nil(t, response)
-				assert.Equal(t, MaxFailedLoginAttempts+1, stored.FailedLoginAttempts)
-				require.NotNil(t, stored.LockedUntil)
-				assert.WithinRange(t, *stored.LockedUntil, before.Add(AccountLockoutDuration), after.Add(AccountLockoutDuration))
+				assert.Equal(t, 1, stored.FailedLoginAttempts)
+				assert.Nil(t, stored.LockedUntil)
 			}
 		})
 	}

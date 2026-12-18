@@ -75,7 +75,7 @@ describe('ok response', () => {
     expect(x.min).toBeLessThan(day('2026-12-09'));
     expect(x.min).toBeGreaterThan(day('2026-12-07'));
     expect((x as unknown as { ticks: { callback: (v: number) => string } }).ticks.callback(day('2026-12-09'))).toBe('Dec 9');
-    expect(x.max).toBeGreaterThan(day('2026-12-23'));
+    expect(x.max).toBeGreaterThan(day('2026-12-30'));
     const axis = { ticks: [] as unknown[] };
     x.afterBuildTicks(axis);
     expect(axis.ticks).toEqual(okResponse.steps.map(s => ({ value: day(s.date) })));
@@ -124,13 +124,13 @@ describe('ok response', () => {
   test('step notes say may stall and give reasons in words', () => {
     const s = okResponse.steps[0]!;
     expect(planPreviewStepNotes({ ...s, no_purchase_reason: 'grace_deadline', hidden_until: '2026-12-20' })[0]).toBe('May stall: the Savings Plans hold lasts until Dec 20, 2026, about when the scheduler stops retrying this step.');
-    expect(planPreviewStepNotes({ ...s, no_purchase_reason: 'target_met' })).toEqual(['No purchase: target already met.']);
+    expect(planPreviewStepNotes({ ...s, no_purchase_reason: 'target_met' })).toEqual(['No purchase: the scheduler finds nothing new to buy at this step.']);
     expect(planPreviewStepNotes({ ...s, held_sp_skipped: true, hidden_until: '2026-12-20' })).toEqual(['Savings Plans part held until Dec 20, 2026, skipped this step.']);
   });
 
   test('text alternative: label summary and table cells', () => {
     render(canvas, host, ok(), 80);
-    expect(canvas.getAttribute('aria-label')).toMatch(/4 steps from Dec 9, 2026 to Dec 23, 2026.*\$2,400 per month at 80%/);
+    expect(canvas.getAttribute('aria-label')).toMatch(/4 steps from Dec 9, 2026 to Dec 30, 2026.*\$2,400 per month at 80%/);
     const rows = (): Element[] => Array.from(document.querySelectorAll(`#${PLAN_PREVIEW_TABLE_ID} tbody tr`));
     expect(rows()).toHaveLength(4);
     expect(document.querySelector(`#${PLAN_PREVIEW_TABLE_ID} thead`)!.textContent).toContain(SERIES_ON_DEMAND);

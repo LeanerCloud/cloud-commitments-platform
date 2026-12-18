@@ -455,7 +455,8 @@ func TestLadderTranche_StatusReasonIsStored(t *testing.T) {
 	assert.Equal(t, "no_submission", *reasonOf(fired.ID))
 
 	require.NoError(t, store.WithTx(ctx, func(tx pgx.Tx) error {
-		return cancelOverdueLadderTranchesTx(ctx, tx, &cfgID, now)
+		_, err := cancelOverdueLadderTranchesTx(ctx, tx, &cfgID, now)
+		return err
 	}))
 	require.NotNil(t, reasonOf(overdue.ID))
 	assert.Equal(t, "expired", *reasonOf(overdue.ID))

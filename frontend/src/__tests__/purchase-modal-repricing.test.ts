@@ -107,6 +107,15 @@ describe('Issue #1903: purchase modal re-prices on Term/Payment change', () => {
     expect(Array.from(paymentSelect2.options).map((o) => o.value)).toEqual(['all-upfront']);
   });
 
+  test('row Term and Payment selects have accessible names and human payment labels', async () => {
+    await openPurchaseModal([buildRows().find((r) => r.id === 'v-3-all')!]);
+    const term = document.querySelector<HTMLSelectElement>('.purchase-row-term')!;
+    const payment = document.querySelector<HTMLSelectElement>('.purchase-row-payment')!;
+    expect(term.getAttribute('aria-label')).toBe('Term, row 1');
+    expect(payment.getAttribute('aria-label')).toBe('Payment, row 1');
+    expect(Array.from(payment.options).map((o) => o.textContent)).toEqual(['All Upfront', 'Partial Upfront']);
+  });
+
   test('T3 capacity-aware payment options choose the viable alternate on term change', async () => {
     const details = { platform: 'Linux/UNIX', tenancy: 'default', scope: 'Region' };
     const rows = buildRows().filter((row) => row.id !== 'v-3-partial').map((row) => {

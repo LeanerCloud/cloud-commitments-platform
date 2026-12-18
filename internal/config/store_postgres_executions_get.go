@@ -16,11 +16,15 @@ import (
 // from a real DB failure (any other non-nil error). A nil error guarantees
 // a non-nil execution (fail-loud contract; issues #976, #1339).
 func (s *PostgresStore) GetExecutionByID(ctx context.Context, executionID string) (*PurchaseExecution, error) {
-	return getExecutionByIDOn(ctx, s.db, executionID)
+	return s.getExecutionByIDOn(ctx, s.db, executionID)
 }
 
 // getExecutionByIDOn is GetExecutionByID on q, the pool or a transaction.
-func getExecutionByIDOn(ctx context.Context, q executionQuerier, executionID string) (*PurchaseExecution, error) {
+func (s *PostgresStore) getExecutionByIDOn(ctx context.Context, q executionQuerier, executionID string) (*PurchaseExecution, error) {
+	qoCol, err := s.quantityOverrideColumn(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	query := `
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
 		       notification_sent, approval_token_hash, recommendations,
@@ -29,7 +33,8 @@ func getExecutionByIDOn(ctx context.Context, q executionQuerier, executionID str
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       ` + qoCol + `
 		FROM purchase_executions
 		WHERE execution_id = $1
 	`
@@ -67,6 +72,10 @@ func isInvalidTextRepresentation(err error) bool {
 
 // GetExecutionByPlanAndDate retrieves execution for a specific plan and date.
 func (s *PostgresStore) GetExecutionByPlanAndDate(ctx context.Context, planID string, scheduledDate time.Time) (*PurchaseExecution, error) {
+	qoCol, err := s.quantityOverrideColumn(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	query := `
 		SELECT plan_id, execution_id, status, step_number, scheduled_date,
 		       notification_sent, approval_token_hash, recommendations,
@@ -75,7 +84,8 @@ func (s *PostgresStore) GetExecutionByPlanAndDate(ctx context.Context, planID st
 		       created_by_user_id, retry_execution_id, retry_attempt_n,
 		       approval_token_expires_at,
 		       executed_by_user_id, executed_at, pre_approval_skip_reason,
-		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at
+		       idempotency_key, scheduled_execution_at, no_submission, created_by_system, first_dispatch_at,
+		       ` + qoCol + `
 		FROM purchase_executions
 		WHERE plan_id = $1 AND scheduled_date = $2
 	`
