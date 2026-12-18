@@ -339,6 +339,17 @@ describe('captions, notes, live text and unknown money in every cell', () => {
     expect(button.textContent).toBe('Refresh');
   });
 
+  it('a failed Refresh clears the previous result instead of leaving it unlabelled', async () => {
+    const root = await mount();
+    await clickAndLoad(root, golden);
+    expect(root.querySelector('table')).not.toBeNull();
+    comparison.mockRejectedValueOnce(Object.assign(new Error('x'), { status: 502 }));
+    root.querySelector('button')!.click();
+    await flush();
+    expect(root.querySelector('table')).toBeNull();
+    expect(root.textContent).not.toContain('Archera does not document a cache lifetime');
+  });
+
   function nullMoney(node: unknown, key = ''): unknown {
     if (Array.isArray(node)) return node.map(x => nullMoney(x, key));
     if (node && typeof node === 'object') {

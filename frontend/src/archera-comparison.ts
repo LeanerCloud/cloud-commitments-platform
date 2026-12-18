@@ -345,6 +345,9 @@ export async function renderComparisonSection(root: HTMLElement): Promise<void> 
         button.textContent = 'Refresh';
       })
       .catch((err: unknown) => {
+        // Drop the previous result (and its notices): after a failed refresh
+        // it would otherwise read as current.
+        result.replaceChildren();
         live.textContent = errorText(err);
         if (loaded) button.textContent = 'Refresh';
       })
