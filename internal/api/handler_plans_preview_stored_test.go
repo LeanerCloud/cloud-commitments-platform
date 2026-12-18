@@ -209,3 +209,13 @@ func TestPreviewPlan_StoredBoundKeyNamingAnotherServiceIsRefusedBeforeTheGrantIs
 	_, err := f.call(storedBody(""))
 	requireStatus(t, err, 409)
 }
+
+func TestPreviewPlan_StoredLadderStillChecksTheTargetAccounts(t *testing.T) {
+	bound := ec2Rec("aws|ec2|a", "m5.large")
+	f := withStoredPlans(newPreviewFixture(t, []auth.Permission{viewRecs[0], viewPlans}, []string{e2eAcct}, bound), boundPlan(t, bound, 0))
+	st := f.h.config.(storedPreviewStore)
+	st.accounts[storedPlanID] = []config.CloudAccount{{ID: e2eAcct, Name: "acct"}, {ID: previewOtherAcc, Name: "other"}}
+	_, err := f.call(fmt.Sprintf(`{"plan_id":%q,"ramp_schedule":"weekly-25pct","notification_days_before":3,"target_accounts":[%q]}`, storedPlanID, previewOtherAcc))
+	require.ErrorIs(t, err, errNotFound)
+	assert.Zero(t, f.src.calls)
+}
