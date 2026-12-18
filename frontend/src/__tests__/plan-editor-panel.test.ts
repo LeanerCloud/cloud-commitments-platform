@@ -119,7 +119,8 @@ describe('display-only default (Create dates are not saved yet)', () => {
     setting('plan-coverage', '150', ['input']); expect(host.querySelectorAll('[data-preview-step]')).toHaveLength(0);
     setting('plan-coverage', '70', ['input']);
     expect(host.querySelectorAll('[data-preview-step]')).toHaveLength(3);
-    expect(host.querySelector('[data-preview-step="2"]')?.getAttribute('aria-label')).toContain('target 69.3%');
+    expect(Number(host.querySelector('[data-preview-step="2"] .preview-marker')?.getAttribute('cy'))).toBeCloseTo(260 - 69.3 * 2.2);
+    expect(host.querySelector('[data-preview-step="2"]')?.hasAttribute('aria-label')).toBe(false);
     expect(summary().textContent).toBe('Target 70% in 3 steps, 2026-10-22 to 2026-11-05 (UTC)');
     expect(caption().hidden).toBe(false); expect(region().hidden).toBe(false);
   });
@@ -151,21 +152,22 @@ describe('display-only default (Create dates are not saved yet)', () => {
     expect(host.querySelector('[data-editor="error"]')?.getAttribute('role')).toBeNull();
     expect(region().getAttribute('role')).toBe('region'); expect(region().getAttribute('aria-describedby')).toBe(summary().id);
     setting('plan-coverage', '60', ['input']);
-    expect(host.querySelector('[data-preview-step="2"]')?.getAttribute('aria-label')).toContain('target 59.4%');
+    expect(Number(host.querySelector('[data-preview-step="2"] .preview-marker')?.getAttribute('cy'))).toBeCloseTo(260 - 59.4 * 2.2);
+    expect(host.querySelector('[data-preview-step="2"]')?.hasAttribute('aria-label')).toBe(false);
     expect(summary().textContent).toContain('Target 60%'); expect(status().textContent).toBe(initial);
     form.querySelector('#plan-coverage')!.dispatchEvent(new Event('change', { bubbles: true }));
     expect(status().textContent).toContain('Target 60%');
   });
   test('dragging a point is inert and typed input changes nothing', () => {
-    const point = host.querySelector('[data-preview-step="0"]')!, label = point.getAttribute('aria-label');
+    const point = host.querySelector('[data-preview-step="0"]')!, label = point.querySelector('.preview-marker')!.getAttribute('cx');
     const svg = host.querySelector('svg')!;
     point.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10 }));
     svg.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 200, clientY: 10 }));
     svg.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 200, clientY: 10 }));
-    expect(host.querySelector('[data-preview-step="0"]')!.getAttribute('aria-label')).toBe(label);
+    expect(host.querySelector('[data-preview-step="0"] .preview-marker')!.getAttribute('cx')).toBe(label);
     expect(form.inert).toBeFalsy();
     change('date', '2026-10-30');
-    expect(host.querySelector('[data-preview-step="0"]')!.getAttribute('aria-label')).toBe(label);
+    expect(host.querySelector('[data-preview-step="0"] .preview-marker')!.getAttribute('cx')).toBe(label);
     expect(host.querySelector('[data-editor="changes"] summary')!.textContent).toBe('Local date changes (0)');
   });
 });
