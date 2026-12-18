@@ -304,6 +304,22 @@ describe('Ladders Module', () => {
       expect(modal).toBeTruthy();
       expect(modal?.innerHTML).toContain('Add Planned Purchases');
     });
+
+    test('add purchases modal caps the count at the remaining ramp steps', async () => {
+      (api.getPlans as jest.Mock).mockResolvedValue({
+        plans: [{
+          id: 'plan-1', name: 'Test Ladder', enabled: true, auto_purchase: false, services: {},
+          ramp_schedule: { type: 'weekly', percent_per_step: 25, step_interval_days: 7, current_step: 2, total_steps: 6 },
+        }],
+      });
+      (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [] });
+
+      await loadPlans();
+      (document.querySelector('[data-action="add-purchases"]') as HTMLButtonElement).click();
+      await flushPromises();
+
+      expect((document.getElementById('add-purchases-count') as HTMLInputElement).max).toBe('4');
+    });
   });
 
   // Regression for H1: providerBadgeHtml must be used for planned-purchase rows
