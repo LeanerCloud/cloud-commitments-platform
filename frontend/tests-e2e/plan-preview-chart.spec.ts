@@ -1,19 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
+import { OK, step } from './fixtures/plan-preview';
 import { ACCOUNTS, mockApi, PURCHASER_PERMISSIONS, RECS, seedAuth, withPermissions, type PermissionEntry, type SmokeRec } from './fixtures/recs';
 
 // The live plan preview in the Create plan dialog, with POST /api/plans/preview mocked.
 const SHOTS = process.env['F8B_SHOTS'];
 
-const step = (n: number, date: string, patch: Record<string, unknown> = {}): Record<string, unknown> => ({
-  step: n, date, cum_percent: n * 25, achieved_percent: n * 20, monthly_savings: n * 600, on_demand_monthly: n * 2000,
-  commitment_monthly: n * 1400, upfront: 0, step_commitment_total: 4200, no_purchase_reason: null, hidden_until: null,
-  delayed: false, held_sp_skipped: false, recurring_monthly: n * 1400, first_expiry: '2027-12-09', ...patch,
-});
-const OK = {
-  amount_status: 'ok', currency: 'USD', note: 'Savings and on-demand amounts are assumed to be in USD, the commitment currency.',
-  baseline_on_demand_monthly: 10000, break_even_date: '2026-12-09',
-  steps: [step(1, '2026-12-09'), step(2, '2026-12-16'), step(3, '2026-12-23'), step(4, '2026-12-30')],
-};
 const UNPRICED = (status: string): Record<string, unknown> => ({
   ...OK, amount_status: status, baseline_on_demand_monthly: null, break_even_date: null, first_expiry: null,
   steps: (OK.steps as Array<Record<string, unknown>>).map(s => ({ ...s, achieved_percent: null, monthly_savings: null, on_demand_monthly: null, commitment_monthly: null, upfront: null, recurring_monthly: null, first_expiry: null })),
