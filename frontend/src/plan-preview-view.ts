@@ -27,6 +27,19 @@ const IDLE_REASONS = {
   incomplete: '',
 } as const;
 
+// Only a gap over this many points between the target and the coverage reached is worth a line.
+const SHORTFALL_TOLERANCE = 1;
+const ROUNDING_CLAUSE = 'Steps that round to zero whole units buy nothing.';
+
+/** Rounding is named as the cause only when nothing else the server flags (SP hold, stall, delay) could explain the gap. */
+function shortfallText(r: PlanPreviewResponse, targetCoverage: number): string {
+  const reached = r.steps[r.steps.length - 1]!.achieved_percent!;
+  if (targetCoverage - reached <= SHORTFALL_TOLERANCE) return '';
+  const otherCause = r.steps.some(s => s.held_sp_skipped || s.delayed || s.no_purchase_reason === 'grace_deadline' || s.no_purchase_reason === 'stalled_after_failure');
+  const rounding = !otherCause && r.steps.some(s => s.no_purchase_reason === 'target_met');
+  return `Reaches ${+reached.toFixed(1)}% of the ${targetCoverage}% target.${rounding ? ` ${ROUNDING_CLAUSE}` : ''}`;
+}
+
 const LOADING = 'Loading amounts...';
 const UNAVAILABLE = 'Amount unavailable right now.';
 
@@ -44,7 +57,7 @@ export function planPreviewReason(state: PlanPreviewState): string | null {
   }
 }
 
-export interface PlanPreviewViewParts { tiles: HTMLElement; legend: HTMLElement; canvas: HTMLCanvasElement; reason: HTMLElement; note: HTMLElement }
+export interface PlanPreviewViewParts { tiles: HTMLElement; legend: HTMLElement; canvas: HTMLCanvasElement; reason: HTMLElement; note: HTMLElement; shortfall: HTMLElement }
 
 export interface PlanPreviewView {
   /** Returns true when the priced chart is showing, so the caller hides the coverage-only staircase. */
@@ -60,6 +73,8 @@ export function createPlanPreviewView(parts: PlanPreviewViewParts): PlanPreviewV
     parts.tiles.textContent = '';
     parts.legend.textContent = '';
     parts.note.textContent = '';
+    parts.shortfall.textContent = '';
+    parts.shortfall.hidden = true;
   };
   return {
     render(state, targetCoverage) {
@@ -78,6 +93,8 @@ export function createPlanPreviewView(parts: PlanPreviewViewParts): PlanPreviewV
         handle = renderPlanPreviewChart(parts.canvas, parts.legend, state.response, targetCoverage);
         if (handle.moneyAvailable) {
           renderPlanPreviewTiles(parts.tiles, state.response);
+          parts.shortfall.textContent = shortfallText(state.response, targetCoverage);
+          parts.shortfall.hidden = !parts.shortfall.textContent;
           parts.note.textContent = `${ESTIMATE_NOTE} ${state.response.note}`.trim();
           return true;
         }

@@ -49,6 +49,7 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
     ${editable ? '' : `<p class="editor-status" data-editor="summary" id="${statusId}"></p><p class="sr-only" data-editor="status" role="status" aria-live="polite"></p>`}
     ${editable ? '' : `<div class="plan-preview-live" data-editor="preview" hidden>
       <div data-editor="tiles"></div>
+      <p class="help-text" data-editor="shortfall" hidden></p>
       <p class="plan-preview-legend-title" id="${statusId}-legend">Metrics to show</p>
       <div data-editor="legend"></div>
       <div class="plan-preview-chart-box"><canvas data-editor="chart" role="img" aria-label="Ladder preview"></canvas></div>
@@ -249,7 +250,7 @@ export function mountPlanEditorPanel(host: HTMLElement, form: HTMLFormElement, o
   if (!editable && options.preview) {
     const preview = options.preview;
     previewView = createPlanPreviewView({
-      tiles: field('tiles'), legend: field('legend'), canvas: field<HTMLCanvasElement>('chart'), reason: field('reason'), note: field('estimate'),
+      tiles: field('tiles'), legend: field('legend'), canvas: field<HTMLCanvasElement>('chart'), reason: field('reason'), note: field('estimate'), shortfall: field('shortfall'),
     });
     previewController = createPlanPreviewController({ buildBody: preview.buildBody, canPreview: preview.canPreview, isInProgress: preview.isInProgress, onState: showPreview });
   }
