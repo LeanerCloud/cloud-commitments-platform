@@ -6,12 +6,20 @@ import { PRESET_RAMPS } from './planModel';
 import { refreshPlanAutomationState, renderAutomationInfo } from './planAutomationInfo';
 import { clearSaveRefusal } from './planSaveRefusal';
 
+// A selection spanning several services leaves the service select on its default, so the
+// name comes from the selected recommendations themselves.
+function selectedServiceName(): string {
+  const services = [...new Set(plansState.pendingPlanRecommendations.map((r) => r.service).filter((s): s is string => !!s))];
+  if (services.length > 2) return `Mixed (${services.length} services)`;
+  if (services.length > 0) return services.map((s) => serviceLabel(s)).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })).join(' + ');
+  return serviceLabel((document.getElementById('plan-service') as HTMLSelectElement)?.value || 'EC2');
+}
+
 /**
  * Generate a plan name based on the selected ramp schedule
  */
 function generatePlanName(rampSchedule: string, customStepPercent?: number, customIntervalDays?: number): string {
-  const service = (document.getElementById('plan-service') as HTMLSelectElement)?.value || 'EC2';
-  const serviceName = serviceLabel(service);
+  const serviceName = selectedServiceName();
 
   switch (rampSchedule) {
     case 'immediate':
