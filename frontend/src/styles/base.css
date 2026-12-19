@@ -135,6 +135,7 @@
 
     /* Status shades */
     --cudly-success-strong: #166534;
+    --cudly-savings-total-fg: #166534;
     --cudly-success-accent: #4caf50;
     --cudly-warn-strong: #f9a825;
     --cudly-error-strong: #d32f2f;
@@ -277,6 +278,7 @@
     --cudly-info: #60a5fa;
     --cudly-info-bg: #172554;
     --cudly-success-strong: #22c55e;
+    --cudly-savings-total-fg: #bbf7d0;
     --cudly-success-accent: #4ade80;
     --cudly-warn-strong: #fbbf24;
     --cudly-error-strong: #f87171;
@@ -389,6 +391,7 @@
         --cudly-info: #60a5fa;
         --cudly-info-bg: #172554;
         --cudly-success-strong: #22c55e;
+        --cudly-savings-total-fg: #bbf7d0;
         --cudly-success-accent: #4ade80;
         --cudly-warn-strong: #fbbf24;
         --cudly-error-strong: #f87171;

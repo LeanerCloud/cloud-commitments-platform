@@ -46,7 +46,7 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['--cudly-text', '--cudly-surface'], ['--cudly-text', '--cudly-bg'],
   ['--cudly-text-muted', '--cudly-surface'], ['--cudly-text-subtle', '--cudly-surface'],
   ['--cudly-primary-fg', '--cudly-primary'], ['--cudly-primary', '--cudly-surface'],
-  ['--cudly-error-fg', '--cudly-error-bg'], ['--cudly-success-fg', '--cudly-success-bg'],
+  ['--cudly-error-fg', '--cudly-error-bg'], ['--cudly-success-fg', '--cudly-success-bg'], ['--cudly-savings-total-fg', '--cudly-success-bg'],
   ['--cudly-warn-fg', '--cudly-warn-bg'],
   ['--cudly-on-solid', '--cudly-primary'], ['--cudly-on-solid', '--cudly-primary-hover'],
   ['--cudly-on-solid', '--cudly-success'], ['--cudly-on-solid', '--cudly-error'],
@@ -144,5 +144,10 @@ describe('dark palette tokens', () => {
       .map(([, sel]) => sel!.trim())
       .filter((sel) => sel !== ':root' && !/^:root\[data-theme="dark"\]$/.test(sel) && sel !== ':root:not([data-theme="light"])');
     expect(offenders).toEqual([]);
+  });
+
+  it('the purchase modal savings total uses the contrast-checked token', () => {
+    const css = fs.readFileSync(path.join(STYLES, 'modals-review.css'), 'utf8');
+    expect(css).toMatch(/\.fanout-total\.fanout-total-savings strong\s*\{[^}]*color:\s*var\(--cudly-savings-total-fg\)/);
   });
 });

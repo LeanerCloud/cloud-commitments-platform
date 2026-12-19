@@ -86,7 +86,7 @@
 
 .fanout-total.fanout-total-savings strong {
     font-size: var(--cudly-fs-lg);
-    color: var(--cudly-success-strong);
+    color: var(--cudly-savings-total-fg);
 }
 
 .modal-content .fanout-bucket {
