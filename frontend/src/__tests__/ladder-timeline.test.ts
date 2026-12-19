@@ -416,3 +416,41 @@ test('a filter that matches nothing points at the retained ladder', async () => 
   filter.value = '3yr'; filter.dispatchEvent(new Event('change'));
   expect(document.querySelector('[data-table]')!.textContent).toBe('No purchases match these filters. Clear filters to see the retained ladder.');
 });
+
+test('a note explains the default filters until they change or are cleared', async () => {
+  await initLadderTimeline(document.getElementById('timeline')!, [], false);
+  const note = (): HTMLElement => document.querySelector<HTMLElement>('[data-default-filter-note]')!;
+  expect(note().hidden).toBe(false);
+  expect(note().textContent).toBe('Showing scheduled tranches from now. Clear filters to see fired and past tranches.');
+  const term = document.querySelector<HTMLSelectElement>('[data-filter="term"]')!;
+  term.value = '1yr'; term.dispatchEvent(new Event('change'));
+  expect(note().hidden).toBe(true);
+  term.value = ''; term.dispatchEvent(new Event('change'));
+  expect(note().hidden).toBe(false);
+  const status = document.querySelector<HTMLSelectElement>('[data-filter="status"]')!;
+  status.value = 'fired'; status.dispatchEvent(new Event('change'));
+  expect(note().hidden).toBe(true);
+  status.value = 'scheduled'; status.dispatchEvent(new Event('change'));
+  expect(note().hidden).toBe(false);
+  document.querySelector<HTMLButtonElement>('#timeline [data-reset]')!.click();
+  expect(note().hidden).toBe(true);
+});
+
+test('the default-filter note survives time passing and tracks the From field exactly', async () => {
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(new Date('2030-06-01T10:00:30Z'));
+  try {
+    await initLadderTimeline(document.getElementById('timeline')!, [], false);
+    const note = document.querySelector<HTMLElement>('[data-default-filter-note]')!;
+    const from = document.querySelector<HTMLInputElement>('[data-date="from"]')!;
+    expect(from.value).toBe('2030-06-01 10:00');
+    jest.setSystemTime(new Date('2030-06-01T10:01:30Z'));
+    const term = document.querySelector<HTMLSelectElement>('[data-filter="term"]')!;
+    term.value = '1yr'; term.dispatchEvent(new Event('change'));
+    term.value = ''; term.dispatchEvent(new Event('change'));
+    expect(note.hidden).toBe(false);
+    from.value = '2030-06-01 10:05'; from.dispatchEvent(new Event('change'));
+    expect(note.hidden).toBe(true);
+    from.value = '2030-06-01 10:00'; from.dispatchEvent(new Event('change'));
+    expect(note.hidden).toBe(false);
+  } finally { jest.useRealTimers(); }
+});

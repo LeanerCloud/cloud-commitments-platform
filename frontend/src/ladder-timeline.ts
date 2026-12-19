@@ -46,7 +46,8 @@ export async function initLadderTimeline(root: HTMLElement, configs: readonly La
   let accounts: AccountSummary[] = [];
   let accountsLoaded = false;
   // The current UTC minute: the field documents YYYY-MM-DD HH:MM (#1690).
-  let filters: LadderFilters = { ...emptyLadderFilters(), status: 'scheduled', from: `${new Date().toISOString().slice(0, 16)}:00` };
+  const defaultFilters: LadderFilters = { ...emptyLadderFilters(), status: 'scheduled', from: `${new Date().toISOString().slice(0, 16)}:00` };
+  let filters: LadderFilters = { ...defaultFilters };
   let selectedID = '';
   // Chart colors come from tokens read when the config is built (#699); render is defined below.
   const stopThemeWatch = onThemeChange(() => { if (chart) render(); });
@@ -60,6 +61,7 @@ export async function initLadderTimeline(root: HTMLElement, configs: readonly La
     <div class="ladder-timeline-controls">${group('provider', 'Cloud provider', '<select id="ladder-timeline-provider" data-provider><option value="aws">AWS</option></select>')}
     ${group('account', 'Cloud account', '<select id="ladder-timeline-account" data-account></select>')}<button type="button" class="btn btn-secondary" data-reload>Reload timeline</button></div>
     <p class="ladder-timeline-state" data-state role="status"></p><div data-content hidden>
+    <p class="ladder-timeline-note" data-default-filter-note>Showing scheduled tranches from now. Clear filters to see fired and past tranches.</p>
     <div class="ladder-timeline-controls">${ladderDimensions.map(key => group(key, labels[key], `<select id="ladder-timeline-${key}" data-filter="${key}"></select>`)).join('')}
     ${group('from', 'From (UTC)', dateInput('from'))}${group('to', 'To (UTC)', dateInput('to'))}
     <button type="button" class="btn btn-tertiary" data-reset>Clear filters</button></div>
@@ -94,7 +96,9 @@ export async function initLadderTimeline(root: HTMLElement, configs: readonly La
     const note = ladderNotCountedNote(event);
     return note ?? formatLadderAmount(formatLadderUnits(rowTotals.get(event.id)!));
   };
+  const defaultNote = root.querySelector<HTMLElement>('[data-default-filter-note]')!;
   const render = (): void => {
+    defaultNote.hidden = (Object.keys(defaultFilters) as (keyof LadderFilters)[]).some(key => filters[key] !== defaultFilters[key]);
     const visible = filterLadderEvents(events, filters).sort((a, b) => Date.parse(a.scheduled_date) - Date.parse(b.scheduled_date));
     if (!visible.some(event => event.id === selectedID)) selectedID = '';
     root.querySelectorAll<HTMLSelectElement>('[data-filter]').forEach(select => {
