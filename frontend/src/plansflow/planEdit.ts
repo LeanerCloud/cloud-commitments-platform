@@ -103,7 +103,7 @@ export async function editPlan(planId: string): Promise<boolean> {
     // Wire live range validation on all five numeric inputs (#702).
     wirePlanRangeInputs();
     const planModal = document.getElementById('plan-modal');
-    if (planModal) openPlanForm(planModal, true);
+    if (planModal) openPlanForm(planModal, plansState.editingInProgress);
     renderPlanFiltersNotice(document.getElementById('plan-filters-notice'), backendPlan.services);
     return true;
   } catch (error) {

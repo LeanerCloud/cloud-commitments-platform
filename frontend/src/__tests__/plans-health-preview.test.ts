@@ -323,13 +323,20 @@ describe('Ladders Module', () => {
       ['weekly 25%', { type: 'weekly', percent_per_step: 25, step_interval_days: 7 }, 4],
       ['custom 33% / 14 days', { type: 'custom', percent_per_step: 33, step_interval_days: 14 }, 3],
       ['monthly 10%', { type: 'monthly', percent_per_step: 10, step_interval_days: 30 }, 10],
-    ])('Edit shows the %s schedule preview and the restart notice', async (_name, ramp, count) => {
+    ])('Edit of a ladder that has not started shows the %s schedule preview with the normal notice', async (_name, ramp, count) => {
       await openEdit(backendPlan(ramp));
       expect(points()).toBe(count);
       expect(host().hidden).toBe(false);
-      expect(host().querySelector('.editor-draft-notice')!.textContent).toContain(restartNotice);
+      const notice = host().querySelector('.editor-draft-notice')!.textContent;
+      expect(notice).toContain('Hypothetical dates counted from today');
+      expect(notice).not.toContain(restartNotice);
       expect(api.createPlan).not.toHaveBeenCalled(); expect(api.updatePlan).not.toHaveBeenCalled();
       expect(api.createPlannedPurchases).not.toHaveBeenCalled();
+    });
+
+    test('Edit of a ladder already in progress shows the restart notice', async () => {
+      await openEdit(backendPlan({ type: 'weekly', percent_per_step: 25, step_interval_days: 7, current_step: 2, total_steps: 4 }));
+      expect(host().querySelector('.editor-draft-notice')!.textContent).toContain(restartNotice);
     });
 
     const checkedRamp = (): string => document.querySelector<HTMLInputElement>('input[name="ramp-schedule"]:checked')!.value;
