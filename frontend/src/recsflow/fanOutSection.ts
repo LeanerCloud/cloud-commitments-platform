@@ -12,22 +12,14 @@ import { commitmentTotals, paymentLabel } from '../commitmentSummary';
 import type { LocalRecommendation } from '../types';
 import { formatCostForPeriod, periodSuffix } from './money';
 import { pricedCellVariant, cellPaymentOptions } from './groups';
-import { fanOutBucketAccountLabel, type FanOutBucket, isSubmittableBucket } from './fanOutState';
+import { fanOutBucketAccountLabel, fanOutBucketServiceLabel, type FanOutBucket, isSubmittableBucket } from './fanOutState';
 import { refreshFanOutSummary, bucketCommitmentLines } from './fanOutSummary';
 
 export function renderFanOutBucketSection(b: FanOutBucket): HTMLElement {
   const section = document.createElement('section');
   section.className = 'fanout-bucket form-section';
   if (b.id) section.dataset['bucketId'] = b.id;
-
-  // Service label: SP bucket → "Savings Plans (Compute + SageMaker)"
-  // listing only the plan types actually present in this bucket;
-  // non-SP bucket → the raw service slug (e.g. "ec2", "rds"). Order
-  // follows the recs' insertion order so it tracks the table.
   const isSPBucket = b.service === SAVINGS_PLANS_BUCKET_KEY;
-  const serviceLabel = isSPBucket
-    ? savingsPlansBucketLabel(b.recs.map((r) => r.service))
-    : b.service;
 
   // The header counts recommendations (table rows); the totals line below
   // counts the commitments (units) they buy, so the two numbers no longer
@@ -35,7 +27,7 @@ export function renderFanOutBucketSection(b: FanOutBucket): HTMLElement {
   const title = document.createElement('h4');
   title.className = 'fanout-bucket-title';
   const titleText = document.createElement('span');
-  titleText.textContent = `${b.provider.toUpperCase()} / ${fanOutBucketAccountLabel(b)} / ${serviceLabel}`;
+  titleText.textContent = `${b.provider.toUpperCase()} / ${fanOutBucketAccountLabel(b)} / ${fanOutBucketServiceLabel(b)}`;
   const recCount = document.createElement('span');
   recCount.className = 'fanout-bucket-rec-count';
   recCount.textContent = `${b.recs.length} recommendation${b.recs.length === 1 ? '' : 's'}`;

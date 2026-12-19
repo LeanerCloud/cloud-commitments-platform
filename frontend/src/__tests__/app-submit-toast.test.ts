@@ -162,8 +162,22 @@ describe('submit toast', () => {
     await handleExecutePurchase();
     const msg = messages().find((m) => m.includes('failed'))!;
     const awaiting = msg.match(/Submitted \(awaiting approval\): ([^.]*)\./)![1];
-    expect(awaiting).toContain('ec2');
-    expect(awaiting).not.toContain('rds');
-    expect(msg).toMatch(/rds.*abcd1234.*already executed/);
+    expect(awaiting).toContain('EC2');
+    expect(awaiting).not.toContain('RDS');
+    expect(msg).toMatch(/RDS.*abcd1234.*already executed/);
+  });
+
+  it('fan-out partial failure: a Savings Plans bucket is named like its modal header, not by its bucket key', async () => {
+    fanOutBuckets = [
+      { provider: 'aws', service: 'savings-plans', term: 1, payment: 'no-upfront', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'savings-plans-compute' }] },
+      { provider: 'aws', service: 'ec2', term: 1, payment: 'no-upfront', capacityPercent: 100, paymentSource: 'toolbar', recs: [{ service: 'ec2' }] },
+    ];
+    (api.executePurchase as jest.Mock)
+      .mockResolvedValueOnce({ execution_id: 'ffff0000-1', status: 'pending', email_sent: true })
+      .mockRejectedValueOnce(new Error('boom'));
+    await handleExecutePurchase();
+    const msg = messages().find((m) => m.includes('failed'))!;
+    expect(msg).toContain('Savings Plans (Compute)@100%');
+    expect(msg).not.toContain('savings-plans@');
   });
 });

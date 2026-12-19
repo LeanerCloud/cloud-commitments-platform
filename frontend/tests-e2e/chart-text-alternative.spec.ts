@@ -9,7 +9,7 @@ import { mockApi, seedAuth, RECS } from './fixtures/recs';
 // Expected row headers, written out so a broken label helper can't pass its
 // own check (#1649). Slugs without a display name pass through.
 const SERVICE_NAMES: Record<string, string> = {
-  aks: 'aks', compute: 'Compute', ec2: 'EC2', gce: 'gce', lambda: 'lambda', opensearch: 'OpenSearch', rds: 'RDS',
+  compute: 'Compute', ec2: 'EC2', lambda: 'lambda', opensearch: 'OpenSearch', rds: 'RDS',
 };
 
 async function openHome(page: Page): Promise<void> {

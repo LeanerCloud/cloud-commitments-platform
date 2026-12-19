@@ -4,7 +4,7 @@ import { mockApi, seedAuth } from './fixtures/recs';
 for (const sample of [
   { provider: 'aws', service: 'ec2', cloud_account_id: 'acct-001', resource_type: 'm5.large', region: 'us-east-1', payment: 'all-upfront', upfront_cost: 1200 },
   { provider: 'azure', service: 'compute', cloud_account_id: 'acct-100', resource_type: 'Standard_D2_v3', region: 'eastus', payment: 'all-upfront', upfront_cost: 2400 },
-  { provider: 'gcp', service: 'gce', cloud_account_id: 'acct-200', resource_type: 'n2-standard-2', region: 'us-central1', payment: 'monthly', upfront_cost: 0 },
+  { provider: 'gcp', service: 'compute', cloud_account_id: 'acct-200', resource_type: 'n2-standard-2', region: 'us-central1', payment: 'monthly', upfront_cost: 0 },
 ]) {
   test(`${sample.provider} Execute Now warns without promising cancellation`, async ({ page }) => {
     const errors: string[] = [];

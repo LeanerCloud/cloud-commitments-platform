@@ -418,9 +418,9 @@ describe('Issue #333: bulk purchase buckets never span more than one cloud accou
 
     const headers = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket h4'));
     expect(headers.map((h) => h.textContent)).toEqual(expect.arrayContaining([
-      expect.stringContaining('AWS / <b>Prod</b> / ec2'),
-      expect.stringContaining('AWS / account-2 / ec2'),
-      expect.stringContaining('AWS / Unattributed / ec2'),
+      expect.stringContaining('AWS / <b>Prod</b> / EC2'),
+      expect.stringContaining('AWS / account-2 / EC2'),
+      expect.stringContaining('AWS / Unattributed / EC2'),
     ]));
     expect(headers).toHaveLength(3);
     // The account name is rendered as text, never parsed as markup.

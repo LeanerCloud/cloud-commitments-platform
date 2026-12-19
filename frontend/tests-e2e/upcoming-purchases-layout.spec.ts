@@ -69,7 +69,7 @@ const UPCOMING = [
     plan_name: 'Short',
     scheduled_date: '2026-10-01T00:00:00Z',
     provider: 'gcp',
-    service: 'gce',
+    service: 'compute',
     step_number: 1,
     total_steps: 1,
     estimated_savings: 42,

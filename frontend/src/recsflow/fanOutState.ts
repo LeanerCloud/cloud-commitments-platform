@@ -1,8 +1,11 @@
 import {
   isPaymentSupported,
+  SAVINGS_PLANS_BUCKET_KEY,
+  savingsPlansBucketLabel,
   type Payment as CompatPayment,
   type Provider as CompatProvider,
 } from '../lib/purchase-compatibility';
+import { serviceLabel } from '../lib/service-labels';
 import { executeButtonLabel } from '../commitmentSummary';
 import type { AccountServiceOverride } from '../api/accounts';
 import type { LocalRecommendation } from '../types';
@@ -16,6 +19,14 @@ import { pricedCellVariant } from './groups';
 export function fanOutBucketAccountLabel(b: FanOutBucket): string {
   const accountId = b.recs[0]?.cloud_account_id;
   return accountId ? getAccountName(accountId) : 'Unattributed';
+}
+
+// The bucket's service as the modal header and the submit toast show it: an SP bucket lists the
+// plan types actually present ("Savings Plans (Compute + SageMaker)"), any other bucket its display name.
+export function fanOutBucketServiceLabel(b: FanOutBucket): string {
+  return b.service === SAVINGS_PLANS_BUCKET_KEY
+    ? savingsPlansBucketLabel(b.recs.map((r) => r.service))
+    : serviceLabel(b.service);
 }
 
 // FanOutBucket groups one batch of recs under a single (provider,

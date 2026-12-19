@@ -265,8 +265,8 @@ describe('Issue #132: bulk-buy collapses SP plan types into one bucket', () => {
       document.querySelectorAll('.fanout-bucket h4'),
     ).map((el) => el.textContent || '');
     expect(sectionTitles.some((t) => t.includes('Savings Plans (Compute + SageMaker)'))).toBe(true);
-    // Non-SP bucket title still uses the raw service slug.
-    expect(sectionTitles.some((t) => t.includes('AWS / a1 / ec2'))).toBe(true);
+    // Non-SP bucket title uses the service display name.
+    expect(sectionTitles.some((t) => t.includes('AWS / a1 / EC2'))).toBe(true);
   });
 
   // Issue #249: mixed-SP bucket renders collapsible per-plan-type sub-rows
@@ -313,7 +313,7 @@ describe('Issue #132: bulk-buy collapses SP plan types into one bucket', () => {
 
     // EC2 (non-SP) bucket must NOT render the plan-type breakdown.
     const ec2Section = Array.from(document.querySelectorAll('.fanout-bucket')).find(
-      (s) => s.querySelector('h4')?.textContent?.includes('ec2'),
+      (s) => s.querySelector('h4')?.textContent?.includes('EC2'),
     );
     expect(ec2Section).toBeDefined();
     expect(ec2Section!.querySelector('details.fanout-sp-plan-types')).toBeNull();

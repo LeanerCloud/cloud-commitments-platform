@@ -5,7 +5,7 @@
  * The fixture seeds ~19 recommendations spanning the matrix needed by every
  * checklist assertion:
  *   - 3 providers (aws / azure / gcp)
- *   - 4 services (ec2 / rds / aks / gce)
+ *   - 3 services (ec2 / rds / compute)
  *   - 2 terms (1y / 3y)
  *   - monthly savings spanning [10, 50, 100, 150, 250, 1200] so numeric
  *     expressions like ">100", "50..200", "5, 50..200, >1000" narrow to
@@ -74,14 +74,14 @@ export const RECS: SmokeRec[] = [
   { id: 'r09', provider: 'aws',   cloud_account_id: 'acct-002', service: 'rds', resource_type: 'db.r5.xlarge',   region: 'eu-west-1',      count: 1, term: 1, payment: 'no-upfront',   savings: 100,  upfront_cost: 0,    monthly_cost: 450, on_demand_monthly: 550, effective_savings_pct: 18 },
   { id: 'r10', provider: 'aws',   cloud_account_id: 'acct-002', service: 'rds', resource_type: 'db.m5.xlarge',   region: 'us-east-1',      count: 1, term: 3, payment: 'partial-upfront', savings: 150, upfront_cost: 1800, monthly_cost: 280, on_demand_monthly: 450, effective_savings_pct: 33 },
   { id: 'r11', provider: 'aws',   cloud_account_id: 'acct-001', service: 'rds', resource_type: 'db.r5.large',    region: 'us-west-2',      count: 2, term: 1, payment: 'all-upfront',  savings: 50,   upfront_cost: 700,  monthly_cost: 220, on_demand_monthly: 280, effective_savings_pct: 21 },
-  { id: 'r12', provider: 'azure', cloud_account_id: 'acct-100', service: 'aks', resource_type: 'Standard_D2_v3', region: 'eastus',         count: 3, term: 1, payment: 'all-upfront',  savings: 100,  upfront_cost: 1500, monthly_cost: 200, on_demand_monthly: 320, effective_savings_pct: 31 },
-  { id: 'r13', provider: 'azure', cloud_account_id: 'acct-100', service: 'aks', resource_type: 'Standard_D4_v3', region: 'eastus',         count: 1, term: 3, payment: 'all-upfront',  savings: 150,  upfront_cost: 3000, monthly_cost: 0,   on_demand_monthly: 280, effective_savings_pct: 53 },
-  { id: 'r14', provider: 'azure', cloud_account_id: 'acct-101', service: 'aks', resource_type: 'Standard_F2_v2', region: 'westeurope',     count: 2, term: 1, payment: 'no-upfront',   savings: 50,   upfront_cost: 0,    monthly_cost: 140, on_demand_monthly: 190, effective_savings_pct: 26 },
-  { id: 'r15', provider: 'azure', cloud_account_id: 'acct-100', service: 'aks', resource_type: 'Standard_E4_v3', region: 'eastus',         count: 1, term: 3, payment: 'partial-upfront', savings: 250, upfront_cost: 4200, monthly_cost: 120, on_demand_monthly: 470, effective_savings_pct: 53 },
-  { id: 'r16', provider: 'gcp',   cloud_account_id: 'acct-200', service: 'gce', resource_type: 'n2-standard-2',  region: 'us-central1',    count: 4, term: 1, payment: 'monthly',      savings: 100,  upfront_cost: 0,    monthly_cost: 240, on_demand_monthly: 340, effective_savings_pct: 29 },
-  { id: 'r17', provider: 'gcp',   cloud_account_id: 'acct-200', service: 'gce', resource_type: 'n2-standard-4',  region: 'us-central1',    count: 1, term: 3, payment: 'all-upfront',  savings: 250,  upfront_cost: 5400, monthly_cost: 0,   on_demand_monthly: 410, effective_savings_pct: 61 },
-  { id: 'r18', provider: 'gcp',   cloud_account_id: 'acct-201', service: 'gce', resource_type: 'e2-small',       region: 'europe-west1',   count: 2, term: 1, payment: 'monthly',      savings: 10,   upfront_cost: 0,    monthly_cost: 80,  on_demand_monthly: 95,  effective_savings_pct: 11 },
-  { id: 'r19', provider: 'gcp',   cloud_account_id: 'acct-201', service: 'gce', resource_type: 'c2-standard-4',  region: 'europe-west1',   count: 1, term: 3, payment: 'no-upfront',   savings: 150,  upfront_cost: 0,    monthly_cost: 220, on_demand_monthly: 380, effective_savings_pct: 42 },
+  { id: 'r12', provider: 'azure', cloud_account_id: 'acct-100', service: 'compute', resource_type: 'Standard_D2_v3', region: 'eastus',         count: 3, term: 1, payment: 'all-upfront',  savings: 100,  upfront_cost: 1500, monthly_cost: 200, on_demand_monthly: 320, effective_savings_pct: 31 },
+  { id: 'r13', provider: 'azure', cloud_account_id: 'acct-100', service: 'compute', resource_type: 'Standard_D4_v3', region: 'eastus',         count: 1, term: 3, payment: 'all-upfront',  savings: 150,  upfront_cost: 3000, monthly_cost: 0,   on_demand_monthly: 280, effective_savings_pct: 53 },
+  { id: 'r14', provider: 'azure', cloud_account_id: 'acct-101', service: 'compute', resource_type: 'Standard_F2_v2', region: 'westeurope',     count: 2, term: 1, payment: 'no-upfront',   savings: 50,   upfront_cost: 0,    monthly_cost: 140, on_demand_monthly: 190, effective_savings_pct: 26 },
+  { id: 'r15', provider: 'azure', cloud_account_id: 'acct-100', service: 'compute', resource_type: 'Standard_E4_v3', region: 'eastus',         count: 1, term: 3, payment: 'partial-upfront', savings: 250, upfront_cost: 4200, monthly_cost: 120, on_demand_monthly: 470, effective_savings_pct: 53 },
+  { id: 'r16', provider: 'gcp',   cloud_account_id: 'acct-200', service: 'compute', resource_type: 'n2-standard-2',  region: 'us-central1',    count: 4, term: 1, payment: 'monthly',      savings: 100,  upfront_cost: 0,    monthly_cost: 240, on_demand_monthly: 340, effective_savings_pct: 29 },
+  { id: 'r17', provider: 'gcp',   cloud_account_id: 'acct-200', service: 'compute', resource_type: 'n2-standard-4',  region: 'us-central1',    count: 1, term: 3, payment: 'all-upfront',  savings: 250,  upfront_cost: 5400, monthly_cost: 0,   on_demand_monthly: 410, effective_savings_pct: 61 },
+  { id: 'r18', provider: 'gcp',   cloud_account_id: 'acct-201', service: 'compute', resource_type: 'e2-small',       region: 'europe-west1',   count: 2, term: 1, payment: 'monthly',      savings: 10,   upfront_cost: 0,    monthly_cost: 80,  on_demand_monthly: 95,  effective_savings_pct: 11 },
+  { id: 'r19', provider: 'gcp',   cloud_account_id: 'acct-201', service: 'compute', resource_type: 'c2-standard-4',  region: 'europe-west1',   count: 1, term: 3, payment: 'no-upfront',   savings: 150,  upfront_cost: 0,    monthly_cost: 220, on_demand_monthly: 380, effective_savings_pct: 42 },
 ];
 
 export const ACCOUNTS = [

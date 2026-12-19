@@ -3,6 +3,7 @@ import { loadDashboard } from '../dashboard';
 import { clearPurchaseModalRecommendations, clearFanOutBuckets, getFanOutBuckets, fanOutBucketAccountLabel, type FanOutBucket } from '../recommendations';
 import { closePurchaseModal } from '../plans';
 import { showToast } from '../toast';
+import { fanOutBucketServiceLabel } from '../recsflow/fanOutState';
 import { formatPaymentAdjustmentNotice } from '../commitmentOptions';
 import { openArcheraOfferModal } from '../archera';
 import {
@@ -30,7 +31,7 @@ import { withoutNetSavings } from '../recsflow/headline';
  */
 function fanOutBucketLabel(b: FanOutBucket): string {
   const provider = (b.provider || '').toString().toUpperCase();
-  const service = b.service || 'commitment';
+  const service = b.service ? fanOutBucketServiceLabel(b) : 'commitment';
   const cap = Number.isFinite(b.capacityPercent) ? `@${b.capacityPercent}%` : '';
   return [provider, fanOutBucketAccountLabel(b), `${service}${cap}`].filter(Boolean).join(' / ');
 }

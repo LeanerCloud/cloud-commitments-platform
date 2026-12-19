@@ -59,13 +59,13 @@ describe('Issue #1904: fan-out modal skips incompatible buckets', () => {
     expect(document.querySelectorAll('.fanout-bucket')).toHaveLength(2);
 
     const ec2Section = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('ec2'))!;
+      .find((section) => section.textContent?.includes('EC2'))!;
     const paymentSelect = ec2Section.querySelector<HTMLSelectElement>('.fanout-bucket-payment')!;
     paymentSelect.value = 'partial-upfront';
     paymentSelect.dispatchEvent(new Event('change'));
 
     const liveEc2Section = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('ec2'))!;
+      .find((section) => section.textContent?.includes('EC2'))!;
     expect(liveEc2Section.querySelector('.fanout-bucket-totals')!.textContent).toContain('$2,000');
     (document.getElementById('execute-purchase-btn') as HTMLButtonElement).click();
     await flush();
@@ -108,7 +108,7 @@ describe('Issue #1904: fan-out modal skips incompatible buckets', () => {
     (document.getElementById('bulk-purchase-btn') as HTMLButtonElement).click();
     await flush();
     const ec2Section = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('ec2'))!;
+      .find((section) => section.textContent?.includes('EC2'))!;
     const paymentSelect = ec2Section.querySelector<HTMLSelectElement>('.fanout-bucket-payment')!;
     paymentSelect.value = 'partial-upfront';
     paymentSelect.dispatchEvent(new Event('change'));
@@ -164,7 +164,7 @@ describe('Issue #1904: fan-out modal skips incompatible buckets', () => {
     await flush();
 
     const ec2Section = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('ec2'))!;
+      .find((section) => section.textContent?.includes('EC2'))!;
     expect(ec2Section.querySelector<HTMLSelectElement>('.fanout-bucket-payment')!.disabled).toBe(false);
     expect(ec2Section.querySelector('.fanout-bucket-totals')!.textContent).toContain('$2,000');
     expect(getFanOutBuckets()!.find((bucket) => bucket.service === 'ec2')!.recs[0]).toMatchObject({
@@ -213,7 +213,7 @@ describe('Issue #1904: fan-out modal skips incompatible buckets', () => {
     await flush();
 
     const ec2Section = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('ec2'))!;
+      .find((section) => section.textContent?.includes('EC2'))!;
     expect(ec2Section.querySelector('.fanout-bucket-totals')!.textContent).toContain('$1,000');
     expect(getFanOutBuckets()!.find((bucket) => bucket.service === 'ec2')!.recs[0]).toMatchObject({
       id: 'ec2-1-partial', payment: 'partial-upfront', upfront_cost: 1000, monthly_cost: 50,
@@ -296,7 +296,7 @@ describe('Issue #1904: fan-out modal skips incompatible buckets', () => {
     await flush();
 
     const rdsSection = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('rds'))!;
+      .find((section) => section.textContent?.includes('RDS'))!;
     expect(rdsSection.querySelector('.fanout-bucket-totals')!.textContent).toContain('$6,000');
     expect(getFanOutBuckets()!.find((bucket) => bucket.service === 'rds')!.recs[0]).toMatchObject({
       id: 'rds-3-all', payment: 'all-upfront', upfront_cost: 6000, monthly_cost: 0,
@@ -335,7 +335,7 @@ describe('Issue #1904: fan-out modal skips incompatible buckets', () => {
     expect(document.querySelectorAll('.fanout-bucket')).toHaveLength(2);
 
     const ec2Section = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('ec2'))!;
+      .find((section) => section.textContent?.includes('EC2'))!;
     const paymentSelect = ec2Section.querySelector<HTMLSelectElement>('.fanout-bucket-payment')!;
     paymentSelect.value = 'partial-upfront';
     paymentSelect.dispatchEvent(new Event('change'));
@@ -377,7 +377,7 @@ describe('Issue #1904: fan-out modal skips incompatible buckets', () => {
     await flush();
 
     const rdsSection = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('rds'))!;
+      .find((section) => section.textContent?.includes('RDS'))!;
     const select = rdsSection.querySelector<HTMLSelectElement>('.fanout-bucket-payment')!;
     expect(select.disabled).toBe(true);
     expect(Array.from(select.options)).toHaveLength(1);
@@ -415,7 +415,7 @@ describe('Issue #1904: fan-out modal skips incompatible buckets', () => {
     await flush();
 
     const rdsSection = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('rds'))!;
+      .find((section) => section.textContent?.includes('RDS'))!;
     const select = rdsSection.querySelector<HTMLSelectElement>('.fanout-bucket-payment')!;
     expect(select.disabled).toBe(false);
     expect(Array.from(select.options).map((option) => option.value)).toEqual(['all-upfront']);
@@ -457,7 +457,7 @@ describe('Issue #1904: fan-out modal skips incompatible buckets', () => {
     await flush();
 
     const rdsSection = Array.from(document.querySelectorAll<HTMLElement>('.fanout-bucket'))
-      .find((section) => section.textContent?.includes('rds'))!;
+      .find((section) => section.textContent?.includes('RDS'))!;
     const paymentSelect = rdsSection.querySelector<HTMLSelectElement>('.fanout-bucket-payment')!;
     const totalsBefore = rdsSection.querySelector('.fanout-bucket-totals')!.textContent;
     expect(paymentSelect.value).toBe('all-upfront');
