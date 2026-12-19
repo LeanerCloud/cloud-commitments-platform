@@ -44,6 +44,10 @@ function generatePlanName(rampSchedule: string, customStepPercent?: number, cust
   }
 }
 
+// The name the form last wrote itself. The field only follows the ramp and service while it is
+// empty or still shows that text, so a typed or restored name is never overwritten.
+let autoPlanName = '';
+
 /**
  * Update plan name field based on current ramp schedule selection
  */
@@ -65,8 +69,9 @@ export function updatePlanNameFromSchedule(): void {
     customIntervalDays = parseInt((document.getElementById('ramp-interval-days') as HTMLInputElement)?.value || '7', 10);
   }
 
-  if (planNameInput) {
-    planNameInput.value = generatePlanName(rampSchedule, customStepPercent, customIntervalDays);
+  if (planNameInput && (planNameInput.value === '' || planNameInput.value === autoPlanName)) {
+    autoPlanName = generatePlanName(rampSchedule, customStepPercent, customIntervalDays);
+    planNameInput.value = autoPlanName;
   }
 }
 
