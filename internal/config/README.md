@@ -220,7 +220,8 @@ constant `DefaultExecutionTTLDays` (`constants.go`, 30 days), which
 cleanup run. That sweep deletes completed executions by `scheduled_date`
 and canceled ones by `updated_at` once they are older than the horizon,
 plus rows whose own `expires_at` lapsed that long ago (except statuses
-the health score counts). It never deletes failed executions. The plan health score's lookback window
+the health score counts). It never deletes failed executions, nor an
+execution that a fired ladder tranche still references. The plan health score's lookback window
 (`planHealthLookbackDays` in `internal/api/plan_health.go`) is the same
 constant, so changing one changes both.
 

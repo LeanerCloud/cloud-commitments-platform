@@ -98,6 +98,16 @@ import (
 // failed row now keeps answering "already retried" for as long as it exists.
 // Fail-closed by design.
 //
+// A row that a fired ladder tranche names in execution_id is never deleted, in
+// any branch. ladder_tranches.execution_id is ON DELETE SET NULL (migration
+// 000081), and a fired tranche with a NULL execution_id is stranded: resolve
+// and the reconciler both read that column to find the execution to settle
+// from, so they treat it as not fired and it never leaves 'fired'. Only the
+// 'fired' status needs the row: scheduled tranches have no execution yet, and
+// completed, failed and canceled tranches are settled and read it only for
+// display and the 24h in-flight ceiling, which is far inside retention.
+// Tranches already stranded are not repaired here.
+//
 // The branches are OR'd: a row that qualifies under ANY is deleted,
 // regardless of the other columns. An earlier revision of this function
 // incorrectly AND'd the `scheduled_date` gate with both branches, which
@@ -140,6 +150,11 @@ func (s *PostgresStore) CleanupOldExecutions(ctx context.Context, retentionDays 
 		        SELECT 1 FROM purchase_executions AS pred
 		        WHERE pred.retry_execution_id = pe.execution_id
 		          AND pred.status = 'failed'
+		      )
+		  AND NOT EXISTS (
+		        SELECT 1 FROM ladder_tranches AS lt
+		        WHERE lt.execution_id = pe.execution_id
+		          AND lt.status = 'fired'
 		      )
 	`
 
