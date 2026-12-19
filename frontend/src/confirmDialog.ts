@@ -20,6 +20,16 @@ import { createIcon } from './icons';
 
 let dialogSeq = 0;
 
+// Open confirms, so browser Back can cancel them before the page changes beneath.
+const openConfirms = new Set<() => void>();
+
+/** Cancel every open confirm (each resolves false); true if any was open. */
+export function dismissOpenConfirms(): boolean {
+  const open = [...openConfirms];
+  open.forEach(cancel => cancel());
+  return open.length > 0;
+}
+
 export interface ConfirmDialogOptions {
   title: string;
   body: string | HTMLElement;
@@ -174,6 +184,7 @@ export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
     const settle = (value: boolean): void => {
       if (settled) return;
       settled = true;
+      openConfirms.delete(cancel);
       document.removeEventListener('keydown', onKey, true);
       backdrop.remove();
       if (previousActive && typeof previousActive.focus === 'function') {
@@ -181,6 +192,9 @@ export function confirmDialog(opts: ConfirmDialogOptions): Promise<boolean> {
       }
       resolve(value);
     };
+
+    const cancel = (): void => settle(false);
+    openConfirms.add(cancel);
 
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {

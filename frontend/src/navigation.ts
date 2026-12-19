@@ -20,10 +20,10 @@ import {
   DEFAULT_INVENTORY_SUB_SECTION,
 } from './inventory';
 import { isAdmin } from './auth';
-import { confirmDialog } from './confirmDialog';
 import { canAccess } from './permissions';
 import { syncTabStops } from './lib/tablist';
 import { closeOpenModals } from './modal';
+import { confirmDialog, dismissOpenConfirms } from './confirmDialog';
 
 interface TabMeta {
   title: string;
@@ -416,6 +416,8 @@ export function initRouter(): void {
     const newId = (e.state as { id?: number } | null)?.id ?? 0;
     const delta = newId - historyId;
 
+    // A confirm cancels first: it must not outlive the page it was asked on.
+    dismissOpenConfirms();
     // An open dialog closes through its own cleanup first; one that must be
     // acknowledged keeps the user here, so undo the history step.
     if (!closeOpenModals()) {

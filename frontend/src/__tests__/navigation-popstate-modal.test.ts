@@ -5,6 +5,7 @@
 import { setPathname } from './navigation-harness';
 import { switchTab, initRouter } from '../navigation';
 import { openModal, closeModal } from '../modal';
+import { confirmDialog } from '../confirmDialog';
 
 const TABS = ['home', 'opportunities', 'plans', 'purchases', 'inventory', 'admin'];
 let onClose: jest.Mock;
@@ -78,5 +79,41 @@ describe('popstate with an open dialog', () => {
     delete upper.dataset['requireAck'];
     closeModal(upper);
     closeModal(lower);
+  });
+});
+
+describe('popstate with a confirm open over a dialog', () => {
+  it('settles the confirm as cancelled, removes it and leaves the action unrun', async () => {
+    const modal = buildModal('plan-modal');
+    const opener = modal.querySelector('button')!;
+    openModal(modal, { onClose });
+    opener.focus();
+    const action = jest.fn();
+    void confirmDialog({ title: 'Disable?', body: 'b' }).then(ok => { if (ok) action(); });
+
+    goBackTo('/home');
+    await Promise.resolve();
+
+    expect(document.querySelector('.modal-confirm-backdrop')).toBeNull();
+    expect(modal.classList.contains('hidden')).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(action).not.toHaveBeenCalled();
+    expect(document.getElementById('home-tab')!.classList.contains('active')).toBe(true);
+  });
+
+  it('resolves the confirm false', async () => {
+    const result = confirmDialog({ title: 't', body: 'b' });
+    goBackTo('/home');
+    await expect(result).resolves.toBe(false);
+  });
+
+  it('restores focus to the element focused before the confirm opened', () => {
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+    void confirmDialog({ title: 't', body: 'b' });
+    expect(document.activeElement).not.toBe(trigger);
+    goBackTo('/home');
+    expect(document.activeElement).toBe(trigger);
   });
 });
