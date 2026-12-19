@@ -169,11 +169,14 @@ tr.override-disabled {
     display: none;
 }
 
-/* Land a jumped-to section below the sticky topbar and link row. */
-#purchasing-panel .settings-category,
-#ri-exchange-automation-settings,
-#commitment-laddering-settings {
-    scroll-margin-top: calc(var(--cudly-topbar-h) + 4rem);
+/* Whatever is scrolled into view while the policies panel is open (section links, deep links,
+ * focus) lands below the sticky topbar and, above 768px, the sticky link row, whose measured height (purchasing-nav.ts) overrides this one-row default. */
+:root {
+    --purchasing-nav-h: 3rem;
+}
+
+html:has(#purchasing-panel:not(.hidden)) {
+    scroll-padding-top: calc(var(--cudly-topbar-h) + var(--purchasing-nav-h) + var(--cudly-sp-3));
 }
 
 /* Per-provider service grids are collapsed by default (issue #190). */
@@ -186,6 +189,10 @@ tr.override-disabled {
 }
 
 @media (max-width: 768px) {
+    html:has(#purchasing-panel:not(.hidden)) {
+        scroll-padding-top: calc(var(--cudly-topbar-h) + var(--cudly-sp-3));
+    }
+
     /* One scrollable row on phones instead of a sticky multi-row block. */
     .section-jump-nav {
         position: static;

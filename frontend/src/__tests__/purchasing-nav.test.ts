@@ -7,6 +7,7 @@ import path from 'path';
 
 import {
   initPurchasingNav,
+  jumpToSection,
   refreshPurchasingNav,
   isSectionAvailable,
   jumpToHashSection,
@@ -181,4 +182,47 @@ describe('index.html purchasing panel (issue #190)', () => {
       expect(details!.querySelector('.service-defaults-grid select')).not.toBeNull();
     },
   );
+});
+
+describe('link row height for scroll-padding', () => {
+  const callbacks: Array<() => void> = [];
+  const OriginalResizeObserver = globalThis.ResizeObserver;
+  beforeEach(() => {
+    callbacks.length = 0;
+    globalThis.ResizeObserver = class { constructor(cb: () => void) { callbacks.push(cb); } observe(): void {} disconnect(): void {} unobserve(): void {} } as unknown as typeof ResizeObserver;
+    document.documentElement.style.removeProperty('--purchasing-nav-h');
+    resetPurchasingNavForTests();
+    buildPanel();
+  });
+  afterEach(() => { globalThis.ResizeObserver = OriginalResizeObserver; resetPurchasingNavForTests(); });
+
+  const setHeight = (px: number): void => { Object.defineProperty(document.getElementById('purchasing-section-nav'), 'offsetHeight', { configurable: true, value: px }); };
+  const section = (): HTMLElement => document.getElementById('aws-settings')!;
+  const value = (): string => document.documentElement.style.getPropertyValue('--purchasing-nav-h');
+
+  test('publishes the measured height and follows a wrap', () => {
+    setHeight(86);
+    initPurchasingNav();
+    expect(value()).toBe('86px');
+    setHeight(47);
+    callbacks.forEach((cb) => cb());
+    expect(value()).toBe('47px');
+  });
+
+  test('keeps the last height while the panel is hidden', () => {
+    setHeight(86);
+    initPurchasingNav();
+    setHeight(0);
+    callbacks.forEach((cb) => cb());
+    expect(value()).toBe('86px');
+  });
+
+  test('a jump measures first, so a panel shown a moment ago is not scrolled with a stale height', () => {
+    initPurchasingNav();
+    expect(value()).toBe('');
+    setHeight(86);
+    section().scrollIntoView = jest.fn();
+    jumpToSection(section());
+    expect(value()).toBe('86px');
+  });
 });

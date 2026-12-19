@@ -20,6 +20,13 @@ const NAV_ID = 'purchasing-section-nav';
 const PANEL_ID = 'purchasing-panel';
 
 let observer: MutationObserver | null = null;
+let resizeObserver: ResizeObserver | null = null;
+
+// The link row wraps to two rows between 769px and about 1060px; the stylesheet's scroll-padding
+// needs its real height. Skipped while the panel is hidden (height 0) so the last measure stays.
+function syncNavHeight(nav: HTMLElement): void {
+  if (nav.offsetHeight > 0) document.documentElement.style.setProperty('--purchasing-nav-h', `${nav.offsetHeight}px`);
+}
 
 /** The section a nav link points at, or null for a malformed/missing target. */
 function targetOf(link: HTMLAnchorElement): HTMLElement | null {
@@ -47,6 +54,8 @@ export function refreshPurchasingNav(): void {
 
 /** Scroll to a section, opening any collapsed service grid inside it first. */
 export function jumpToSection(section: HTMLElement): void {
+  const nav = document.getElementById(NAV_ID);
+  if (nav) syncNavHeight(nav);
   section.querySelectorAll('details.service-defaults-details:not([open])').forEach((d) => {
     (d as HTMLDetailsElement).open = true;
   });
@@ -100,6 +109,12 @@ export function initPurchasingNav(): void {
     nav.dataset['wired'] = '1';
   }
 
+  if (!resizeObserver && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => syncNavHeight(nav));
+    resizeObserver.observe(nav);
+  }
+  syncNavHeight(nav);
+
   const panel = document.getElementById(PANEL_ID);
   if (panel && !observer && typeof MutationObserver !== 'undefined') {
     observer = new MutationObserver(() => refreshPurchasingNav());
@@ -112,4 +127,6 @@ export function initPurchasingNav(): void {
 export function resetPurchasingNavForTests(): void {
   observer?.disconnect();
   observer = null;
+  resizeObserver?.disconnect();
+  resizeObserver = null;
 }
