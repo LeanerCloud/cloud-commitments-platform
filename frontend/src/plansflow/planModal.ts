@@ -6,7 +6,8 @@ import { mountPlanEditorPanel } from '../plan-editor-panel';
 import { renderPlanFiltersNotice } from '../plan-filters-notice';
 import * as state from '../state';
 import { canAccess } from '../permissions';
-import { clearPlanDraft } from '../lib/plan-form-draft';
+import { clearPlanDraft, readPlanForm } from '../lib/plan-form-draft';
+import { confirmDialog } from '../confirmDialog';
 import { plansState } from './plansState';
 import { setupPlanAccountsSection, prefillAccountChips } from './planAccounts';
 import { updatePlanNameFromSchedule, wirePlanRangeInputs } from './planRanges';
@@ -65,7 +66,45 @@ export function openPlanForm(modal: HTMLElement, restartsFromToday = false): voi
     try { disposePanel?.(); }
     finally { form?.removeEventListener('invalid', revealInvalid, true); }
   };
-  openModal(modal, { initialFocus: '#plan-name', onClose: resetPlanModalState });
+  openModal(modal, { initialFocus: '#plan-name', onClose: resetPlanModalState, closeGuard: holdDirtyPlanClose });
+  openSnapshot = planFormSnapshot();
+  // Account chips load after open: they are the form's starting state, not an edit.
+  const epoch = plansState.planModalEpoch;
+  void plansState.planAccountsLoad.then(() => {
+    if (plansState.planModalEpoch === epoch) openSnapshot = planFormSnapshot();
+  }, () => undefined);
+}
+
+let openSnapshot = '';
+let discardPromptOpen = false;
+
+function planFormSnapshot(): string {
+  const form = document.getElementById('plan-form') as HTMLFormElement | null;
+  return form ? JSON.stringify({ ...readPlanForm(form), accounts: plansState.planSelectedAccounts.map(a => a.id) }) : '';
+}
+
+// True while the close is held: the form has unsaved changes and the user is being asked.
+function holdDirtyPlanClose(prompt: boolean): boolean {
+  if (planFormSnapshot() === openSnapshot) return false;
+  if (prompt && !discardPromptOpen) {
+    discardPromptOpen = true;
+    void confirmDialog({
+      title: 'Discard your changes to this ladder?',
+      body: 'Your edits to this ladder have not been saved.',
+      confirmLabel: 'Discard changes',
+      cancelLabel: 'Keep editing',
+      destructive: true,
+    }).then(discard => {
+      discardPromptOpen = false;
+      if (discard) closePlanModal();
+    });
+  }
+  return true;
+}
+
+/** Cancel, the header X, Escape and Back all end here: close now, or ask first when the form has unsaved changes. */
+export function requestClosePlanModal(): void {
+  if (!holdDirtyPlanClose(true)) closePlanModal();
 }
 
 let planModalResetRan = false;

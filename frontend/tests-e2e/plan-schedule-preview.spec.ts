@@ -1,7 +1,14 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 test.use({ hasTouch: true });
 import { mockApi, seedAuth } from './fixtures/recs';
+
+// Cancel closes a clean form at once and asks first about a dirty one; either way the dialog ends closed.
+async function cancelPlan(page: Page): Promise<void> {
+  await page.locator('#close-plan-modal-btn').click();
+  const discard = page.getByRole('button', { name: 'Discard changes' });
+  if (await discard.isVisible()) await discard.click();
+}
 
 for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900], [390, 900], [320, 900]] as const) test.describe(`viewport ${width}x${height}`, () => {
   test.use({ isMobile: width <= 390 });
@@ -96,7 +103,7 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
         await page.keyboard.press('Shift+Tab'); await expect(panel.locator('.schedule-preview-scroll')).toBeFocused();
         await page.keyboard.press('Shift+Tab'); await expect(summary).toBeFocused();
         await summary.click(); await expect(advanced).toHaveAttribute('open', '');
-        await parent.locator('#close-plan-modal-btn').click(); await expect(parent).toBeHidden();
+        await cancelPlan(page); await expect(parent).toBeHidden();
         await page.locator('#new-plan-btn').click(); await parent.locator('#plan-name').fill('Capacity ladder');
         await expect(advanced).not.toHaveAttribute('open', '');
         await parent.locator('label.ramp-option').filter({ hasText: 'Weekly 25%' }).click();
@@ -132,7 +139,7 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
       expect(cancel.x).toBeGreaterThanOrEqual(0); expect(cancel.x + cancel.width).toBeLessThanOrEqual(width);
       const footerBox = (await parent.locator('.modal-buttons').boundingBox())!;
       expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-      await page.locator('#close-plan-modal-btn').click();
+      await cancelPlan(page);
     }
     plan.ramp_schedule = { type: 'weekly', current_step: 0, total_steps: 5, step_interval_days: 7, percent_per_step: 20 };
     await page.reload();
@@ -141,7 +148,7 @@ for (const [width, height] of [[1440, 900], [1280, 900], [1280, 768], [1024, 900
     await expect(page.locator('#ramp-step-percent')).toHaveValue('20');
     await expect(page.locator('#ramp-interval-days')).toHaveValue('7');
     await expect(page.locator('#plan-editor-panel [data-preview-step]')).toHaveCount(5);
-    await page.locator('#close-plan-modal-btn').click();
+    await cancelPlan(page);
     await page.locator('#new-plan-btn').click();
     const dense = page.locator('#plan-editor-panel'), scroll = dense.locator('.schedule-preview-scroll');
     await page.locator('#plan-modal label.ramp-option').filter({ hasText: 'Custom' }).click();

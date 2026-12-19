@@ -1,4 +1,4 @@
-import { closePlanModal, openNewPlanModal, closePurchaseModal } from '../plans';
+import { requestClosePlanModal, openNewPlanModal, closePurchaseModal } from '../plans';
 import { resetSettings } from '../settings';
 import { loadHistory } from '../history';
 import { saveAutomationSettings } from '../riexchange';
@@ -31,7 +31,7 @@ export function setupButtonHandlers(): void {
 
   const closePlanBtn = document.getElementById('close-plan-modal-btn');
   if (closePlanBtn) {
-    closePlanBtn.addEventListener('click', () => closePlanModal());
+    closePlanBtn.addEventListener('click', () => requestClosePlanModal());
   }
 
   // Purchase modal buttons

@@ -417,10 +417,11 @@ export function initRouter(): void {
     const delta = newId - historyId;
 
     // A confirm cancels first: it must not outlive the page it was asked on.
-    dismissOpenConfirms();
+    // delta 0 is the echo of our own history.go(): no navigation, so nothing to ask again.
+    if (delta !== 0) dismissOpenConfirms();
     // An open dialog closes through its own cleanup first; one that must be
-    // acknowledged keeps the user here, so undo the history step.
-    if (!closeOpenModals()) {
+    // acknowledged or confirmed keeps the user here, so undo the history step.
+    if (!closeOpenModals(delta !== 0)) {
       if (delta !== 0) window.history.go(-delta);
       return;
     }

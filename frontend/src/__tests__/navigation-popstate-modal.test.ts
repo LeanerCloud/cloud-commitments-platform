@@ -20,9 +20,11 @@ function buildModal(id: string): HTMLElement {
   return modal;
 }
 
-function goBackTo(pathname: string): void {
+// Each call carries a fresh history id, as a real Back to another entry does.
+let entryId = 0;
+function goBackTo(pathname: string, id = 0): void {
   setPathname(pathname);
-  window.dispatchEvent(new PopStateEvent('popstate', { state: { id: 0 } }));
+  window.dispatchEvent(new PopStateEvent('popstate', { state: { id } }));
 }
 
 beforeAll(() => initRouter());
@@ -91,7 +93,7 @@ describe('popstate with a confirm open over a dialog', () => {
     const action = jest.fn();
     void confirmDialog({ title: 'Disable?', body: 'b' }).then(ok => { if (ok) action(); });
 
-    goBackTo('/home');
+    goBackTo('/home', ++entryId);
     await Promise.resolve();
 
     expect(document.querySelector('.modal-confirm-backdrop')).toBeNull();
@@ -103,7 +105,7 @@ describe('popstate with a confirm open over a dialog', () => {
 
   it('resolves the confirm false', async () => {
     const result = confirmDialog({ title: 't', body: 'b' });
-    goBackTo('/home');
+    goBackTo('/home', ++entryId);
     await expect(result).resolves.toBe(false);
   });
 
@@ -113,7 +115,7 @@ describe('popstate with a confirm open over a dialog', () => {
     trigger.focus();
     void confirmDialog({ title: 't', body: 'b' });
     expect(document.activeElement).not.toBe(trigger);
-    goBackTo('/home');
+    goBackTo('/home', ++entryId);
     expect(document.activeElement).toBe(trigger);
   });
 });

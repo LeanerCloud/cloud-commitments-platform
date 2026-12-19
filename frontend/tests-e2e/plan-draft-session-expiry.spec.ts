@@ -63,5 +63,6 @@ test('ladder draft returns after the session expires mid-edit and the user signs
   await expect(page.locator('#plan-notify-days')).toHaveValue('9');
 
   await page.locator('#close-plan-modal-btn').click();
+  await page.getByRole('button', { name: 'Discard changes' }).click(); // the restored draft is unsaved work
   expect(await page.evaluate(() => sessionStorage.getItem('cudly:plan-form-draft'))).toBeNull();
 });
