@@ -70,6 +70,14 @@ const SECTION_MAP: Record<string, string[]> = {
 let currentTab: string | undefined;
 let currentSettingsSubTab: string | undefined;
 let historyId = 0;
+// Set when we undo a held history step: the popstate that undo fires is an echo, not a navigation.
+let undoingTo: number | null = null;
+
+function undoHistoryStep(delta: number): void {
+  if (delta === 0) return;
+  undoingTo = historyId;
+  window.history.go(-delta);
+}
 
 interface SwitchTabOptions {
   push?: boolean;
@@ -411,18 +419,22 @@ export function applyTabFromPath(): string {
  * Must be called once during init() before any switchTab call.
  */
 export function initRouter(): void {
+  // Entries from before a reload keep their ids, so the counter resumes from the current one.
+  historyId = (window.history.state as { id?: number } | null)?.id ?? 0;
   window.addEventListener('popstate', (e: PopStateEvent) => {
-    const target = applyTabFromPath();
     const newId = (e.state as { id?: number } | null)?.id ?? 0;
+    const echo = undoingTo === newId;
+    undoingTo = null;
+    if (echo) return;
+    const target = applyTabFromPath();
     const delta = newId - historyId;
 
     // A confirm cancels first: it must not outlive the page it was asked on.
-    // delta 0 is the echo of our own history.go(): no navigation, so nothing to ask again.
-    if (delta !== 0) dismissOpenConfirms();
+    dismissOpenConfirms();
     // An open dialog closes through its own cleanup first; one that must be
     // acknowledged or confirmed keeps the user here, so undo the history step.
-    if (!closeOpenModals(delta !== 0)) {
-      if (delta !== 0) window.history.go(-delta);
+    if (!closeOpenModals()) {
+      undoHistoryStep(delta);
       return;
     }
 
@@ -435,8 +447,8 @@ export function initRouter(): void {
         if (leave) {
           historyId = newId;
           switchTab(target, { push: false, skipDirtyGuard: true, focusContent: true });
-        } else if (delta !== 0) {
-          window.history.go(-delta);
+        } else {
+          undoHistoryStep(delta);
         }
       });
       return;

@@ -1,16 +1,18 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
+import { ACCOUNTS, mockApi, seedAuth, mockPlanPreviewEmpty } from './fixtures/recs';
 
-const PLAN = { id: 'p1', name: 'Saved ladder', enabled: true, auto_purchase: false, notification_days_before: 3, services: {},
-  ramp_schedule: { type: 'weekly', current_step: 1, total_steps: 4, step_interval_days: 7, percent_per_step: 25 } };
+const PLAN = { id: 'p1', name: 'Saved ladder', enabled: true, auto_purchase: false, notification_days_before: 3,
+  services: { 'aws:ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
+  ramp_schedule: { type: 'weekly', current_step: 0, total_steps: 4, step_interval_days: 7, percent_per_step: 25 } };
 
 async function openPlans(page: Page): Promise<void> {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.fallback() : route.abort());
   await seedAuth(page);
   await mockApi(page);
-  await page.route('**/api/plans**', route => route.fulfill({
-    json: new URL(route.request().url()).pathname.endsWith('/accounts') ? [] : { plans: [PLAN] },
-  }));
+  await page.route('**/api/plans**', route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path.endsWith('/accounts') ? [] : path.endsWith('/p1') ? PLAN : { plans: [PLAN] } });
+  });
   await page.route('**/api/purchases/planned', route => route.fulfill({ json: { purchases: [] } }));
   await mockPlanPreviewEmpty(page);
   await page.goto('/');
@@ -68,6 +70,7 @@ test('Back on a dirty form keeps the page and URL, and asks once', async ({ page
   await openDirty(page);
   await page.goBack();
   await expect(prompt(page)).toBeVisible();
+  await page.waitForTimeout(300); // the undo of the held step lands after the prompt shows
   await expect(page).toHaveURL(/\/plans$/);
   await page.getByRole('button', { name: 'Keep editing' }).click();
   await expect(page.locator('#plan-name')).toHaveValue('Unsaved edit');
@@ -95,4 +98,30 @@ test('Back with a confirm open cancels it and the action does not run', async ({
   await expect(page.locator('.modal-confirm')).toHaveCount(0);
   await expect(page).not.toHaveURL(/\/plans$/);
   expect(deletes).toBe(0);
+});
+
+test('Back on a dirty form after a reload still keeps the page', async ({ page }) => {
+  await openPlans(page);
+  await page.reload();
+  await page.locator('#new-plan-btn').click();
+  await page.locator('#plan-name').fill('Unsaved edit');
+  await page.goBack();
+  await expect(prompt(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/plans$/);
+  await expect(prompt(page)).toBeVisible();
+  await expect(page.locator('#plans-tab')).toHaveClass(/active/);
+});
+
+test('an Edit whose account chips load after open closes without a prompt', async ({ page }) => {
+  await openPlans(page);
+  await page.route('**/api/plans/p1/accounts', async route => {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await route.fulfill({ json: [ACCOUNTS[0]] });
+  });
+  await page.locator('[data-action="edit-plan"][data-id="p1"]').click();
+  await expect(page.locator('#plan-accounts-selected .account-chip')).toHaveCount(1);
+  await page.locator('#close-plan-modal-btn').click();
+  await expect(page.locator('#plan-modal')).toBeHidden();
+  await expect(page.locator('.modal-confirm')).toHaveCount(0);
 });

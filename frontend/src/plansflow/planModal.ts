@@ -7,7 +7,7 @@ import { renderPlanFiltersNotice } from '../plan-filters-notice';
 import * as state from '../state';
 import { canAccess } from '../permissions';
 import { clearPlanDraft, readPlanForm } from '../lib/plan-form-draft';
-import { confirmDialog } from '../confirmDialog';
+import { confirmDialog, dismissOpenConfirms } from '../confirmDialog';
 import { plansState } from './plansState';
 import { setupPlanAccountsSection, prefillAccountChips } from './planAccounts';
 import { updatePlanNameFromSchedule, wirePlanRangeInputs } from './planRanges';
@@ -84,9 +84,9 @@ function planFormSnapshot(): string {
 }
 
 // True while the close is held: the form has unsaved changes and the user is being asked.
-function holdDirtyPlanClose(prompt: boolean): boolean {
+function holdDirtyPlanClose(): boolean {
   if (planFormSnapshot() === openSnapshot) return false;
-  if (prompt && !discardPromptOpen) {
+  if (!discardPromptOpen) {
     discardPromptOpen = true;
     void confirmDialog({
       title: 'Discard your changes to this ladder?',
@@ -104,7 +104,7 @@ function holdDirtyPlanClose(prompt: boolean): boolean {
 
 /** Cancel, the header X, Escape and Back all end here: close now, or ask first when the form has unsaved changes. */
 export function requestClosePlanModal(): void {
-  if (!holdDirtyPlanClose(true)) closePlanModal();
+  if (!holdDirtyPlanClose()) closePlanModal();
 }
 
 let planModalResetRan = false;
@@ -123,6 +123,8 @@ export function closePlanModal(): void {
 
 function resetPlanModalState(): void {
   planModalResetRan = true;
+  // A save that finished while the discard prompt was open must not leave it over a closed dialog.
+  if (discardPromptOpen) dismissOpenConfirms();
   disposePlanEditor?.(); disposePlanEditor = undefined;
   plansState.planAutomationRead += 1;
   plansState.planModalEpoch++;
@@ -258,7 +260,8 @@ export function openCreatePlanModal(snapshot?: readonly api.Recommendation[]): v
   // backend refuses the bound plan, so all of them are pre-selected (#1746).
   const selectedAccountIds = [...new Set(plansState.pendingPlanRecommendations.map((r) => r.cloud_account_id).filter((id): id is string => !!id))];
   if (selectedAccountIds.length > 0) {
-    void prefillAccountChips(selectedAccountIds, plansState.planModalSession);
+    // Part of the load: the prefilled chips are the form's starting state, not an edit.
+    plansState.planAccountsLoad = Promise.all([plansState.planAccountsLoad, prefillAccountChips(selectedAccountIds, plansState.planModalSession)]).then(() => undefined);
   }
 
   const planModal = document.getElementById('plan-modal');

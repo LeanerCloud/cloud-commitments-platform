@@ -15,10 +15,9 @@
  * Escape does not dismiss it; the caller removes the attribute once the user
  * acknowledges; until then closeModal is a no-op.
  *
- * `closeGuard(prompt)` lets a dialog hold Escape and browser Back while it
- * asks the user (unsaved changes): it returns true to hold the close, and
- * opens its own question only when `prompt` is true. closeModal itself is
- * never guarded; the guard's owner calls it once the user agrees.
+ * `closeGuard()` lets a dialog hold Escape and browser Back while it asks
+ * the user (unsaved changes): it returns true to hold the close, after
+ * opening its own question. closeModal itself is never guarded; the guard's owner calls it once the user agrees.
  *
  * The helper toggles the existing `.hidden` CSS class so it slots into the
  * established show/hide convention without touching the stylesheet.
@@ -54,7 +53,7 @@ interface ModalState {
   keydownHandler: (e: KeyboardEvent) => void;
   clickHandler: (e: MouseEvent) => void;
   onClose?: () => void;
-  closeGuard?: (prompt: boolean) => boolean;
+  closeGuard?: () => boolean;
 }
 
 /** Marks a dialog header's close-X; the value is the id of the button it stands in for. */
@@ -127,7 +126,7 @@ function onDocumentEscape(e: KeyboardEvent): void {
     top.dispatchEvent(probe);
     if (probe.defaultPrevented) return;
   }
-  if (openModals.get(top)?.closeGuard?.(true)) return;
+  if (openModals.get(top)?.closeGuard?.()) return;
   closeModal(top);
 }
 
@@ -183,7 +182,7 @@ function resolveInitialFocus(
  */
 export function openModal(
   el: HTMLElement,
-  opts?: { initialFocus?: HTMLElement | string; onClose?: () => void; closeGuard?: (prompt: boolean) => boolean },
+  opts?: { initialFocus?: HTMLElement | string; onClose?: () => void; closeGuard?: () => boolean },
 ): void {
   // Re-opening: tear down the prior trap so we don't stack listeners
   // and so the recorded trigger reflects the latest opener.
@@ -279,13 +278,13 @@ export function closeModal(el: HTMLElement): void {
  * Close every open modal through its own close path, topmost first. Returns
  * false at the first one that refuses (an acknowledgement-required dialog, or
  * one whose closeGuard holds it to ask the user) and stays open; dialogs
- * beneath it are left alone. `prompt` false stops a guard from asking.
+ * beneath it are left alone.
  */
-export function closeOpenModals(prompt = true): boolean {
+export function closeOpenModals(): boolean {
   pruneModalStack();
   while (modalStack.length > 0) {
     const top = modalStack[modalStack.length - 1]!;
-    if (openModals.get(top)?.closeGuard?.(prompt)) return false;
+    if (openModals.get(top)?.closeGuard?.()) return false;
     closeModal(top);
     if (modalStack[modalStack.length - 1] === top) return false;
   }

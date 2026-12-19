@@ -1,11 +1,13 @@
 // Closing a ladder form with unsaved changes asks first; a clean form closes at once.
-import { openNewPlanModal, closePlanModal, requestClosePlanModal, setupPlanHandlers, _resetRampHandlersForTest } from '../plans';
+import * as api from '../api';
+import { editPlan } from '../plansflow/planEdit';
+import { openNewPlanModal, openCreatePlanModal, closePlanModal, requestClosePlanModal, setupPlanHandlers, _resetRampHandlersForTest } from '../plans';
 import { initRouter } from '../navigation';
 import { setPathname } from './navigation-harness';
 import { dismissOpenConfirms } from '../confirmDialog';
 import * as state from '../state';
 
-jest.mock('../api', () => ({ getPlan: jest.fn(), listPlanAccounts: jest.fn().mockResolvedValue([]) }));
+jest.mock('../api', () => ({ getPlan: jest.fn(), listPlanAccounts: jest.fn().mockResolvedValue([]), listAccountsMinimal: jest.fn().mockResolvedValue([]) }));
 jest.mock('../state', () => ({
   getCurrentUser: jest.fn(), getCurrentProvider: jest.fn().mockReturnValue('all'),
   subscribeProvider: jest.fn().mockReturnValue(() => {}), subscribeAccount: jest.fn().mockReturnValue(() => {}),
@@ -194,5 +196,72 @@ describe('discard prompt for a dirty ladder form', () => {
     expect(prompts()).toHaveLength(0);
     expect(modal().classList.contains('hidden')).toBe(true);
     expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('does not count chips that load after open as an edit: Edit and Ladder from selected', async () => {
+    const acct = { id: 'a1', name: 'Prod', external_id: 'x1', provider: 'aws' };
+    (api.listPlanAccounts as jest.Mock).mockImplementation(() => new Promise(r => setTimeout(() => r([acct]), 200)));
+    (api.getPlan as jest.Mock).mockResolvedValue({
+      id: 'p1', name: 'Saved', enabled: true, auto_purchase: false,
+      services: { 'aws:ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
+      ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0 },
+    });
+    closePlanModal();
+    await editPlan('p1');
+    await jest.advanceTimersByTimeAsync(300);
+    expect(el('plan-accounts-selected').children).toHaveLength(1);
+    requestClosePlanModal();
+    expect(prompts()).toHaveLength(0);
+
+    (api.listAccountsMinimal as jest.Mock).mockImplementation(() => new Promise(r => setTimeout(() => r([acct]), 200)));
+    openCreatePlanModal([{ id: 'r1', provider: 'aws', service: 'ec2', cloud_account_id: 'a1' } as never]);
+    await jest.advanceTimersByTimeAsync(300);
+    expect(el('plan-accounts-selected').children).toHaveLength(1);
+    requestClosePlanModal();
+    expect(prompts()).toHaveLength(0);
+    (api.listPlanAccounts as jest.Mock).mockResolvedValue([]);
+    (api.listAccountsMinimal as jest.Mock).mockResolvedValue([]);
+  });
+
+  it('stays dirty when the user edits before the chips arrive', async () => {
+    (api.listPlanAccounts as jest.Mock).mockImplementation(() => new Promise(r => setTimeout(() => r([{ id: 'a1', name: 'Prod', external_id: 'x1', provider: 'aws' }]), 200)));
+    (api.getPlan as jest.Mock).mockResolvedValue({
+      id: 'p1', name: 'Saved', enabled: true, auto_purchase: false,
+      services: { 'aws:ec2': { provider: 'aws', service: 'ec2', enabled: true, term: 1, payment: 'no-upfront', coverage: 80 } },
+      ramp_schedule: { type: 'immediate', percent_per_step: 100, step_interval_days: 0 },
+    });
+    closePlanModal();
+    await editPlan('p1');
+    edit();
+    await jest.advanceTimersByTimeAsync(300);
+    requestClosePlanModal();
+    expect(prompts()).toHaveLength(1);
+    (api.listPlanAccounts as jest.Mock).mockResolvedValue([]);
+  });
+
+  it('removes the prompt when a save finishes while it is open', async () => {
+    edit();
+    await flush();
+    requestClosePlanModal();
+    expect(prompts()).toHaveLength(1);
+    closePlanModal();
+    expect(prompts()).toHaveLength(0);
+  });
+
+  it('treats a real Back to an entry with the same id as navigation, and ignores only our own undo', async () => {
+    closePlanModal();
+    back(9);
+    openNewPlanModal();
+    edit();
+    await flush();
+    back(9); // a Back to an entry carrying the current id is still a Back
+    expect(prompts()).toHaveLength(1);
+    expect(go).not.toHaveBeenCalled();
+    click('Keep editing');
+    await flush();
+    back(14);
+    expect(go).toHaveBeenCalledWith(-5);
+    back(9); // the echo of that undo
+    expect(prompts()).toHaveLength(1);
   });
 });

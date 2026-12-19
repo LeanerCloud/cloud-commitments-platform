@@ -23,11 +23,9 @@ let dialogSeq = 0;
 // Open confirms, so browser Back can cancel them before the page changes beneath.
 const openConfirms = new Set<() => void>();
 
-/** Cancel every open confirm (each resolves false); true if any was open. */
-export function dismissOpenConfirms(): boolean {
-  const open = [...openConfirms];
-  open.forEach(cancel => cancel());
-  return open.length > 0;
+/** Cancel every open confirm; each resolves false. */
+export function dismissOpenConfirms(): void {
+  [...openConfirms].forEach(cancel => cancel());
 }
 
 export interface ConfirmDialogOptions {

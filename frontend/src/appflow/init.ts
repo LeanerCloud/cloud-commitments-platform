@@ -134,7 +134,8 @@ async function initApp(): Promise<void> {
     // lands on it again; closeArcheraPage rewrites the URL when it is dismissed.
     if (!archeraOpen) {
       window.history.replaceState(
-        { tab: target, id: 0 },
+        // Keep this entry's id across a reload: Back/Forward compare ids to tell the direction.
+        { tab: target, id: (window.history.state as { id?: number } | null)?.id ?? 0 },
         '',
         canonicalTabPath(target) + window.location.search + window.location.hash,
       );
