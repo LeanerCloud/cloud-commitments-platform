@@ -19,3 +19,14 @@ describe('service names are consistent across ladder surfaces', () => {
     expect(row).toContain(`<td>${label}</td>`);
   });
 });
+
+// The API sends the lowercase "multiple" for a service or payment that differs between a plan's groups.
+test('a mixed planned step shows a capitalised Multiple for service and payment', () => {
+  const row = renderPlannedPurchaseRow({
+    id: 'x', plan_id: 'p', plan_name: 'Ladder', scheduled_date: '2030-01-01', provider: 'aws', service: 'multiple',
+    payment: 'multiple', term: 1, resource_type: 'Various', region: 'Multiple', count: 2,
+    step_number: 1, total_steps: 2, status: 'pending', has_recommendations: true,
+  } as unknown as PlannedPurchase);
+  expect(row).toContain('<td>Multiple</td>');
+  expect(row).not.toContain('multiple');
+});

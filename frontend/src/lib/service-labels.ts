@@ -25,6 +25,8 @@ const SERVICE_LABELS: Readonly<Record<string, string>> = {
   storage: 'Storage',
   commitments: 'Commitments',
   other: 'Other',
+  // The API's placeholder for a service that differs between a plan's groups.
+  multiple: 'Multiple',
 };
 
 /** Display name for a service slug; `compact` abbreviates "Savings Plans" to "SP". */

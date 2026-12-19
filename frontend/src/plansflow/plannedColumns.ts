@@ -4,6 +4,7 @@ import type { PlannedPurchase } from '../api';
 import { applyColumnFilters as applyColumnFiltersLib } from '../lib/column-filters';
 import { rowMatchesProvider } from '../lib/upcoming-scope';
 import { formatPaymentOption, formatTermShort } from '../lib/table-format';
+import { serviceLabel } from '../lib/service-labels';
 import { openColumnFilterPopover, sortedDistinctValues } from '../lib/column-filter-popover';
 import { plansState } from './plansState';
 import { renderPlannedPurchasesInternal } from './plannedLoad';
@@ -158,6 +159,7 @@ function plansCategoricalDisplayLabel(column: state.PlansColumnId, value: string
   if (column === 'provider') {
     return value.toUpperCase();
   }
+  if (column === 'service') return serviceLabel(value, true);
   return value;
 }
 

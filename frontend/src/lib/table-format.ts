@@ -18,6 +18,8 @@ const PAYMENT_LABELS: Record<string, string> = {
   'no-upfront': 'No Upfront',
   upfront: 'Upfront',
   monthly: 'Monthly',
+  // The API's placeholder for a payment that differs between a plan's groups.
+  multiple: 'Multiple',
 };
 
 /**

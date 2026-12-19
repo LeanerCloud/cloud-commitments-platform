@@ -189,6 +189,20 @@ describe('Planned Purchases column filters (issue #166 follow-up)', () => {
     expect(labels).toEqual(['Jan 2, 2026', 'Jan 10, 2026', 'Jun 2, 2026', 'Dec 1, 2026']);
   });
 
+  test('service options show display names while the filter values stay slugs', async () => {
+    (api.getPlannedPurchases as jest.Mock).mockResolvedValue({ purchases: [
+      { ...seedPurchases[0], id: 's1', service: 'relational-db' },
+      { ...seedPurchases[0], id: 's2', service: 'multiple' },
+    ] });
+    await loadPlans();
+    document.querySelector<HTMLButtonElement>(
+      '#planned-purchases-list th .column-filter-btn[data-column="service"]',
+    )?.click();
+    const items = Array.from(document.querySelectorAll<HTMLElement>('.column-filter-popover .column-filter-item'));
+    expect(items.map((l) => l.textContent?.trim())).toEqual(['Multiple', 'Relational DB']);
+    expect(items.map((l) => l.querySelector('input')?.dataset['value'])).toEqual(['multiple', 'relational-db']);
+  });
+
   // #1851: a bound plan spanning providers is shown as provider "multiple" and lists
   // its real providers; the provider options are those providers, never "multiple".
   test('provider options list a bound ladder\'s providers, not "multiple"', async () => {
