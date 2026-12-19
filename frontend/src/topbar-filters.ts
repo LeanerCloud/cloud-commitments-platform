@@ -20,6 +20,7 @@
 import * as api from './api';
 import * as state from './state';
 import { createChipSelect, type ChipSelectHandle, type ChipSelectOption } from './lib/chip-select';
+import { replaceHistoryUrl } from './utils';
 
 const PROVIDER_OPTIONS: ChipSelectOption[] = [
   { value: '', label: 'All Providers' },
@@ -71,7 +72,7 @@ function writeFiltersToURL(provider: string, accountIDs: readonly string[]): voi
   else params.delete(URL_PARAM_ACCOUNT);
   const qs = params.toString();
   const url = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
-  window.history.replaceState(window.history.state, '', url);
+  replaceHistoryUrl(url);
 }
 
 let providerChip: ChipSelectHandle | null = null;

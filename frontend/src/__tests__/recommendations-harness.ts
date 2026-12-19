@@ -121,6 +121,7 @@ jest.mock('../utils', () => ({
   // displayPrecision's currency-column branches return undefined and the
   // filter exact-match path breaks.
   CURRENCY_DEFAULT_DIGITS: 0,
+  replaceHistoryUrl: jest.requireActual('../utils').replaceHistoryUrl,
 }));
 
 // Issue #803: setup.ts's jest.clearAllMocks() clears recorded calls but keeps

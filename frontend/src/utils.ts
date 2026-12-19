@@ -14,7 +14,15 @@ export function reloadPage(): void {
  * same-origin Referer headers on subsequent fetches.
  */
 export function stripTokenFromUrl(): void {
-  window.history.replaceState({}, '', window.location.pathname);
+  replaceHistoryUrl(window.location.pathname);
+}
+
+/**
+ * Rewrite the current URL without touching the entry's state: Back and Forward
+ * read its id to tell the direction, so a rewrite must never reset it.
+ */
+export function replaceHistoryUrl(url: string): void {
+  window.history.replaceState(window.history.state, '', url);
 }
 
 /**

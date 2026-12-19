@@ -23,6 +23,7 @@ import { isAdmin } from './auth';
 import { canAccess } from './permissions';
 import { syncTabStops } from './lib/tablist';
 import { closeOpenModals } from './modal';
+import { replaceHistoryUrl } from './utils';
 import { confirmDialog, dismissOpenConfirms } from './confirmDialog';
 
 interface TabMeta {
@@ -408,7 +409,7 @@ export function applyTabFromPath(): string {
   if (segment === '') return 'home';
   if (isKnownKey(LEGACY_PATH_REDIRECTS, segment)) {
     const canonical = LEGACY_PATH_REDIRECTS[segment]!;
-    window.history.replaceState(null, '', '/' + canonical + window.location.search + window.location.hash);
+    replaceHistoryUrl('/' + canonical + window.location.search + window.location.hash);
     return canonical;
   }
   return isKnownKey(TABS, segment) ? segment : 'home';

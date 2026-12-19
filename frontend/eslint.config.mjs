@@ -17,7 +17,15 @@ export default [
     rules: {
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'no-restricted-syntax': ['error', {
+        selector: "CallExpression[callee.property.name='replaceState']",
+        message: 'Use replaceHistoryUrl (src/utils.ts): a raw replaceState can reset the history entry id that Back/Forward rely on.',
+      }],
     },
+  },
+  {
+    files: ['src/utils.ts'],
+    rules: { 'no-restricted-syntax': 'off' },
   },
   {
     // Same custom rules as src (recommended defaults would make `any` an error
@@ -35,6 +43,7 @@ export default [
     rules: {
       '@typescript-eslint/no-var-requires': 'off',
       '@typescript-eslint/no-require-imports': 'off',
+      'no-restricted-syntax': 'off',
     },
   },
 ];

@@ -35,7 +35,7 @@ import type { RIExchangeHistoryRecord } from './api/types';
 import { confirmDialog } from './confirmDialog';
 import { showToast } from './toast';
 import { approveResultToast, parseRIExchangeApproveResult } from './riexchange-approve-outcome';
-import { stripTokenFromUrl } from './utils';
+import { replaceHistoryUrl, stripTokenFromUrl } from './utils';
 
 type RIExchangeDeeplinkAction = 'approve' | 'reject';
 
@@ -101,7 +101,7 @@ export async function handleRIExchangeDeeplink(): Promise<boolean> {
   const dl = parseRIExchangeDeeplink(window.location.pathname, window.location.search, window.location.hash);
   if (!dl) return false;
   const leave = (): true => {
-    window.history.replaceState({}, '', RI_EXCHANGE_LANDING_PATH);
+    replaceHistoryUrl(RI_EXCHANGE_LANDING_PATH);
     return true;
   };
 

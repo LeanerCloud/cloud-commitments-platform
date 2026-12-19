@@ -20,6 +20,7 @@ jest.mock('../utils', () => ({
   escapeHtml: jest.fn((str) => str || ''),
   escapeHtmlAttr: jest.fn((str: string | null | undefined) => str || ''),
   populateAccountFilter: jest.fn(() => Promise.resolve()),
+  replaceHistoryUrl: jest.requireActual('../utils').replaceHistoryUrl,
 }));
 jest.mock('../confirmDialog', () => ({ confirmDialog: jest.fn() }));
 jest.mock('../toast', () => ({ showToast: jest.fn() }));

@@ -10,6 +10,7 @@ import { handleArcheraDeeplink, focusArcheraPageIfOpen } from '../archera';
 import { renderInitError } from '../init-error';
 import { stripTokenFromUrl } from '../utils';
 import { setupEventListeners } from './events';
+import { installHashLinkGuard } from './hashLinks';
 
 function describePublicInfoFailure(err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
@@ -21,6 +22,7 @@ function describePublicInfoFailure(err: unknown): string {
  * Initialize app
  */
 export async function init(): Promise<void> {
+  installHashLinkGuard(); // before auth: the login screen has the skip link too
   try {
     await initApp();
   } finally {
@@ -133,6 +135,7 @@ async function initApp(): Promise<void> {
     // An open Archera overlay keeps its /archera-insurance URL so a reload
     // lands on it again; closeArcheraPage rewrites the URL when it is dismissed.
     if (!archeraOpen) {
+      // eslint-disable-next-line no-restricted-syntax -- sets the entry's id and tab, the one writer that is not a plain URL rewrite
       window.history.replaceState(
         // Keep this entry's id across a reload: Back/Forward compare ids to tell the direction.
         { tab: target, id: (window.history.state as { id?: number } | null)?.id ?? 0 },

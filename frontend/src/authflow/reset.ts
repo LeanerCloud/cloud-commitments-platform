@@ -3,7 +3,7 @@
  */
 
 import * as api from '../api';
-import { reloadPage } from '../utils';
+import { reloadPage, replaceHistoryUrl } from '../utils';
 import { openAuthDialog } from '../authDialog';
 import { showLoginModal } from './login';
 import { describePasswordValidationError, setupPasswordToggle, updatePasswordRequirements } from './password';
@@ -173,7 +173,7 @@ async function handleResetPasswordSubmit(e: Event, token: string): Promise<void>
     setTimeout(() => {
       document.getElementById('reset-password-modal')?.remove();
       // Clear URL parameters
-      window.history.replaceState({}, document.title, window.location.pathname);
+      replaceHistoryUrl(window.location.pathname);
       reloadPage();
     }, 2000);
   } catch (error) {
@@ -255,13 +255,13 @@ function renderUsedView(modal: HTMLElement, flow: string): void {
 async function closeResetModalAndShowLogin(): Promise<void> {
   document.getElementById('reset-password-modal')?.remove();
   // Clear ?token= so a reload does not bounce back into the reset flow.
-  window.history.replaceState({}, document.title, window.location.pathname);
+  replaceHistoryUrl(window.location.pathname);
   await showLoginModal();
 }
 
 async function openForgotPasswordFromExpired(): Promise<void> {
   document.getElementById('reset-password-modal')?.remove();
-  window.history.replaceState({}, document.title, window.location.pathname);
+  replaceHistoryUrl(window.location.pathname);
   await showLoginModal();
   // Trigger the forgot-password swap inside the freshly-shown login
   // modal, matching the path a user would take by clicking the

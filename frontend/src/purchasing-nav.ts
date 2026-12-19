@@ -14,6 +14,8 @@
  *     so settings.ts / riexchange.ts / ladder.ts need no extra calls.
  */
 
+import { replaceHistoryUrl } from './utils';
+
 const NAV_ID = 'purchasing-section-nav';
 const PANEL_ID = 'purchasing-panel';
 
@@ -71,7 +73,7 @@ export function jumpToHashSection(): void {
   const panel = document.getElementById(PANEL_ID);
   if (!section || !panel || section === panel || !panel.contains(section) || !isSectionAvailable(section)) return;
   jumpToSection(section);
-  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  replaceHistoryUrl(window.location.pathname + window.location.search);
 }
 
 /**

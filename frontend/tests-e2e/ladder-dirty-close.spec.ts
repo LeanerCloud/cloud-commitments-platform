@@ -125,3 +125,66 @@ test('an Edit whose account chips load after open closes without a prompt', asyn
   await expect(page.locator('#plan-modal')).toBeHidden();
   await expect(page.locator('.modal-confirm')).toHaveCount(0);
 });
+
+// Writes the final URL and history length of each failing sequence for the PR evidence; no-op unless asked.
+async function logOutcome(page: Page, name: string): Promise<void> {
+  const file = process.env['URL_LOG'];
+  if (!file) return;
+  const history = await page.evaluate(() => window.history.length);
+  const { appendFileSync } = await import('node:fs');
+  appendFileSync(file, `${name}: final URL ${page.url()}, history.length ${history}\n`);
+}
+
+// Finishes both sequences: Back twice onto the Plans entry, then a dirty ladder held through Forward and Back.
+async function holdDirtyAcrossHistory(page: Page, name: string): Promise<void> {
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/plans(#.*)?$/);
+  await page.locator('#new-plan-btn').click();
+  await page.locator('#plan-name').fill('Unsaved edit');
+  await page.goForward();
+  await expect(prompt(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await page.goBack();
+  await expect(prompt(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  await logOutcome(page, name);
+  await expect(page).toHaveURL(/\/plans$/);
+  await expect(page.locator('#plans-tab')).toHaveClass(/active/);
+  await expect(page.locator('#plan-modal')).toBeVisible();
+}
+
+test('Back and Forward on a dirty form hold after the skip link was used (no null-state entry)', async ({ page }) => {
+  await openPlans(page); // / then Plans
+  await page.locator('a.skip-to-main').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.tab-btn[data-tab="opportunities"]').click();
+  await page.locator('.tab-btn[data-tab="plans"]').click();
+  await holdDirtyAcrossHistory(page, 'skip link');
+});
+
+test('Back and Forward on a dirty form hold after a "Retried as" link was used', async ({ page }) => {
+  await openPlans(page);
+  const RETRY = '33333333-3333-3333-3333-333333333333';
+  await page.route('**/api/history**', async route => {
+    if (new URL(route.request().url()).pathname !== '/api/history') return route.fallback();
+    await route.fulfill({ json: { summary: {}, purchases: [{
+      purchase_id: '22222222-2222-2222-2222-222222222222', retry_execution_id: RETRY, timestamp: new Date().toISOString(),
+      provider: 'aws', service: 'ec2', resource_type: 'm5.large', region: 'us-east-1', count: 1, term: 1, upfront_cost: 0,
+      monthly_cost: 50, estimated_savings: 10, status: 'failed', account_id: 'acct-001', created_by_user_id: 'user-smoke',
+    }] } });
+  });
+  await page.locator('.tab-btn[data-tab="purchases"]').click();
+  const link = page.locator('a.history-retry-link');
+  await expect(link).toBeVisible();
+  const entry = () => page.evaluate(() => ({ id: (window.history.state as { id?: number } | null)?.id, length: window.history.length }));
+  const before = await entry();
+  await link.click();
+  await logOutcome(page, `retry link right after the click (entry before: ${JSON.stringify(before)}, after: ${JSON.stringify(await entry())})`);
+  expect(await entry()).toEqual(before); // the link must not add an entry without an id
+  await page.locator('.tab-btn[data-tab="plans"]').click();
+  await page.locator('.tab-btn[data-tab="opportunities"]').click();
+  await page.locator('.tab-btn[data-tab="plans"]').click();
+  await holdDirtyAcrossHistory(page, 'retry link');
+});

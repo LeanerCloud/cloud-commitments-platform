@@ -25,6 +25,7 @@
 
 import { renderComparisonSection } from './archera-comparison';
 import { openModal, closeModal } from './modal';
+import { replaceHistoryUrl } from './utils';
 
 /** Canonical Archera signup URL with CUDly attribution. */
 export const ARCHERA_SIGNUP_URL = 'https://www.archera.ai/cudly';
@@ -246,11 +247,7 @@ function onPageClosed(): void {
   // Opened by an /archera-insurance deep-link: once dismissed, the URL must
   // describe the page underneath so a reload does not reopen the overlay.
   if (isArcheraPath(window.location.pathname)) {
-    window.history.replaceState(
-      window.history.state,
-      '',
-      '/home' + window.location.search + window.location.hash,
-    );
+    replaceHistoryUrl('/home' + window.location.search + window.location.hash);
   }
 }
 

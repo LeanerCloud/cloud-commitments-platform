@@ -10,6 +10,7 @@ import { visibleColumns } from './columnPrefs';
 import { renderRecommendationsList } from './renderList';
 import { triggerAutoRefreshIfStale } from './refresh';
 import { renderLookbackToolbar } from './lookback';
+import { replaceHistoryUrl } from '../utils';
 
 /**
  * Inject resolved GlobalConfig defaults into the module cache.
@@ -78,7 +79,7 @@ export function writeSortToUrl(sort: state.RecommendationsSort): void {
     const url = new URL(window.location.href);
     url.searchParams.set('sort', sort.column);
     url.searchParams.set('dir', sort.direction);
-    window.history.replaceState(window.history.state, '', url.toString());
+    replaceHistoryUrl(url.toString());
   } catch {
     // history.replaceState can throw on file:// URLs / iframes with a
     // different origin; failing silently is the right call (sort still

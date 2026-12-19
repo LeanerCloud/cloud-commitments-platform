@@ -1,3 +1,4 @@
+import { replaceHistoryUrl } from '../utils';
 import { showToast } from '../toast';
 
 // readDeepLinkExecutionID returns the value of the ?execution=<id>
@@ -56,7 +57,7 @@ export function applyExecutionDeepLink(): boolean {
     // (e.g. user changes a filter) doesn't fire this toast again.
     if (window.location.hash) {
       const baseHash = window.location.hash.split('?')[0] ?? '';
-      window.history.replaceState({}, '', window.location.pathname + window.location.search + baseHash);
+      replaceHistoryUrl(window.location.pathname + window.location.search + baseHash);
     }
     return false;
   }

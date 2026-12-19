@@ -22,7 +22,7 @@ import { apiRequest } from './api/client';
 import { showToast } from './toast';
 import { confirmDialog } from './confirmDialog';
 import { approvalDetailsUnavailableMessage, buildApprovalDetailsBody, isPermanentDetailsError } from './approval-details';
-import { stripTokenFromUrl } from './utils';
+import { replaceHistoryUrl, stripTokenFromUrl } from './utils';
 
 type DeeplinkAction = 'approve' | 'cancel' | 'revoke';
 
@@ -74,7 +74,7 @@ export async function handlePurchaseDeeplink(): Promise<boolean> {
       kind: 'error',
       timeout: null,
     });
-    window.history.replaceState({}, '', '/purchases');
+    replaceHistoryUrl('/purchases');
     return true;
   }
   stripTokenFromUrl();
@@ -103,7 +103,7 @@ export async function handlePurchaseDeeplink(): Promise<boolean> {
         kind: 'error',
         timeout: null,
       });
-      window.history.replaceState({}, '', '/purchases');
+      replaceHistoryUrl('/purchases');
       return true;
     }
   } else {
@@ -118,7 +118,7 @@ export async function handlePurchaseDeeplink(): Promise<boolean> {
     initialFocus: 'cancel',
   });
   if (!ok) {
-    window.history.replaceState({}, '', '/purchases');
+    replaceHistoryUrl('/purchases');
     return true;
   }
 
@@ -140,6 +140,6 @@ export async function handlePurchaseDeeplink(): Promise<boolean> {
       timeout: null,
     });
   }
-  window.history.replaceState({}, '', '/purchases');
+  replaceHistoryUrl('/purchases');
   return true;
 }
