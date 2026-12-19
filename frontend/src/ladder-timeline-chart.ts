@@ -49,10 +49,29 @@ export function ladderChartSummary(model: LadderChartModel): string {
   return `Cumulative planned commitment, ${LADDER_UNIT_LABEL.toLowerCase()}, ${scope}: ${formatLadderAmount(formatLadderUnits(first))} on ${day(times[0]!)} rising to ${formatLadderAmount(formatLadderUnits(last))} on ${day(times[times.length - 1]!)}.${target} ${LADDER_COUNTED_NOTE} The purchase table below lists the same figures.`;
 }
 
+const DAY_MS = 86_400_000;
+const MIN_PAD_MS = 7 * DAY_MS;
+const MAX_TICK_INTERVALS = 8;
+
+/**
+ * Chart.js widens a lone point to years on its own, so the axis is the data padded by 5% (at least a
+ * week), floored to a UTC midnight and a whole number of whole-day steps: every tick label is the day it sits on.
+ */
+function ladderXDomain(times: readonly number[]): { min: number; max: number; stepSize: number } {
+  const first = Math.min(...times);
+  const last = Math.max(...times);
+  const pad = Math.max((last - first) * 0.05, MIN_PAD_MS);
+  const min = Math.floor((first - pad) / DAY_MS) * DAY_MS;
+  const stepSize = Math.max(1, Math.ceil((last + pad - min) / DAY_MS / MAX_TICK_INTERVALS)) * DAY_MS;
+  // Chart.js re-spaces the ticks evenly unless the range is a whole number of steps.
+  return { min, max: min + Math.ceil((last + pad - min) / stepSize) * stepSize, stepSize };
+}
+
 export function ladderChartConfig(model: LadderChartModel, selectedStamp: number | undefined, handlers: {
   legendClick: (layer: string) => void; pointClick: (series: LadderChartSeries, timeIndex: number) => void;
 }): ChartConfiguration<'line'> {
   const { times } = model.cumulative;
+  const domain = ladderXDomain(times);
   return {
     type: 'line',
     data: {
@@ -70,7 +89,7 @@ export function ladderChartConfig(model: LadderChartModel, selectedStamp: number
     options: {
       responsive: true, maintainAspectRatio: false,
       scales: {
-        x: { type: 'linear', title: { display: true, text: 'Scheduled date (UTC)' }, ticks: { callback: value => day(Number(value)) } },
+        x: { type: 'linear', min: domain.min, max: domain.max, title: { display: true, text: 'Scheduled date (UTC)' }, ticks: { stepSize: domain.stepSize, callback: value => day(Number(value)) } },
         y: { stacked: true, beginAtZero: true, title: { display: true, text: `${LADDER_UNIT_LABEL}, cumulative` } },
       },
       plugins: {

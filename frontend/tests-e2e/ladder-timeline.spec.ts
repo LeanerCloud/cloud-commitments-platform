@@ -56,10 +56,15 @@ for (const width of [1280, 390]) {
     const modal = page.locator('.ladder-event-editor');
     // The editor opens asynchronously; a click that lands on it after it opened is intercepted, which also means the hit was found.
     // The window spans the point's height on both the narrow and the wider phone canvas (the page body lost a card's padding).
-    search: for (let dx = 0; dx <= 48; dx += 4) {
-      for (let dy = -48; dy <= 12; dy += 4) {
+    // The day-aligned axis moves the plot area a little, so a neighbouring point can be hit first: cancel its editor and keep looking for the 0.5 point.
+    const budget = modal.getByLabel('Planning budget (on-demand-equivalent $/hr)');
+    search: for (const dx of [0, 4, -4, 8, -8, 12, -12, 16, -16, 20, -20, 24, -24, 32, 40, 48]) {
+      for (let dy = -72; dy <= 12; dy += 4) {
         await canvas.click({ position: { x: box.width / 2 + dx, y: box.height / 2 + dy }, timeout: 1000 }).catch(() => undefined);
-        if (await modal.isVisible()) break search;
+        if (!await modal.isVisible()) continue;
+        if (await budget.inputValue() === '0.500000') break search;
+        await modal.getByRole('button', { name: 'Cancel' }).click();
+        await expect(modal).toBeHidden();
       }
     }
     await expect(modal).toBeVisible();
