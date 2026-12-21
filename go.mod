@@ -11,14 +11,14 @@ ignore ./frontend/node_modules
 
 require (
 	github.com/aws/aws-sdk-go-v2 v1.49.1
-	github.com/aws/aws-sdk-go-v2/config v1.33.29
+	github.com/aws/aws-sdk-go-v2/config v1.33.30
 	github.com/aws/aws-sdk-go-v2/service/costexplorer v1.77.0
-	github.com/aws/aws-sdk-go-v2/service/ec2 v1.353.0
-	github.com/aws/aws-sdk-go-v2/service/elasticache v1.67.0
+	github.com/aws/aws-sdk-go-v2/service/ec2 v1.354.0
+	github.com/aws/aws-sdk-go-v2/service/elasticache v1.67.1
 	github.com/aws/aws-sdk-go-v2/service/memorydb v1.44.0
-	github.com/aws/aws-sdk-go-v2/service/opensearch v1.90.0
-	github.com/aws/aws-sdk-go-v2/service/rds v1.137.0
-	github.com/aws/aws-sdk-go-v2/service/redshift v1.74.0
+	github.com/aws/aws-sdk-go-v2/service/opensearch v1.91.0
+	github.com/aws/aws-sdk-go-v2/service/rds v1.137.1
+	github.com/aws/aws-sdk-go-v2/service/redshift v1.74.1
 	github.com/stretchr/testify v1.12.1
 )
 
@@ -39,7 +39,7 @@ require (
 	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/resources/armsubscriptions v1.3.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/sql/armsql v1.2.0 // indirect
 	github.com/AzureAD/microsoft-authentication-library-for-go v1.10.1 // indirect
-	github.com/aws/aws-sdk-go-v2/credentials v1.21.10
+	github.com/aws/aws-sdk-go-v2/credentials v1.21.11
 	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.13 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.16 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.16 // indirect
@@ -48,7 +48,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/savingsplans v1.42.0
 	github.com/aws/aws-sdk-go-v2/service/sso v1.40.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.45.0 // indirect
-	github.com/aws/smithy-go v1.29.0
+	github.com/aws/smithy-go v1.30.0
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
@@ -65,7 +65,7 @@ require (
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	golang.org/x/crypto v0.61.0
-	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0 // indirect
@@ -75,7 +75,7 @@ require (
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261123191846-1e707ab9fbc2 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261123191846-1e707ab9fbc2 // indirect
-	google.golang.org/grpc v1.85.1
+	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -92,13 +92,13 @@ require (
 	github.com/LeanerCloud/cloud-commitments-go/providers/azure v0.0.0-20261217054630-c57833905ac7
 	github.com/LeanerCloud/cloud-commitments-go/providers/gcp v0.0.0-20261217054630-c57833905ac7
 	github.com/aws/aws-lambda-go v1.55.1
-	github.com/aws/aws-sdk-go-v2/service/kms v1.64.0
-	github.com/aws/aws-sdk-go-v2/service/lambda v1.120.0
+	github.com/aws/aws-sdk-go-v2/service/kms v1.64.1
+	github.com/aws/aws-sdk-go-v2/service/lambda v1.120.1
 	github.com/aws/aws-sdk-go-v2/service/organizations v1.65.0
-	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.52.0
+	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.52.1
 	github.com/aws/aws-sdk-go-v2/service/sesv2 v1.81.0
-	github.com/aws/aws-sdk-go-v2/service/sns v1.49.0
-	github.com/aws/aws-sdk-go-v2/service/sts v1.56.0
+	github.com/aws/aws-sdk-go-v2/service/sns v1.49.1
+	github.com/aws/aws-sdk-go-v2/service/sts v1.56.1
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/golang-migrate/migrate/v4 v4.20.1
@@ -108,7 +108,7 @@ require (
 	github.com/pashagolub/pgxmock/v5 v5.2.0
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
-	golang.org/x/tools v0.53.0
+	golang.org/x/tools v0.54.0
 )
 
 require (
@@ -167,5 +167,5 @@ require (
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/otel/log v1.47.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/mod v0.43.0 // indirect
+	golang.org/x/mod v0.44.0 // indirect
 )
