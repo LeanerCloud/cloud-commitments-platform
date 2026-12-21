@@ -108,7 +108,7 @@ services:
     # major, and scripts/nginx.conf depends on the reverse-proxy behaviour.
     # The digest is the multi-arch index of 1.31.8-alpine, the mainline that
     # nginx:alpine resolved to when pinned. Bump the tag and digest together.
-    image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    image: nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     container_name: cudly-frontend
     depends_on:
       - app
@@ -123,7 +123,7 @@ services:
   # pgAdmin for database management (local development only — do not expose in production)
   pgadmin:
     # Tag and digest (multi-arch index) bumped together, like the images above.
-    image: dpage/pgadmin4:9.19@sha256:3591b3d02910dcd817dec6fcaa681c278ba6966945283dd0ea0042731c330c83
+    image: dpage/pgadmin4:9.20@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077
     container_name: cudly-pgadmin
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
