@@ -14,6 +14,7 @@ import { updatePlanNameFromSchedule, wirePlanRangeInputs } from './planRanges';
 import { clearSaveRefusal } from './planSaveRefusal';
 import { buildPlanPreviewRequest } from './planRequest';
 import { setPlanPreviewState } from './planAutomationInfo';
+import { showScheduleOption } from './planCreateSchedule';
 import { setupRampScheduleHandlers, syncCustomRampConfigToSelection } from './rampSchedule';
 
 // showSelectionGroups lists the groups of a mixed selection in place of the
@@ -143,6 +144,7 @@ function resetPlanModalState(): void {
   plansState.editingServices = [];
   setPlanFieldsLocked(false, false);
   showSelectionGroups([]);
+  showScheduleOption(false);
   plansState.planModalSession += 1; // a late account lookup must not fill the next modal
 }
 
@@ -232,6 +234,7 @@ export function openCreatePlanModal(snapshot?: readonly api.Recommendation[]): v
   plansState.editingInProgress = false;
   plansState.editingServices = [];
   setPlanFieldsLocked(hasSelection, false);
+  showScheduleOption(hasSelection);
 
   // Set up ramp schedule change handlers for dynamic plan name
   setupRampScheduleHandlers();

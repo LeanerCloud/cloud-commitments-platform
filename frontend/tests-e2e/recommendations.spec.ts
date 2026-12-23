@@ -171,3 +171,38 @@ test('a mixed selection becomes one ladder with one group per combination (#1746
   await expect(modal).toBeHidden();
   expect(fallback).toEqual([]);
 });
+
+test('a ladder from the selection schedules its purchases right after the plan is created', async ({ page }) => {
+  const api = await mockApi(page);
+  await withPermissions(page, PURCHASER_PERMISSIONS, true);
+  let scheduled = false;
+  const rows = [1, 2, 3, 4].map((step) => ({
+    id: `pp-${step}`, plan_id: 'plan-new', plan_name: 'Scheduled ladder', scheduled_date: `2030-01-0${step}T00:00:00Z`,
+    provider: 'aws', service: 'ec2', resource_type: 'm5.large', region: 'us-east-1', count: 1, term: 1, payment: 'no-upfront',
+    estimated_savings: 10, upfront_cost: 0, has_recommendations: true, status: 'pending', step_number: step, total_steps: 4,
+  }));
+  const scheduleCalls: Array<{ path: string; body: Record<string, unknown>; plansPostedBefore: number }> = [];
+  await page.route('**/api/plans/*/purchases', async (route) => {
+    scheduleCalls.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() as Record<string, unknown>, plansPostedBefore: callsTo(api, '/api/plans').length });
+    scheduled = true;
+    await route.fulfill({ json: { created: 4 } });
+  });
+  await page.route('**/api/purchases/planned', (route) => route.fulfill({ json: { purchases: scheduled ? rows : [] } }));
+  await openOpportunities(page);
+
+  await selectRecommendation(page, 'r01');
+  await page.getByRole('button', { name: 'Ladder 1 selected' }).click();
+  const modal = page.getByRole('dialog', { name: 'New ladder' });
+  await expect(modal.getByLabel('Also schedule the planned purchases now')).toBeChecked();
+  await modal.getByLabel('Automatic buying limit per step (USD)').fill('5000');
+  await modal.locator('.ramp-option', { hasText: 'Weekly 25%' }).click();
+  await modal.getByRole('button', { name: 'Save ladder' }).click();
+
+  await expect(modal).toBeHidden();
+  expect(scheduleCalls).toHaveLength(1);
+  expect(scheduleCalls[0]).toMatchObject({ plansPostedBefore: 1, body: { count: 4, start_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) } });
+  expect(scheduleCalls[0]!.path).toMatch(/^\/api\/plans\/plan-\d+\/purchases$/);
+  await expect(page.getByText(/Ladder created and 4 purchases scheduled/)).toBeVisible();
+  await page.getByRole('link', { name: 'Laddering' }).click();
+  await expect(page.locator('#planned-purchases-list tr.planned-purchase-row')).toHaveCount(4);
+});

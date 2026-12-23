@@ -362,6 +362,8 @@ label.ramp-option {
 #plan-automation-card .plan-info-warn { color: var(--cudly-warn-fg); }
 #plan-modal .plan-armed-summary { flex: 1 1 22rem; min-width: 0; margin-right: auto; font-size: var(--cudly-fs-sm); }
 #plan-modal .plan-armed-summary.hidden, #plan-modal .plan-armed-summary p.hidden { display: none; }
+#plan-modal .plan-schedule-option { display: flex; align-items: center; gap: var(--cudly-sp-1); font-size: var(--cudly-fs-sm); }
+#plan-modal .plan-schedule-option.hidden { display: none; }
 #plan-modal .plan-armed-summary p { margin: 0; }
 #plan-modal .plan-armed-summary p + p { margin-top: var(--cudly-sp-1); }
 #plan-modal .plan-armed-warning { color: var(--cudly-warn-fg); }

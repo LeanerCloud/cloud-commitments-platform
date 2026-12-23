@@ -9,6 +9,7 @@ import { schedulePlanDraftSave } from './planDraft';
 import { clearSaveRefusal, showCapRefused, showSaveRefusal } from './planSaveRefusal';
 import { editPlan } from './planEdit';
 import { closePlanModal } from './planModal';
+import { planScheduleRequest, scheduleCreatedPlan, type ScheduleOutcome } from './planCreateSchedule';
 
 // savingPlan is true while a save request is in flight. refreshPlanSaveButtonState
 // reads it so the account gate stays the single owner of the Save button.
@@ -75,6 +76,8 @@ async function submitPlan(asManual: boolean): Promise<void> {
     return;
   }
 
+  const scheduleRequest = planScheduleRequest(planId, plan.enabled, plan.notification_days_before);
+  let scheduled: ScheduleOutcome | undefined;
   savingPlan = true;
   refreshPlanSaveButtonState();
   try {
@@ -95,7 +98,8 @@ async function submitPlan(asManual: boolean): Promise<void> {
         return;
       }
     } else {
-      await api.createPlan(plan as unknown as api.CreatePlanRequest);
+      const created = await api.createPlan(plan as unknown as api.CreatePlanRequest);
+      if (scheduleRequest) scheduled = await scheduleCreatedPlan(created.id, scheduleRequest);
       // Create flow: backend inserted plan_accounts atomically from
       // target_accounts in the POST body (see internal/api/handler_plans.go
       // createPlan). No follow-up account-write needed.
@@ -103,6 +107,12 @@ async function submitPlan(asManual: boolean): Promise<void> {
 
     closePlanModal();
     await loadPlans();
+    if (scheduled) {
+      const message = !scheduled.ok ? scheduled.message
+        : asManual ? `Ladder created as a manual ladder: Auto-Purchase is off. ${scheduled.summary}` : `Ladder created and ${scheduled.summary}`;
+      showToast({ message, kind: scheduled.ok ? 'success' : 'error', timeout: scheduled.ok ? 5_000 : undefined });
+      return;
+    }
     showToast({ message: planId ? 'Ladder updated successfully' : asManual ? 'Ladder created as a manual ladder: Auto-Purchase is off' : 'Ladder created successfully', kind: 'success', timeout: 5_000 });
   } catch (error) {
     console.error('Failed to save plan:', error);
