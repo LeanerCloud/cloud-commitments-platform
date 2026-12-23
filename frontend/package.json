@@ -54,6 +54,8 @@
   },
   "overrides": {
     "brace-expansion": "^5.0.8",
+    "domutils": "^4.1.2",
+    "parse5": "^8.1.1",
     "babel-preset-current-node-syntax": {
       "@babel/core": "$@babel/core"
     }
