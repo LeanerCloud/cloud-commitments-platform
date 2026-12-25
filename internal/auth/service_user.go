@@ -402,12 +402,20 @@ func (s *Service) UpdateUser(ctx context.Context, actorUserID, userID string, re
 	return user, nil
 }
 
-// DeleteUser removes a user (requires manage-users permission). Refuses to
-// delete the last remaining Administrators-group member so the deployment can
-// never be locked out of admin functionality (issue #907).
-func (s *Service) DeleteUser(ctx context.Context, userID string) error {
+// DeleteUser removes a user (requires manage-users permission). When
+// actorUserID is non-empty (and not userID), the target user's group account
+// scopes must fit inside the actor's own account scope (fail closed), checked
+// before the last-admin guard so out-of-scope actors cannot probe admin count.
+// Pass "" only for trusted internal callers. Refuses to delete the last
+// remaining Administrators-group member so the deployment can never be locked
+// out of admin functionality (issue #907).
+func (s *Service) DeleteUser(ctx context.Context, actorUserID, userID string) error {
 	user, err := s.loadUser(ctx, userID)
 	if err != nil {
+		return err
+	}
+
+	if err := s.guardDeleteAccountScope(ctx, actorUserID, userID, user.GroupIDs); err != nil {
 		return err
 	}
 

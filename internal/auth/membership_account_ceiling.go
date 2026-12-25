@@ -33,6 +33,22 @@ func (s *Service) guardTargetAccountScope(ctx context.Context, actorUserID, targ
 	return s.checkMembershipAccountCeiling(ctx, actorUserID, prior, next)
 }
 
+// guardDeleteAccountScope requires targetGroups to fit inside actorUserID's
+// own account scope for non-self DeleteUser calls (fail closed).
+func (s *Service) guardDeleteAccountScope(ctx context.Context, actorUserID, targetUserID string, targetGroups []string) error {
+	if actorUserID == "" || actorUserID == targetUserID {
+		return nil
+	}
+	actorAccounts, err := s.grantCeilingAccounts(ctx, actorUserID)
+	if err != nil {
+		return err
+	}
+	if IsUnrestrictedAccess(actorAccounts) {
+		return nil
+	}
+	return s.requireGroupsWithinScope(ctx, actorAccounts, targetGroups, "cannot delete a user with %s beyond your own account scope")
+}
+
 // checkMembershipAccountCeiling bounds non-self membership, active-state, and
 // email edits: both the target's prior scope and resulting scope must fit
 // inside actorUserID's own account scope, blocking widening by addition or

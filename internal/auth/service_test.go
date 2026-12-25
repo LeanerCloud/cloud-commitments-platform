@@ -671,7 +671,7 @@ func TestService_ErrorPaths(t *testing.T) {
 		mockStore.On("DeleteUserSessions", ctx, "user-123").Return(fmt.Errorf("session cleanup error")).Once()
 		mockStore.On("DeleteUser", ctx, "user-123").Return(nil).Once()
 
-		err := service.DeleteUser(ctx, "user-123")
+		err := service.DeleteUser(ctx, "", "user-123")
 		// Should succeed even if session cleanup fails
 		require.NoError(t, err)
 

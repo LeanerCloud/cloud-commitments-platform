@@ -1685,7 +1685,7 @@ func (m *mockAuthForExchange) CreateUserAPI(_ context.Context, _ string, _ auth.
 func (m *mockAuthForExchange) UpdateUserAPI(_ context.Context, _, _ string, _ auth.APIUpdateUserRequest) (*auth.APIUser, error) {
 	return nil, nil
 }
-func (m *mockAuthForExchange) DeleteUser(_ context.Context, _ string) error              { return nil }
+func (m *mockAuthForExchange) DeleteUser(_ context.Context, _, _ string) error           { return nil }
 func (m *mockAuthForExchange) ListUsersAPI(_ context.Context) (any, error)               { return nil, nil }
 func (m *mockAuthForExchange) ChangePasswordAPI(_ context.Context, _, _, _ string) error { return nil }
 func (m *mockAuthForExchange) CreateGroupAPI(_ context.Context, _ string, _ auth.APICreateGroupRequest) (*auth.APIGroup, error) {

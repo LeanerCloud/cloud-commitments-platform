@@ -839,7 +839,7 @@ func TestHandler_deleteUser_Error(t *testing.T) {
 	adminSession := &Session{UserID: "admin-id"}
 	mockAuth.On("ValidateSession", ctx, "admin-token").Return(adminSession, nil)
 	mockAuth.grantAdmin()
-	mockAuth.On("DeleteUser", ctx, "22222222-2222-4222-8222-222222222222").Return(errors.New("delete failed"))
+	mockAuth.On("DeleteUser", ctx, "admin-id", "22222222-2222-4222-8222-222222222222").Return(errors.New("delete failed"))
 
 	handler := &Handler{auth: mockAuth}
 

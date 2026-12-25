@@ -222,7 +222,7 @@ func TestDeleteUser_LastAdminProtection(t *testing.T) {
 	mockStore.On("GetUserByID", ctx, "a1").Return(admin, nil)
 	mockStore.On("CountGroupMembers", ctx, DefaultAdminGroupID).Return(1, nil)
 
-	err := svc.DeleteUser(ctx, "a1")
+	err := svc.DeleteUser(ctx, "", "a1")
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrLastAdmin)
 	mockStore.AssertNotCalled(t, "DeleteUser", mock.Anything, mock.Anything)

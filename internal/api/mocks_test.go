@@ -310,8 +310,8 @@ func (m *MockAuthService) UpdateUserAPI(ctx context.Context, actorUserID, userID
 	return args.Get(0).(*auth.APIUser), args.Error(1)
 }
 
-func (m *MockAuthService) DeleteUser(ctx context.Context, userID string) error {
-	args := m.Called(ctx, userID)
+func (m *MockAuthService) DeleteUser(ctx context.Context, actorUserID, userID string) error {
+	args := m.Called(ctx, actorUserID, userID)
 	return args.Error(0)
 }
 

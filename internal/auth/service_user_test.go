@@ -328,7 +328,7 @@ func TestService_DeleteUser(t *testing.T) {
 		mockStore.On("DeleteUserSessions", ctx, "user-123").Return(nil).Once()
 		mockStore.On("DeleteUser", ctx, "user-123").Return(nil).Once()
 
-		err := service.DeleteUser(ctx, "user-123")
+		err := service.DeleteUser(ctx, "", "user-123")
 		require.NoError(t, err)
 
 		mockStore.AssertExpectations(t)
@@ -350,7 +350,7 @@ func TestService_DeleteUser(t *testing.T) {
 
 		t.Cleanup(func() { mockStore.AssertExpectations(t) })
 
-		err := service.DeleteUser(ctx, "admin-1")
+		err := service.DeleteUser(ctx, "", "admin-1")
 		assert.ErrorIs(t, err, ErrLastAdmin)
 	})
 
@@ -383,7 +383,7 @@ func TestService_DeleteUser(t *testing.T) {
 
 		t.Cleanup(func() { mockStore.AssertExpectations(t) })
 
-		err := service.DeleteUser(ctx, "admin-1")
+		err := service.DeleteUser(ctx, "", "admin-1")
 		assert.ErrorIs(t, err, ErrLastAdmin)
 	})
 }
@@ -432,7 +432,7 @@ func TestService_DeleteUser_ConcurrentLastTwoAdmins(t *testing.T) {
 	start := func(userID string) {
 		defer wg.Done()
 		<-ready // synchronize start
-		errCh <- service.DeleteUser(ctx, userID)
+		errCh <- service.DeleteUser(ctx, "", userID)
 	}
 
 	go start("admin-a")

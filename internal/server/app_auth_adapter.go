@@ -128,8 +128,8 @@ func (a *authServiceAdapter) UpdateUserAPI(ctx context.Context, actorUserID, use
 	return a.service.UpdateUserAPI(ctx, actorUserID, userID, req)
 }
 
-func (a *authServiceAdapter) DeleteUser(ctx context.Context, userID string) error {
-	return a.service.DeleteUser(ctx, userID)
+func (a *authServiceAdapter) DeleteUser(ctx context.Context, actorUserID, userID string) error {
+	return a.service.DeleteUser(ctx, actorUserID, userID)
 }
 
 func (a *authServiceAdapter) ListUsersAPI(ctx context.Context) (any, error) {

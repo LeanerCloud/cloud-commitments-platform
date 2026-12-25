@@ -92,7 +92,7 @@ type AuthServiceInterface interface {
 	// User management - uses auth.API* types
 	CreateUserAPI(ctx context.Context, actorUserID string, req auth.APICreateUserRequest) (*auth.APICreateUserResponse, error)
 	UpdateUserAPI(ctx context.Context, actorUserID, userID string, req auth.APIUpdateUserRequest) (*auth.APIUser, error)
-	DeleteUser(ctx context.Context, userID string) error
+	DeleteUser(ctx context.Context, actorUserID, userID string) error
 	ListUsersAPI(ctx context.Context) (any, error)
 	ChangePasswordAPI(ctx context.Context, userID, currentPassword, newPassword string) error
 	// MFA lifecycle (issue #497). All four require the user to be

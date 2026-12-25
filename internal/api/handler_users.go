@@ -181,6 +181,10 @@ func (h *Handler) updateUser(ctx context.Context, req *events.LambdaFunctionURLR
 	return user, nil
 }
 
+// userDeleteDeniedMessage is what a caller who cannot view groups is told when
+// DeleteUser refuses on account scope: no foreign account ID or unrestricted status.
+const userDeleteDeniedMessage = "cannot delete user outside your account scope"
+
 // deleteUser handles DELETE /api/users/{id}.
 func (h *Handler) deleteUser(ctx context.Context, req *events.LambdaFunctionURLRequest, userID string) (any, error) {
 	// Validate UUID format to prevent injection attacks
@@ -198,7 +202,12 @@ func (h *Handler) deleteUser(ctx context.Context, req *events.LambdaFunctionURLR
 		return nil, NewClientError(400, "cannot delete your own account")
 	}
 
-	if err := h.auth.DeleteUser(ctx, userID); err != nil {
+	if err := h.auth.DeleteUser(ctx, session.UserID, userID); err != nil {
+		if errors.Is(err, auth.ErrPermissionCeiling) {
+			if _, permErr := h.requirePermission(ctx, req, "view", "groups"); permErr != nil {
+				return nil, NewClientError(403, userDeleteDeniedMessage)
+			}
+		}
 		return nil, mapAuthError(err)
 	}
 

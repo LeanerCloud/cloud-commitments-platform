@@ -159,7 +159,7 @@ func serviceDemotions() []serviceDemotion {
 			return err
 		}},
 		{name: "delete", run: func(ctx context.Context, svc *Service, id string) error {
-			return svc.DeleteUser(ctx, id)
+			return svc.DeleteUser(ctx, "", id)
 		}},
 	}
 }

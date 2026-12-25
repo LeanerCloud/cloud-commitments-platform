@@ -200,10 +200,14 @@ func TestAuthServiceAdapter_DeleteUser(t *testing.T) {
 	// lookup (issue #907), so deletion proceeds.
 	mockStore.On("GetUserByID", ctx, "user-1").
 		Return(&auth.User{ID: "user-1", GroupIDs: []string{"group-1"}}, nil)
+	mockStore.On("GetUserByID", ctx, "actor-1").
+		Return(&auth.User{ID: "actor-1", Active: true, GroupIDs: []string{auth.DefaultAdminGroupID}}, nil)
+	mockStore.On("GetGroup", ctx, auth.DefaultAdminGroupID).
+		Return(&auth.Group{ID: auth.DefaultAdminGroupID, AllowedAccounts: []string{"*"}}, nil)
 	mockStore.On("DeleteUser", ctx, "user-1").Return(nil)
 	mockStore.On("DeleteUserSessions", ctx, "user-1").Return(nil)
 
-	err := adapter.DeleteUser(ctx, "user-1")
+	err := adapter.DeleteUser(ctx, "actor-1", "user-1")
 	require.NoError(t, err)
 }
 

@@ -41,7 +41,7 @@ func lookupCallers() []lookupCaller {
 			return err
 		}},
 		{name: "DeleteUser", setup: noSetup, call: func(ctx context.Context, s *Service) error {
-			return s.DeleteUser(ctx, lookupUserID)
+			return s.DeleteUser(ctx, "", lookupUserID)
 		}},
 		{name: "UpdateUserProfile", setup: noSetup, call: func(ctx context.Context, s *Service) error {
 			return s.UpdateUserProfile(ctx, lookupUserID, "", "current", "")

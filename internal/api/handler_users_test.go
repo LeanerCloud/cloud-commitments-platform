@@ -243,7 +243,7 @@ func TestHandler_deleteUser_Success(t *testing.T) {
 
 	mockAuth.On("ValidateSession", ctx, "admin-token").Return(adminSession, nil)
 	mockAuth.grantAdmin()
-	mockAuth.On("DeleteUser", ctx, "22222222-2222-2222-2222-222222222222").Return(nil)
+	mockAuth.On("DeleteUser", ctx, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "22222222-2222-2222-2222-222222222222").Return(nil)
 
 	handler := &Handler{auth: mockAuth}
 
@@ -286,6 +286,52 @@ func TestHandler_deleteUser_SelfDeletion(t *testing.T) {
 	assert.Error(t, err)
 	assert.Nil(t, result)
 	assert.Contains(t, err.Error(), "cannot delete your own account")
+}
+
+func TestHandler_deleteUser_PermissionCeiling(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	actorID := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+	targetID := "22222222-2222-2222-2222-222222222222"
+	detailErr := fmt.Errorf(`%w: cannot delete a user with access to cloud account "acct-B" beyond your own account scope`, auth.ErrPermissionCeiling)
+
+	t.Run("with view groups returns detailed 403", func(t *testing.T) {
+		mockAuth := new(MockAuthService)
+		t.Cleanup(func() { mockAuth.AssertExpectations(t) })
+		mockAuth.On("ValidateSession", ctx, "scoped-admin-token").Return(&Session{UserID: actorID, Email: "scoped@example.com"}, nil)
+		mockAuth.grantAdmin()
+		mockAuth.On("DeleteUser", ctx, actorID, targetID).Return(detailErr)
+
+		handler := &Handler{auth: mockAuth}
+		req := &events.LambdaFunctionURLRequest{Headers: map[string]string{"Authorization": "Bearer scoped-admin-token"}}
+		result, err := handler.deleteUser(ctx, req, targetID)
+		require.Error(t, err)
+		assert.Nil(t, result)
+		ce, ok := IsClientError(err)
+		require.True(t, ok, "ErrPermissionCeiling must map to a ClientError")
+		assert.Equal(t, 403, ce.code)
+		assert.Contains(t, ce.Error(), "acct-B")
+	})
+
+	t.Run("without view groups redacts account detail", func(t *testing.T) {
+		mockAuth := new(MockAuthService)
+		t.Cleanup(func() { mockAuth.AssertExpectations(t) })
+		mockAuth.On("ValidateSession", ctx, "scoped-token").Return(&Session{UserID: actorID, Email: "scoped@example.com"}, nil)
+		mockAuth.On("HasPermissionAPI", ctx, actorID, "delete", "users").Return(true, nil)
+		mockAuth.On("HasPermissionAPI", ctx, actorID, "view", "groups").Return(false, nil)
+		mockAuth.On("DeleteUser", ctx, actorID, targetID).Return(detailErr)
+
+		handler := &Handler{auth: mockAuth}
+		req := &events.LambdaFunctionURLRequest{Headers: map[string]string{"Authorization": "Bearer scoped-token"}}
+		result, err := handler.deleteUser(ctx, req, targetID)
+		require.Error(t, err)
+		assert.Nil(t, result)
+		ce, ok := IsClientError(err)
+		require.True(t, ok, "ErrPermissionCeiling must map to a ClientError")
+		assert.Equal(t, 403, ce.code)
+		assert.Equal(t, userDeleteDeniedMessage, ce.Error())
+		assert.NotContains(t, ce.Error(), "acct-B")
+	})
 }
 
 // Group management endpoint tests.
