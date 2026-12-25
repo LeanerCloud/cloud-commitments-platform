@@ -290,8 +290,10 @@ func (m *Manager) resolveGCPProvider(ctx context.Context, account config.CloudAc
 		return nil, fmt.Errorf("credentials: credential store required for non-ADC GCP account %s", account.ID)
 	}
 	gcpTS, err := credentials.ResolveGCPTokenSourceWithOpts(ctx, &account, m.credStore, credentials.GCPResolveOptions{
-		Signer:    m.oidcSigner,
-		IssuerURL: m.oidcIssuerURL,
+		Signer:        m.oidcSigner,
+		IssuerURL:     m.oidcIssuerURL,
+		FindADC:       m.gcpFindADC,
+		ImpersonateSA: m.gcpImpersonateSA,
 	})
 	if err != nil {
 		logging.Errorf("purchase[resolveGCPProvider]: token source resolution failed for account=%s after %s: %v",
@@ -299,12 +301,13 @@ func (m *Manager) resolveGCPProvider(ctx context.Context, account config.CloudAc
 		return nil, fmt.Errorf("credentials: resolve GCP for account %s (%s): %w", account.ID, account.Name, err)
 	}
 	if gcpTS == nil {
-		// ADC mode: no explicit token source -- use ambient credentials.
-		logging.Infof("purchase[resolveGCPProvider]: GCP ADC mode for account=%s (ambient credentials) in %s",
-			account.ID, time.Since(t0))
-		return nil, nil
+		return nil, fmt.Errorf("credentials: empty GCP token source for account %s", account.ID)
 	}
-	gcpProv, err := providerfactory.NewGCP(account.GCPProjectID, gcpTS)
+	projectID := strings.TrimSpace(account.GCPProjectID)
+	if projectID == "" {
+		return nil, fmt.Errorf("credentials: gcp_project_id is required for account %s", account.ID)
+	}
+	gcpProv, err := providerfactory.NewGCP(projectID, gcpTS)
 	if err != nil {
 		logging.Errorf("purchase[resolveGCPProvider]: GCP provider construction failed for account=%s after %s: %v",
 			account.ID, time.Since(t0), err)

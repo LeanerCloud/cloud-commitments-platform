@@ -19,6 +19,8 @@ import (
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/purchase"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/semaphore"
 )
@@ -82,24 +84,26 @@ type ManagerInterface interface {
 
 // Scheduler handles scheduled tasks.
 type Scheduler struct {
-	ambientAWSCreds aws.CredentialsProvider
-	config          config.StoreInterface
-	email           email.SenderInterface
-	providerFactory provider.FactoryInterface
-	credStore       credentials.CredentialStore
-	oidcSigner      oidc.Signer
-	assumeRoleSTS   credentials.STSClient
-	stsClient       STSClient
-	azureOptions    azureOptionsRefresher
-	purchase        ManagerInterface
-	bastionSTS      credentials.STSClientFactory
-	alertRetry      map[string]bool
-	dashboardURL    string
-	oidcIssuerURL   string
-	cacheTTL        time.Duration
-	alertRetryMu    sync.Mutex
-	collecting      atomic.Bool
-	isLambda        bool
+	ambientAWSCreds  aws.CredentialsProvider
+	config           config.StoreInterface
+	email            email.SenderInterface
+	providerFactory  provider.FactoryInterface
+	credStore        credentials.CredentialStore
+	oidcSigner       oidc.Signer
+	assumeRoleSTS    credentials.STSClient
+	stsClient        STSClient
+	azureOptions     azureOptionsRefresher
+	purchase         ManagerInterface
+	bastionSTS       credentials.STSClientFactory
+	gcpFindADC       func(ctx context.Context, scopes ...string) (*google.Credentials, error)
+	gcpImpersonateSA func(ctx context.Context, targetPrincipal string, scopes []string) (oauth2.TokenSource, error)
+	alertRetry       map[string]bool
+	dashboardURL     string
+	oidcIssuerURL    string
+	cacheTTL         time.Duration
+	alertRetryMu     sync.Mutex
+	collecting       atomic.Bool
+	isLambda         bool
 }
 
 // defaultCacheTTL is the fallback when CUDLY_RECOMMENDATION_CACHE_TTL is

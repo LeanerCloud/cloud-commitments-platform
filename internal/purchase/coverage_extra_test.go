@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
 )
 
 // Tests for mapServiceType to hit all branches.
@@ -187,19 +189,65 @@ func TestResolveGCPProvider_NoCredStoreNoADC(t *testing.T) {
 
 // Tests for resolveGCPProvider with application_default (nil credStore is okay).
 func TestResolveGCPProvider_ApplicationDefault(t *testing.T) {
-	m := &Manager{
-		credStore: nil,
-	}
+	dummyTS := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "adc-tok"})
 	account := config.CloudAccount{
 		ID:           "acc-gcp-adc",
 		Provider:     "gcp",
 		GCPAuthMode:  "application_default",
 		GCPProjectID: "my-project",
 	}
-	// application_default → returns (nil, nil) since ADC is ambient
-	result, err := m.resolveGCPProvider(context.Background(), account)
-	assert.NoError(t, err)
-	assert.Nil(t, result)
+
+	t.Run("matching host project returns pinned provider override", func(t *testing.T) {
+		m := &Manager{
+			gcpFindADC: func(_ context.Context, _ ...string) (*google.Credentials, error) {
+				return &google.Credentials{ProjectID: "my-project", TokenSource: dummyTS}, nil
+			},
+		}
+		result, err := m.resolveGCPProvider(context.Background(), account)
+		require.NoError(t, err)
+		require.NotNil(t, result, "resolveGCPProvider must never return nil ambient bypass")
+		assert.NotNil(t, result.ProviderOverride)
+	})
+
+	t.Run("cross-project without client email fails closed", func(t *testing.T) {
+		m := &Manager{
+			gcpFindADC: func(_ context.Context, _ ...string) (*google.Credentials, error) {
+				return &google.Credentials{ProjectID: "other-host-project", TokenSource: dummyTS}, nil
+			},
+		}
+		result, err := m.resolveGCPProvider(context.Background(), account)
+		assert.Nil(t, result)
+		require.Error(t, err)
+		assert.ErrorIs(t, err, credentials.ErrGCPNotHostProject)
+		assert.NotContains(t, err.Error(), "other-host-project")
+	})
+
+	t.Run("client email impersonates SA and returns pinned provider override", func(t *testing.T) {
+		impersonated := account
+		impersonated.GCPClientEmail = "cudly@my-project.iam.gserviceaccount.com"
+		var gotSA string
+		m := &Manager{
+			gcpImpersonateSA: func(_ context.Context, targetPrincipal string, _ []string) (oauth2.TokenSource, error) {
+				gotSA = targetPrincipal
+				return dummyTS, nil
+			},
+		}
+		result, err := m.resolveGCPProvider(context.Background(), impersonated)
+		require.NoError(t, err)
+		require.NotNil(t, result)
+		assert.NotNil(t, result.ProviderOverride)
+		assert.Equal(t, impersonated.GCPClientEmail, gotSA)
+	})
+
+	t.Run("missing project id fails closed", func(t *testing.T) {
+		empty := account
+		empty.GCPProjectID = "   "
+		m := &Manager{}
+		result, err := m.resolveGCPProvider(context.Background(), empty)
+		assert.Nil(t, result)
+		require.Error(t, err)
+		assert.ErrorIs(t, err, credentials.ErrGCPMissingProjectID)
+	})
 }
 
 // Tests for the claim funnel: a claimed notified row runs to a successful purchase.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
@@ -382,28 +383,9 @@ func (s *Scheduler) collectGCPRecommendations(ctx context.Context, globalCfg *co
 }
 
 func (s *Scheduler) collectGCPForAccount(ctx context.Context, acct config.CloudAccount, planTerm bool) ([]config.RecommendationRecord, *sweepGap, error) {
-	gcpTS, err := credentials.ResolveGCPTokenSourceWithOpts(ctx, &acct, s.credStore, credentials.GCPResolveOptions{
-		Signer:    s.oidcSigner,
-		IssuerURL: s.oidcIssuerURL,
-	})
+	prov, err := s.buildGCPAccountProvider(ctx, &acct)
 	if err != nil {
-		return nil, nil, fmt.Errorf("resolve credentials: %w", err)
-	}
-
-	var prov provider.Provider
-	if gcpTS != nil {
-		created, createErr := providerfactory.NewGCP(acct.GCPProjectID, gcpTS)
-		if createErr != nil {
-			return nil, nil, fmt.Errorf("create provider: %w", createErr)
-		}
-		prov = created
-	} else {
-		// ADC mode (application_default): use ambient credentials
-		created, createErr := s.providerFactory.CreateAndValidateProvider(ctx, "gcp", nil)
-		if createErr != nil {
-			return nil, nil, fmt.Errorf("create ambient GCP provider: %w", createErr)
-		}
-		prov = created
+		return nil, nil, err
 	}
 
 	recClient, err := prov.GetRecommendationsClient(ctx)
@@ -416,6 +398,41 @@ func (s *Scheduler) collectGCPForAccount(ctx context.Context, acct config.CloudA
 		return nil, nil, fmt.Errorf("get recommendations: %w", err)
 	}
 	return s.tagAccount(s.convertRecommendations(recs, "gcp"), acct.ID), gap, nil
+}
+
+func (s *Scheduler) buildGCPAccountProvider(ctx context.Context, acct *config.CloudAccount) (provider.Provider, error) {
+	gcpTS, err := credentials.ResolveGCPTokenSourceWithOpts(ctx, acct, s.credStore, credentials.GCPResolveOptions{
+		Signer:        s.oidcSigner,
+		IssuerURL:     s.oidcIssuerURL,
+		FindADC:       s.gcpFindADC,
+		ImpersonateSA: s.gcpImpersonateSA,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("resolve credentials: %w", err)
+	}
+	if gcpTS == nil {
+		return nil, fmt.Errorf("resolve credentials: empty GCP token source for account %s", acct.ID)
+	}
+	projectID := strings.TrimSpace(acct.GCPProjectID)
+	if projectID == "" {
+		return nil, fmt.Errorf("cloud account %s has no gcp_project_id configured", acct.ID)
+	}
+	if acct.GCPAuthMode == "application_default" && s.providerFactory != nil {
+		prov, createErr := s.providerFactory.CreateAndValidateProvider(ctx, "gcp", &provider.Config{
+			Name:           "gcp",
+			GCPProjectID:   projectID,
+			GCPTokenSource: gcpTS,
+		})
+		if createErr != nil {
+			return nil, fmt.Errorf("create provider: %w", createErr)
+		}
+		return prov, nil
+	}
+	prov, createErr := providerfactory.NewGCP(projectID, gcpTS)
+	if createErr != nil {
+		return nil, fmt.Errorf("create provider: %w", createErr)
+	}
+	return prov, nil
 }
 
 // enabledAccounts returns all enabled cloud accounts for the given provider.

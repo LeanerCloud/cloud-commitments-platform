@@ -16,6 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
 	"google.golang.org/api/googleapi"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -163,6 +165,9 @@ func TestCollectProvider_RegisteredAccountPartialSweep(t *testing.T) {
 				}
 				s, store := newPartialSweepScheduler(t, tc.provider, sweepErr)
 				s.stsClient = &fakeSTSClient{accountID: hostExternalID}
+				s.gcpFindADC = func(_ context.Context, _ ...string) (*google.Credentials, error) {
+					return &google.Credentials{ProjectID: "proj-a", TokenSource: oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "tok"})}, nil
+				}
 				store.ExpectedCalls = nil // replace the ambient-path listing with one registered account
 				store.On("ListCloudAccounts", mock.Anything, mock.Anything).
 					Return([]config.CloudAccount{tc.account}, nil).Once()

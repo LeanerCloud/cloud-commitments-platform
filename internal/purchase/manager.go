@@ -17,6 +17,8 @@ import (
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/oidc"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
 )
 
 // STSClient interface for AWS STS operations.
@@ -63,19 +65,21 @@ type AttemptJournal interface {
 
 // Manager handles purchase workflow.
 type Manager struct {
-	resolver        stepResolver
-	email           email.SenderInterface
-	stsClient       STSClient
-	assumeRoleSTS   credentials.STSClient
-	config          config.StoreInterface
-	ambientAWSCreds aws.CredentialsProvider
-	credStore       credentials.CredentialStore
-	attemptJournal  AttemptJournal
-	providerFactory provider.FactoryInterface
-	oidcSigner      oidc.Signer
-	bastionSTS      credentials.STSClientFactory
-	oidcIssuerURL   string
-	dashboardURL    string
+	resolver         stepResolver
+	email            email.SenderInterface
+	stsClient        STSClient
+	assumeRoleSTS    credentials.STSClient
+	config           config.StoreInterface
+	ambientAWSCreds  aws.CredentialsProvider
+	credStore        credentials.CredentialStore
+	attemptJournal   AttemptJournal
+	providerFactory  provider.FactoryInterface
+	oidcSigner       oidc.Signer
+	bastionSTS       credentials.STSClientFactory
+	gcpFindADC       func(ctx context.Context, scopes ...string) (*google.Credentials, error)
+	gcpImpersonateSA func(ctx context.Context, targetPrincipal string, scopes []string) (oauth2.TokenSource, error)
+	oidcIssuerURL    string
+	dashboardURL     string
 	// budgets lets tests shorten purchase deadlines. Production leaves it
 	// zero, which means the default durations below.
 	budgets    purchaseBudgets

@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
 )
 
 // collectGCPAmbientWith runs the ambient GCP collection with the given global
@@ -83,7 +85,13 @@ func TestCollectGCPRecommendations_PlanTermReachesRegisteredAccountPath(t *testi
 				{ID: "acct-1", Provider: "gcp", ExternalID: "p1", GCPProjectID: "p1", GCPAuthMode: "application_default", Enabled: true},
 			}, nil)
 
-			s := &Scheduler{config: store, providerFactory: factory}
+			s := &Scheduler{
+				config:          store,
+				providerFactory: factory,
+				gcpFindADC: func(_ context.Context, _ ...string) (*google.Credentials, error) {
+					return &google.Credentials{ProjectID: "p1", TokenSource: oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "tok"})}, nil
+				},
+			}
 			_, _, _, err := s.collectGCPRecommendations(context.Background(), tc.cfg)
 			require.NoError(t, err)
 			rc.AssertExpectations(t)
