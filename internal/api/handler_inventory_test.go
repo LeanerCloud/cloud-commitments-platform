@@ -487,6 +487,77 @@ func TestHandler_getCoverageBreakdown_Integration(t *testing.T) {
 	assert.InDelta(t, 30.0, *aws.OverallCoveragePct, 0.001)
 }
 
+func TestHandler_getCoverageBreakdown_DedupesVariantsPerCell(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	mockStore := new(MockConfigStore)
+	mockScheduler := new(MockScheduler)
+	t.Cleanup(func() {
+		mockStore.AssertExpectations(t)
+		mockScheduler.AssertExpectations(t)
+	})
+
+	now := time.Now()
+	accID := "acc-1"
+	acc2ID := "acc-2"
+	purchases := []config.PurchaseHistoryRecord{
+		{
+			UpfrontCost: new(float64),
+			AccountID:   accID,
+			PurchaseID:  "p-1",
+			Provider:    "aws",
+			Service:     "ec2",
+			Timestamp:   now.AddDate(0, -1, 0),
+			Term:        1,
+			MonthlyCost: float64Ptr(250.0),
+		},
+	}
+	recs := []config.RecommendationRecord{
+		// Six mutually-exclusive (term, payment) variants for one physical cell;
+		// max (150) is in the middle so a keep-last bug fails.
+		{Provider: "aws", CloudAccountID: &accID, Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", Term: 1, Payment: "no-upfront", Savings: 100.0},
+		{Provider: "aws", CloudAccountID: &accID, Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", Term: 1, Payment: "partial-upfront", Savings: 110.0},
+		{Provider: "aws", CloudAccountID: &accID, Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", Term: 3, Payment: "all-upfront", Savings: 150.0},
+		{Provider: "aws", CloudAccountID: &accID, Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", Term: 1, Payment: "all-upfront", Savings: 120.0},
+		{Provider: "aws", CloudAccountID: &accID, Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", Term: 3, Payment: "no-upfront", Savings: 130.0},
+		{Provider: "aws", CloudAccountID: &accID, Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", Term: 3, Payment: "partial-upfront", Savings: 140.0},
+		// Same resource shape in a different account must NOT collapse with acc-1; adds 50.
+		{Provider: "aws", CloudAccountID: &acc2ID, Service: "ec2", Region: "us-east-1", ResourceType: "m5.large", Term: 1, Payment: "no-upfront", Savings: 50.0},
+		// Distinct physical cell in acc-1; adds 50.
+		{Provider: "aws", CloudAccountID: &accID, Service: "ec2", Region: "us-east-1", ResourceType: "c5.xlarge", Term: 1, Payment: "no-upfront", Savings: 50.0},
+		// Different provider; filtered out when provider=aws.
+		{Provider: "azure", CloudAccountID: &accID, Service: "vm", Region: "eastus", ResourceType: "D2s_v3", Term: 1, Payment: "no-upfront", Savings: 999.0},
+	}
+
+	mockStore.On("GetActivePurchaseHistory", ctx, mock.AnythingOfType("time.Time"), []string(nil), map[string][]string(nil)).Return(purchases, nil)
+	mockStore.ListCloudAccountsFn = func(_ context.Context, _ config.CloudAccountFilter) ([]config.CloudAccount, error) {
+		return []config.CloudAccount{}, nil
+	}
+	mockScheduler.On("ListRecommendations", mock.Anything, config.RecommendationFilter{}).Return(recs, nil)
+
+	mockAuth, req := adminInventoryReq(t, ctx)
+	handler := &Handler{auth: mockAuth, config: mockStore, scheduler: mockScheduler}
+
+	result, err := handler.getCoverageBreakdown(ctx, req, map[string]string{"provider": "aws"})
+	require.NoError(t, err)
+
+	resp, ok := result.(CoverageBreakdownResponse)
+	require.True(t, ok)
+	require.Len(t, resp.Providers, 3)
+
+	aws := resp.Providers[0]
+	require.Len(t, aws.Services, 1)
+	assert.InDelta(t, 250.0, aws.Services[0].OnDemandMonthly, 0.001, "must take max variant per cell (150 + 50 + 50), not sum all variants")
+	require.NotNil(t, aws.OverallCoveragePct)
+	// coverage = 250 / (250 + 250) * 100 = 50%
+	assert.InDelta(t, 50.0, *aws.OverallCoveragePct, 0.001)
+
+	azure := resp.Providers[1]
+	assert.Equal(t, "azure", azure.Provider)
+	assert.Nil(t, azure.Services, "azure rec must be filtered out when provider=aws")
+	assert.Nil(t, azure.OverallCoveragePct)
+}
+
 // TestHandler_getCoverageBreakdown_ProviderAndAccountChip locks down the CR
 // follow-up to PR #881: when the Main Header chips select BOTH a provider and
 // an account, getCoverageBreakdown must scope the on-demand (recommendations)

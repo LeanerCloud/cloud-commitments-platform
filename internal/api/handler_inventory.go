@@ -288,18 +288,25 @@ func buildCoverageRecFilter(params map[string]string) config.RecommendationFilte
 	return filter
 }
 
-// aggregateOnDemandByKey builds the "provider:service" → monthly-savings map
-// from a recommendation slice, applying an optional provider filter.
-// Pulled out of getCoverageBreakdown to keep that function under the
-// cyclomatic limit.
+// aggregateOnDemandByKey builds the "provider:service" -> monthly-savings map
+// from a recommendation slice, applying an optional provider filter and
+// collapsing mutually-exclusive per-(term, payment) variants per cell via
+// bestVariantPerCell using gross, unscaled, unnetted rec.Savings.
 func aggregateOnDemandByKey(recs []config.RecommendationRecord, providerFilter string) map[string]float64 {
-	out := make(map[string]float64)
-	for i := range recs {
-		rec := recs[i]
-		if providerFilter != "" && rec.Provider != providerFilter {
-			continue
+	filtered := recs
+	if providerFilter != "" {
+		filtered = make([]config.RecommendationRecord, 0, len(recs))
+		for i := range recs {
+			if recs[i].Provider == providerFilter {
+				filtered = append(filtered, recs[i])
+			}
 		}
-		out[rec.Provider+":"+rec.Service] += rec.Savings
+	}
+	reps := bestVariantPerCell(filtered, nil, make([]netResult, len(filtered)))
+	out := make(map[string]float64, len(reps))
+	for i := range reps {
+		rep := reps[i]
+		out[rep.rec.Provider+":"+rep.rec.Service] += rep.scaled
 	}
 	return out
 }
