@@ -161,6 +161,8 @@ func TestUpdateUser_RejectsZeroGroups(t *testing.T) {
 
 	existing := &User{ID: "u1", GroupIDs: []string{viewerGroup().ID}, Active: true}
 	mockStore.On("GetUserByID", ctx, "u1").Return(existing, nil)
+	mockStore.On("GetUserByID", ctx, "actor").Return(&User{ID: "actor", GroupIDs: []string{DefaultAdminGroupID}, Active: true}, nil)
+	mockStore.On("GetGroup", ctx, DefaultAdminGroupID).Return(adminGroup(), nil)
 
 	empty := []string{}
 	_, err := svc.UpdateUser(ctx, "actor", "u1", UpdateUserRequest{GroupIDs: empty})

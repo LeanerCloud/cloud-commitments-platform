@@ -176,6 +176,9 @@ func (s *Service) checkCreateUserGroups(ctx context.Context, actorUserID string,
 		if err := s.checkMembershipGrantCeiling(ctx, actorUserID, groupIDs); err != nil {
 			return err
 		}
+		if err := s.checkMembershipAccountGrant(ctx, actorUserID, groupIDs); err != nil {
+			return err
+		}
 	}
 	return s.checkGroupCombination(ctx, groupIDs)
 }
@@ -352,6 +355,10 @@ func (s *Service) UpdateUser(ctx context.Context, actorUserID, userID string, re
 	priorGroups := append([]string(nil), user.GroupIDs...)
 	priorActive := user.Active
 	readEmail := user.Email
+
+	if err := s.guardTargetAccountScope(ctx, actorUserID, userID, priorGroups, req.GroupIDs); err != nil {
+		return nil, err
+	}
 
 	applyUpdateUserRequest(user, req)
 
