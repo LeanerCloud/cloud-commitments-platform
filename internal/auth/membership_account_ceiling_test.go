@@ -127,16 +127,16 @@ func TestMembershipAccountCeiling_UpdateUserActive(t *testing.T) {
 	activeTrue, activeFalse := true, false
 	cases := []struct {
 		name        string
-		priorActive bool
 		reqActive   *bool
 		groups      []string
+		priorActive bool
 		wantErr     bool
 	}{
-		{"reactivate global admin", false, &activeTrue, []string{DefaultAdminGroupID}, true},
-		{"deactivate tenant B user", true, &activeFalse, []string{acctScopeGroupB}, true},
-		{"reactivate empty-group user", false, &activeTrue, nil, true},
-		{"deactivate same-scope user", true, &activeFalse, []string{acctScopeGroupA}, false},
-		{"reactivate same-scope user", false, &activeTrue, []string{acctScopeGroupA}, false},
+		{"reactivate global admin", &activeTrue, []string{DefaultAdminGroupID}, false, true},
+		{"deactivate tenant B user", &activeFalse, []string{acctScopeGroupB}, true, true},
+		{"reactivate empty-group user", &activeTrue, nil, false, true},
+		{"deactivate same-scope user", &activeFalse, []string{acctScopeGroupA}, true, false},
+		{"reactivate same-scope user", &activeTrue, []string{acctScopeGroupA}, false, false},
 	}
 
 	for _, tc := range cases {
