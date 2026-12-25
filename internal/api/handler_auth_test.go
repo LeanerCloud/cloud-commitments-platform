@@ -1230,6 +1230,47 @@ func TestHandler_credentialWritesMapConcurrentChangeToConflict(t *testing.T) {
 	}
 }
 
+func TestHandler_passwordPolicyErrorsMapTo400(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	userID := "12345678-1234-1234-1234-123456789abc"
+	mockAuth := new(MockAuthService)
+	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
+	policyErr := fmt.Errorf("%w: password must be at least 12 characters", auth.ErrPasswordPolicy)
+	reusedErr := fmt.Errorf("%w: password has been used recently, please choose a different password", auth.ErrPasswordPolicy)
+	mockAuth.On("ValidateSession", ctx, "test-token").Return(&Session{UserID: userID}, nil)
+	mockAuth.On("UpdateUserProfile", mock.Anything, userID, "", "oldpass", "weak").Return(policyErr)
+	mockAuth.On("ChangePasswordAPI", ctx, userID, "oldpass", "reused").Return(reusedErr)
+	mockAuth.On("ConfirmPasswordReset", ctx, PasswordResetConfirm{Token: "tok", NewPassword: "weak"}).Return(fmt.Errorf("%w: rejected", auth.ErrPasswordPolicy))
+
+	handler := &Handler{auth: mockAuth, rateLimiter: NewInMemoryRateLimiter()}
+	old := base64.StdEncoding.EncodeToString([]byte("oldpass"))
+	weak := base64.StdEncoding.EncodeToString([]byte("weak"))
+	reused := base64.StdEncoding.EncodeToString([]byte("reused"))
+	headers := map[string]string{"Authorization": "Bearer test-token"}
+
+	_, profileErr := handler.updateProfile(ctx, &events.LambdaFunctionURLRequest{Headers: headers,
+		Body: `{"current_password": "` + old + `", "new_password": "` + weak + `"}`})
+	_, passwordErr := handler.changePassword(ctx, &events.LambdaFunctionURLRequest{Headers: headers,
+		Body: `{"current_password": "` + old + `", "new_password": "` + reused + `"}`})
+	_, resetErr := handler.resetPassword(ctx, &events.LambdaFunctionURLRequest{
+		Body: `{"token": "tok", "new_password": "` + weak + `"}`})
+
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"profile":        {profileErr, "at least 12 characters"},
+		"changePassword": {passwordErr, "used recently"},
+		"resetPassword":  {resetErr, "rejected"},
+	} {
+		ce, ok := IsClientError(tc.err)
+		require.True(t, ok, "%s: ErrPasswordPolicy must map to ClientError 400, got %v", name, tc.err)
+		assert.Equal(t, 400, ce.code, name)
+		assert.Contains(t, ce.Error(), tc.want, name)
+	}
+}
+
 // TestHandler_resetPassword_DecodesBase64 verifies issue #356: the
 // resetPassword handler must base64-decode new_password before forwarding to
 // the service, matching the pattern used by login / change-password /

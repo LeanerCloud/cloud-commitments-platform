@@ -32,7 +32,7 @@ func (s *Service) SetupAdmin(ctx context.Context, req SetupAdminRequest) (*Login
 
 	err = s.validatePassword(req.Password)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrPasswordPolicy, err)
+		return nil, err
 	}
 
 	passwordHash, err := s.hashPassword(req.Password)
@@ -141,10 +141,7 @@ func (s *Service) validateCreateUserRequest(ctx context.Context, req CreateUserR
 		return email, nil
 	}
 	if err := s.validatePassword(req.Password); err != nil {
-		// validatePassword returns specific messages ("must be at least N
-		// characters", "common password", etc.); wrap so the handler can
-		// detect the category while keeping the message detail.
-		return "", fmt.Errorf("%w: %w", ErrPasswordPolicy, err)
+		return "", err
 	}
 	return email, nil
 }

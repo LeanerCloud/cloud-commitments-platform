@@ -59,10 +59,12 @@ func (h *Handler) forgotPassword(ctx context.Context, req *events.LambdaFunction
 }
 
 // isResetPasswordClientError reports whether err originates from a user-correctable
-// condition during password reset. The substring list is intentionally narrow and
-// is matched against the error messages produced by internal/auth/service_password.go.
-// When adding a new client-correctable error in the service, add its substring here too.
+// condition during password reset: either auth.ErrPasswordPolicy or one of the
+// narrow error substrings produced by internal/auth/service_password.go.
 func isResetPasswordClientError(err error) bool {
+	if errors.Is(err, auth.ErrPasswordPolicy) {
+		return true
+	}
 	s := err.Error()
 	return strings.Contains(s, "current password") ||
 		strings.Contains(s, "used recently") ||

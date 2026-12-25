@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"strings"
 	"testing"
 	"time"
 
@@ -1229,5 +1230,54 @@ func TestCheckPasswordHistory(t *testing.T) {
 		err := service.checkPasswordHistory(oldPassword, currentHash, []string{hash1, hash2, hash3})
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "used recently")
+	})
+}
+
+func TestPasswordErrorsWrapErrPasswordPolicy(t *testing.T) {
+	service := newTestService()
+
+	t.Run("validatePassword wraps ErrPasswordPolicy for every rule", func(t *testing.T) {
+		for _, pw := range []string{
+			"Short1!",
+			strings.Repeat("Aa1!", 40),
+			"alllowercase1!",
+			"AAAbbb111!!!",
+		} {
+			err := service.validatePassword(pw)
+			require.Error(t, err, "password=%q", pw)
+			assert.ErrorIs(t, err, ErrPasswordPolicy, "password=%q", pw)
+		}
+	})
+
+	t.Run("checkPasswordHistory wraps ErrPasswordPolicy for current and reused", func(t *testing.T) {
+		currentHash, err := service.hashPassword("CurrentS3cur3!")
+		require.NoError(t, err)
+		oldHash, err := service.hashPassword("OldS3cur3123!")
+		require.NoError(t, err)
+
+		errCurr := service.checkPasswordHistory("CurrentS3cur3!", currentHash, nil)
+		require.Error(t, errCurr)
+		assert.ErrorIs(t, errCurr, ErrPasswordPolicy)
+		assert.Contains(t, errCurr.Error(), "current password")
+
+		errHist := service.checkPasswordHistory("OldS3cur3123!", currentHash, []string{oldHash})
+		require.Error(t, errHist)
+		assert.ErrorIs(t, errHist, ErrPasswordPolicy)
+		assert.Contains(t, errHist.Error(), "used recently")
+	})
+
+	t.Run("CreateUser validator does not double-wrap ErrPasswordPolicy", func(t *testing.T) {
+		mockStore := new(MockStore)
+		svc := createTestService(mockStore, new(MockEmailSender))
+		mockStore.On("GetUserByEmail", context.Background(), "new@example.com").Return(nil, nil).Once()
+
+		_, err := svc.validateCreateUserRequest(context.Background(), CreateUserRequest{
+			Email:    "new@example.com",
+			Password: "weak",
+			GroupIDs: []string{"g1"},
+		})
+		require.Error(t, err)
+		assert.ErrorIs(t, err, ErrPasswordPolicy)
+		assert.Equal(t, 1, strings.Count(err.Error(), ErrPasswordPolicy.Error()))
 	})
 }

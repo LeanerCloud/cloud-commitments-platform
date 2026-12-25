@@ -129,13 +129,13 @@ func (s *Service) checkPasswordHistory(newPassword, currentHash string, password
 	// Check against current password first; distinct message so the user
 	// can tell "I typed my current one" from "this matches an old one".
 	if currentHash != "" && s.verifyPassword(newPassword, currentHash) {
-		return fmt.Errorf("this is your current password, choose a different one")
+		return fmt.Errorf("%w: this is your current password, choose a different one", ErrPasswordPolicy)
 	}
 
 	// Check against all stored password hashes in history
 	for _, oldHash := range passwordHistory {
 		if s.verifyPassword(newPassword, oldHash) {
-			return fmt.Errorf("password has been used recently, please choose a different password")
+			return fmt.Errorf("%w: password has been used recently, please choose a different password", ErrPasswordPolicy)
 		}
 	}
 	return nil
@@ -156,6 +156,13 @@ func addToPasswordHistory(currentHash string, existingHistory []string) []string
 
 // validatePassword validates password requirements following NIST guidelines.
 func (s *Service) validatePassword(password string) error {
+	if err := s.validatePasswordRules(password); err != nil {
+		return fmt.Errorf("%w: %w", ErrPasswordPolicy, err)
+	}
+	return nil
+}
+
+func (s *Service) validatePasswordRules(password string) error {
 	// Check minimum length
 	if len(password) < minPasswordLength {
 		return fmt.Errorf("password must be at least %d characters", minPasswordLength)

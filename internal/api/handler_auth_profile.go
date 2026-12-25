@@ -57,11 +57,13 @@ func (h *Handler) updateProfile(ctx context.Context, req *events.LambdaFunctionU
 //
 //   - ErrCurrentPasswordIncorrect -> 401 with a precise message (the acting
 //     user is verifying their own credential, so specificity is safe).
+//   - ErrPasswordReverifyLocked -> 429: account is locked during re-verify.
 //   - ErrEmailInUse -> 409 with a neutral message that does NOT confirm whether
 //     another account holds the address; prevents account enumeration via the
 //     profile-update path (issue #929).
 //   - ErrUserChanged -> 409: the account changed after it was read (issue #474).
 //   - ErrInvalidEmail -> 400: the address is not a bare addr-spec (issue #104).
+//   - ErrPasswordPolicy -> 400: password violates policy or history rules.
 //   - All other errors pass through unchanged for handleRequestError to render
 //     as 500.
 func mapProfileUpdateError(err error) error {
@@ -76,6 +78,8 @@ func mapProfileUpdateError(err error) error {
 		return NewClientError(409, auth.ErrUserChanged.Error())
 	case errors.Is(err, auth.ErrInvalidEmail):
 		return NewClientError(400, auth.ErrInvalidEmail.Error())
+	case errors.Is(err, auth.ErrPasswordPolicy):
+		return NewClientError(400, err.Error())
 	}
 	return err
 }
@@ -86,7 +90,7 @@ func mapChangePasswordError(err error) error {
 	if errors.Is(err, auth.ErrUserChanged) {
 		return NewClientError(409, err.Error())
 	}
-	if errors.Is(err, auth.ErrCurrentPasswordIncorrect) || errors.Is(err, auth.ErrPasswordReverifyLocked) {
+	if errors.Is(err, auth.ErrCurrentPasswordIncorrect) || errors.Is(err, auth.ErrPasswordReverifyLocked) || errors.Is(err, auth.ErrPasswordPolicy) {
 		return mapProfileUpdateError(err)
 	}
 	return err
