@@ -240,13 +240,13 @@ func TestResolveAzureTokenCredential_WIF_NoSigner(t *testing.T) {
 // ResolveGCPTokenSource
 // ---------------------------------------------------------------------------
 
-func TestResolveGCPTokenSource_ApplicationDefault_ReturnsNil(t *testing.T) {
+func TestResolveGCPTokenSource_ApplicationDefault_RequiresProjectID(t *testing.T) {
 	account := &config.CloudAccount{
 		ID:          "acct1",
 		GCPAuthMode: "application_default",
 	}
 	src, err := ResolveGCPTokenSource(context.Background(), account, nil)
-	require.NoError(t, err)
+	assert.ErrorIs(t, err, ErrGCPMissingProjectID)
 	assert.Nil(t, src)
 }
 

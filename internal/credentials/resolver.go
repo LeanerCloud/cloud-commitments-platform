@@ -395,10 +395,11 @@ func ResolveGCPTokenSource(ctx context.Context, account *config.CloudAccount, st
 // stored-JSON accounts keep working.
 //
 // Routes by GCPAuthMode:
-//   - application_default → returns (nil, nil); caller uses ADC.
-//   - workload_identity_federation → federated (if no stored cred and
+//   - application_default -> impersonates gcp_client_email if set, otherwise
+//     verifies ADC project matches gcp_project_id and returns ADC token source.
+//   - workload_identity_federation -> federated (if no stored cred and
 //     signer+issuer+audience present) or legacy stored-JSON.
-//   - service_account_key (or empty) → stored-JSON path.
+//   - service_account_key (or empty) -> stored-JSON path.
 func ResolveGCPTokenSourceWithOpts(
 	ctx context.Context,
 	account *config.CloudAccount,
@@ -406,7 +407,7 @@ func ResolveGCPTokenSourceWithOpts(
 	opts GCPResolveOptions,
 ) (oauth2.TokenSource, error) {
 	if account.GCPAuthMode == "application_default" {
-		return nil, nil
+		return resolveGCPADCTokenSource(ctx, account, opts)
 	}
 	if account.GCPAuthMode == "workload_identity_federation" {
 		return resolveGCPWIFCredential(ctx, account, store, opts)

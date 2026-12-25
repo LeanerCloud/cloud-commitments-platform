@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
 	"golang.org/x/oauth2/google/externalaccount"
 
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/oidc"
@@ -106,6 +107,10 @@ func BuildGCPFederatedCredential(
 type GCPResolveOptions struct {
 	// Signer is the OIDC issuer signer for this CUDly deployment.
 	Signer oidc.Signer
+	// FindADC overrides google.FindDefaultCredentials (used in tests).
+	FindADC func(ctx context.Context, scopes ...string) (*google.Credentials, error)
+	// ImpersonateSA overrides impersonate.CredentialsTokenSource (used in tests).
+	ImpersonateSA func(ctx context.Context, targetPrincipal string, scopes []string) (oauth2.TokenSource, error)
 	// IssuerURL is the base URL this deployment publishes OIDC at
 	// (e.g. "https://<cudly>/oidc"). Must match what the target GCP
 	// Workload Identity Pool provider's issuer-uri is registered as.
