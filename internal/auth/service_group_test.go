@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -254,12 +255,29 @@ func TestService_DeleteGroup(t *testing.T) {
 		// system-managed one (issue #1629).
 		mockStore.On("GetGroup", ctx, "group-123").
 			Return(&Group{ID: "group-123", Name: "Test Team"}, nil).Once()
-		mockStore.On("ListUsers", ctx).Return([]User{}, nil).Once()
+		mockStore.On("CountGroupMembers", ctx, "group-123").Return(0, nil).Once()
 		mockStore.On("DeleteGroup", ctx, "group-123").Return(nil).Once()
 
 		err := service.DeleteGroup(ctx, "group-123")
 		require.NoError(t, err)
 
+		mockStore.AssertExpectations(t)
+	})
+
+	t.Run("membership count error fails closed", func(t *testing.T) {
+		mockStore := new(MockStore)
+		service := createTestService(mockStore, new(MockEmailSender))
+
+		countErr := fmt.Errorf("count failed")
+		mockStore.On("GetGroup", ctx, "group-123").
+			Return(&Group{ID: "group-123", Name: "Test Team"}, nil).Once()
+		mockStore.On("CountGroupMembers", ctx, "group-123").Return(0, countErr).Once()
+
+		err := service.DeleteGroup(ctx, "group-123")
+		require.Error(t, err)
+		assert.ErrorIs(t, err, countErr)
+		assert.Contains(t, err.Error(), "failed to check group membership")
+		mockStore.AssertNotCalled(t, "DeleteGroup", mock.Anything, mock.Anything)
 		mockStore.AssertExpectations(t)
 	})
 }

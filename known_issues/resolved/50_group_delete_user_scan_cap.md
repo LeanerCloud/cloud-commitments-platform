@@ -1,6 +1,6 @@
 # Known Issues: Group delete membership check is capped
 
-> **Audit status (2026-12-10):** `1 needs triage · 0 resolved`
+> **Audit status (2026-12-25):** `0 needs triage · 1 resolved`
 
 ## LOW: The "group still has members" guard only sees the first 10000 users
 
@@ -10,4 +10,4 @@
 
 **Why deferred:** No deployment is near 10000 users. A dedicated store query (`EXISTS ... group_ids @> ARRAY[$1]`) would remove the cap but adds a store method for a case nobody hits yet.
 
-**Status:** Open. Issue to be filed.
+**Status:** Resolved in #2017. `DeleteGroup` now calls the existing `Store.CountGroupMembers(ctx, groupID)` query instead of scanning `ListUsers`.

@@ -89,25 +89,27 @@ func TestSystemManagedGroup_Immutable(t *testing.T) {
 		t.Cleanup(func() { mockStore.AssertExpectations(t) })
 		svc := newCeilingService(t, mockStore)
 
-		stubTargetGroup(ctx, mockStore, &Group{ID: ceilingTargetID, Name: "Team"})
+		mockStore.On("GetGroup", ctx, ceilingTargetID).Return(&Group{ID: ceilingTargetID, Name: "Team"}, nil)
+		mockStore.On("CountGroupMembers", ctx, ceilingTargetID).Return(0, nil).Once()
 		mockStore.On("DeleteGroup", ctx, ceilingTargetID).Return(nil).Once()
 
 		require.NoError(t, svc.DeleteGroup(ctx, ceilingTargetID))
 	})
 
 	t.Run("a group still referenced by a user is refused", func(t *testing.T) {
-		mockStore := new(MockStore)
-		t.Cleanup(func() { mockStore.AssertExpectations(t) })
-		svc := newCeilingService(t, mockStore)
+		for _, count := range []int{1, 10001} {
+			mockStore := new(MockStore)
+			t.Cleanup(func() { mockStore.AssertExpectations(t) })
+			svc := newCeilingService(t, mockStore)
 
-		mockStore.On("GetGroup", ctx, ceilingTargetID).Return(&Group{ID: ceilingTargetID, Name: "Team"}, nil)
-		mockStore.On("ListUsers", ctx).Return([]User{
-			{ID: "u1", GroupIDs: []string{"other", ceilingTargetID}},
-		}, nil).Once()
+			mockStore.On("GetGroup", ctx, ceilingTargetID).Return(&Group{ID: ceilingTargetID, Name: "Team"}, nil)
+			mockStore.On("CountGroupMembers", ctx, ceilingTargetID).Return(count, nil).Once()
 
-		err := svc.DeleteGroup(ctx, ceilingTargetID)
+			err := svc.DeleteGroup(ctx, ceilingTargetID)
 
-		assert.ErrorIs(t, err, ErrGroupInUse)
-		mockStore.AssertNotCalled(t, "DeleteGroup", mock.Anything, mock.Anything)
+			assert.ErrorIs(t, err, ErrGroupInUse)
+			mockStore.AssertNotCalled(t, "ListUsers", mock.Anything)
+			mockStore.AssertNotCalled(t, "DeleteGroup", mock.Anything, mock.Anything)
+		}
 	})
 }

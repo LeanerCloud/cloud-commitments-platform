@@ -253,7 +253,7 @@ func TestAuthServiceAdapter_DeleteGroup(t *testing.T) {
 
 	// DeleteGroup loads the group first to refuse system-managed ones (#1629).
 	mockStore.On("GetGroup", ctx, "group-1").Return(&auth.Group{ID: "group-1", Name: "team"}, nil)
-	mockStore.On("ListUsers", ctx).Return([]auth.User{}, nil)
+	mockStore.On("CountGroupMembers", ctx, "group-1").Return(0, nil)
 	mockStore.On("DeleteGroup", ctx, "group-1").Return(nil)
 
 	err := adapter.DeleteGroup(ctx, "group-1")
