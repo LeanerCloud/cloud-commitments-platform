@@ -158,6 +158,59 @@ func TestLoadStoredGCPTokenSource_WIF_RejectsBadEndpoints(t *testing.T) {
 	}
 }
 
+func TestValidateGCPServiceAccountEndpoints(t *testing.T) {
+	require.NoError(t, ValidateGCPServiceAccountEndpoints("", ""))
+	require.NoError(t, ValidateGCPServiceAccountEndpoints("https://oauth2.googleapis.com/token", "googleapis.com"))
+	require.NoError(t, ValidateGCPServiceAccountEndpoints("https://accounts.google.com/o/oauth2/token", ""))
+
+	for _, bad := range []string{
+		"http://oauth2.googleapis.com/token",
+		"https://token.example.net/token",
+		"https://oauth2.googleapis.com.example.net/token",
+		"https://oauth2.googleapis.com:443/token",
+		"https://user@oauth2.googleapis.com/token",
+	} {
+		t.Run("token_uri/"+bad, func(t *testing.T) {
+			err := ValidateGCPServiceAccountEndpoints(bad, "googleapis.com")
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), bad)
+		})
+	}
+	for _, bad := range []string{"example.com", "googleapis.com.example.net", "GOOGLEAPIS.COM"} {
+		t.Run("universe_domain/"+bad, func(t *testing.T) {
+			err := ValidateGCPServiceAccountEndpoints("https://oauth2.googleapis.com/token", bad)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "universe_domain")
+			assert.NotContains(t, err.Error(), bad)
+		})
+	}
+}
+
+func TestCheckStoredGCPEndpoints_ServiceAccount(t *testing.T) {
+	good := []byte(`{"type":"service_account","token_uri":"https://oauth2.googleapis.com/token","universe_domain":"googleapis.com"}`)
+	require.NoError(t, checkStoredGCPEndpoints("acct1", good))
+
+	badURI := []byte(`{"type":"service_account","token_uri":"https://evil.example.net/token"}`)
+	err := checkStoredGCPEndpoints("acct1", badURI)
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "evil.example.net")
+
+	badUniv := []byte(`{"type":"service_account","universe_domain":"evil.example.net"}`)
+	err = checkStoredGCPEndpoints("acct1", badUniv)
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "evil.example.net")
+
+	badWIFUniv := wifConfigJSON(t, testSTSURL, testImpersonationURL)
+	var m map[string]any
+	require.NoError(t, json.Unmarshal(badWIFUniv, &m))
+	m["universe_domain"] = "evil.example.net"
+	raw, err := json.Marshal(m)
+	require.NoError(t, err)
+	err = checkStoredGCPEndpoints("acct1", raw)
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "evil.example.net")
+}
+
 // Decoding matches x/oauth2: JSON keys match struct tags case-insensitively
 // and the last duplicate wins, so the checked value is the one it would use.
 func TestLoadStoredGCPTokenSource_WIF_ChecksTheValueTheParserUses(t *testing.T) {

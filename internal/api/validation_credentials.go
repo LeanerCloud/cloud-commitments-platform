@@ -154,7 +154,7 @@ func validateCredentialPayload(credentialType string, payload map[string]interfa
 		if !payloadTypeMatches(payload, "service_account") {
 			return NewClientError(400, "gcp_service_account payload must have type=\"service_account\"")
 		}
-		return nil
+		return validateGCPServiceAccountEndpointKeys(payload)
 	case "gcp_workload_identity_config":
 		if err := validateGCPWIFPayload(payload); err != nil {
 			return err
@@ -210,20 +210,50 @@ func validateGCPWIFPayload(payload map[string]interface{}) error {
 // service-account impersonation URLs with credentials.ValidateGCPWIFEndpoints,
 // the same check the resolver runs before it uses a stored config. Runs after
 // the required-key checks, so token_url is a non-empty string here.
+func optionalNonEmptyString(payload map[string]interface{}, key string) (string, error) {
+	v, ok := payload[key]
+	if !ok {
+		return "", nil
+	}
+	s, isStr := v.(string)
+	if !isStr || strings.TrimSpace(s) == "" {
+		return "", NewClientError(400, fmt.Sprintf("credentials payload key %q must be a non-empty string", key))
+	}
+	return s, nil
+}
+
+func validateGCPServiceAccountEndpointKeys(payload map[string]interface{}) error {
+	tokenURI, err := optionalNonEmptyString(payload, "token_uri")
+	if err != nil {
+		return err
+	}
+	universeDomain, err := optionalNonEmptyString(payload, "universe_domain")
+	if err != nil {
+		return err
+	}
+	if err := credentials.ValidateGCPServiceAccountEndpoints(tokenURI, universeDomain); err != nil {
+		return NewClientError(400, "credentials payload for gcp_service_account: "+err.Error())
+	}
+	return nil
+}
+
 func validateGCPWIFEndpointKeys(payload map[string]interface{}) error {
 	tokenURL, ok := payload["token_url"].(string)
 	if !ok {
 		return NewClientError(400, "credentials payload key \"token_url\" must be a non-empty string")
 	}
-	impersonationURL := ""
-	if v, ok := payload["service_account_impersonation_url"]; ok {
-		s, isStr := v.(string)
-		if !isStr || strings.TrimSpace(s) == "" {
-			return NewClientError(400, "credentials payload key \"service_account_impersonation_url\" must be a non-empty string")
-		}
-		impersonationURL = s
+	impersonationURL, err := optionalNonEmptyString(payload, "service_account_impersonation_url")
+	if err != nil {
+		return err
 	}
 	if err := credentials.ValidateGCPWIFEndpoints(tokenURL, impersonationURL); err != nil {
+		return NewClientError(400, "credentials payload for gcp_workload_identity_config: "+err.Error())
+	}
+	universeDomain, err := optionalNonEmptyString(payload, "universe_domain")
+	if err != nil {
+		return err
+	}
+	if err := credentials.ValidateGCPUniverseDomain(universeDomain); err != nil {
 		return NewClientError(400, "credentials payload for gcp_workload_identity_config: "+err.Error())
 	}
 	return nil

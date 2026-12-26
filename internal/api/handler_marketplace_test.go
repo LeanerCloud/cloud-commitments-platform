@@ -160,6 +160,39 @@ func TestMarketplaceList_ConvertibleRejected(t *testing.T) {
 	cfgStore.AssertExpectations(t)
 }
 
+func TestMarketplaceList_ConvertibleUnauthorizedReturns403(t *testing.T) {
+	t.Parallel()
+	cfgStore := &MockConfigStore{}
+	authSvc := &MockAuthService{}
+
+	authSvc.On("ValidateSession", mock.Anything, "test-token").
+		Return(&Session{UserID: "user-1"}, nil)
+	authSvc.On("HasPermissionAPI", mock.Anything, "user-1", auth.ActionSellAny, auth.ResourcePurchases).
+		Return(false, nil)
+	authSvc.On("HasPermissionAPI", mock.Anything, "user-1", auth.ActionSellOwn, auth.ResourcePurchases).
+		Return(true, nil)
+	authSvc.On("GetAllowedAccountsAPI", mock.Anything, "user-1").
+		Return([]string{"other-acct"}, nil)
+	authSvc.On("HasPermissionForConstraintsAPI", mock.Anything, "user-1", auth.ActionSellOwn, auth.ResourcePurchases, mock.Anything).
+		Return(false, nil).Maybe()
+
+	row := standardRow()
+	row.OfferingClass = "convertible"
+	cfgStore.On("GetPurchaseHistoryByPurchaseID", mock.Anything, validMarketplacePurchaseID).
+		Return(row, nil)
+
+	h := newMarketplaceHandler(cfgStore, authSvc, &stubMarketplaceEC2{})
+	_, err := h.marketplaceList(context.Background(), marketplaceReq(), validMarketplacePurchaseID)
+
+	require.Error(t, err)
+	ce, ok := IsClientError(err)
+	require.True(t, ok)
+	assert.Equal(t, 403, ce.code)
+	assert.NotContains(t, err.Error(), "convertible")
+	assert.NotContains(t, err.Error(), "Standard")
+	cfgStore.AssertExpectations(t)
+}
+
 func TestMarketplaceList_SellOwnAllowed(t *testing.T) {
 	t.Parallel()
 	cfgStore := &MockConfigStore{}

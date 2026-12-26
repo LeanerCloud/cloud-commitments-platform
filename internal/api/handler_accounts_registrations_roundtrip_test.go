@@ -25,8 +25,8 @@ func TestSaveAccountCredentials_StoresTheSentPayloadUnderTheAccountAndType(t *te
 		{"azure client secret", "azure_client_secret", `{"client_secret":"example-client-secret"}`},
 		{"gcp service account, every allowed key", "gcp_service_account",
 			`{"type":"service_account","project_id":"example-project","private_key":"example-key","client_email":"sa@example-project.iam.gserviceaccount.com",` +
-				`"private_key_id":"kid","client_id":"cid","auth_uri":"https://accounts.example/auth","token_uri":"https://accounts.example/token",` +
-				`"auth_provider_x509_cert_url":"https://certs.example/provider","client_x509_cert_url":"https://certs.example/client","universe_domain":"example.com"}`},
+				`"private_key_id":"kid","client_id":"cid","auth_uri":"https://accounts.example/auth","token_uri":"https://oauth2.googleapis.com/token",` +
+				`"auth_provider_x509_cert_url":"https://certs.example/provider","client_x509_cert_url":"https://certs.example/client","universe_domain":"googleapis.com"}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

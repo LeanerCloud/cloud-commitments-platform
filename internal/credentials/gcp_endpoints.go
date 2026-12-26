@@ -13,11 +13,39 @@ import (
 const (
 	gcpSTSHost            = "sts.googleapis.com"
 	gcpIAMCredentialsHost = "iamcredentials.googleapis.com"
+	gcpOAuth2Host         = "oauth2.googleapis.com"
+	gcpAccountsHost       = "accounts.google.com"
+	gcpUniverseDomain     = "googleapis.com"
 )
 
-// gcpExternalAccountType is the "type" of a GCP external_account credential
-// config.
-const gcpExternalAccountType = "external_account"
+const (
+	gcpExternalAccountType = "external_account"
+	gcpServiceAccountType  = "service_account"
+)
+
+// ValidateGCPUniverseDomain requires universe_domain, when provided, to be
+// exactly "googleapis.com". The returned error never echoes the submitted value.
+func ValidateGCPUniverseDomain(universeDomain string) error {
+	if universeDomain != "" && universeDomain != gcpUniverseDomain {
+		return fmt.Errorf("universe_domain must be %s", gcpUniverseDomain)
+	}
+	return nil
+}
+
+// ValidateGCPServiceAccountEndpoints checks optional endpoint overrides on a
+// GCP service_account key JSON. token_uri, when set, must be an https URL on
+// oauth2.googleapis.com or accounts.google.com with no user info or explicit
+// port. universe_domain, when set, must be exactly googleapis.com. Errors
+// never echo submitted values.
+func ValidateGCPServiceAccountEndpoints(tokenURI, universeDomain string) error {
+	if tokenURI != "" {
+		u, err := url.Parse(tokenURI)
+		if err != nil || u.Scheme != "https" || u.User != nil || (u.Host != gcpOAuth2Host && u.Host != gcpAccountsHost) {
+			return fmt.Errorf("token_uri must be an https URL on %s or %s with no user info or port", gcpOAuth2Host, gcpAccountsHost)
+		}
+	}
+	return ValidateGCPUniverseDomain(universeDomain)
+}
 
 // ValidateGCPWIFEndpoints checks the endpoint URLs of a GCP external_account
 // credential config. token_url is required and must be an https URL whose
@@ -49,33 +77,41 @@ func checkGCPEndpoint(field, raw, host string) error {
 	return nil
 }
 
-// storedGCPExternalAccount holds the fields of a stored GCP credential JSON
-// that ValidateGCPWIFEndpoints checks. The JSON tags match the ones
-// golang.org/x/oauth2/google decodes the same file with, and decoding into a
-// struct (not a map) matches keys the same way, so both read the same values.
-type storedGCPExternalAccount struct {
+// storedGCPCredential holds the endpoint fields of a stored GCP credential JSON
+// checked by checkStoredGCPEndpoints. The JSON tags match the ones
+// golang.org/x/oauth2/google decodes with, so both resolve duplicate or
+// case-variant keys identically.
+type storedGCPCredential struct {
 	Type                           string `json:"type"`
 	TokenURL                       string `json:"token_url"`
 	ServiceAccountImpersonationURL string `json:"service_account_impersonation_url"`
+	TokenURI                       string `json:"token_uri"`
+	UniverseDomain                 string `json:"universe_domain"`
 }
 
 // checkStoredGCPEndpoints checks a stored GCP credential JSON before a token
-// source is built from it: when its type is external_account, its endpoints
-// must pass ValidateGCPWIFEndpoints. Other types are left to the parser.
-// Empty input passes so the caller can report the missing credential itself.
+// source is built from it. Empty input passes so the caller can report the
+// missing credential itself.
 func checkStoredGCPEndpoints(accountID string, raw []byte) error {
 	if len(raw) == 0 {
 		return nil
 	}
-	var cfg storedGCPExternalAccount
+	var cfg storedGCPCredential
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		return fmt.Errorf("credentials: parse gcp credentials for account %s: %w", accountID, err)
 	}
-	if cfg.Type != gcpExternalAccountType {
-		return nil
-	}
-	if err := ValidateGCPWIFEndpoints(cfg.TokenURL, cfg.ServiceAccountImpersonationURL); err != nil {
-		return fmt.Errorf("credentials: stored gcp workload identity config for account %s is not usable: %w; save the config again", accountID, err)
+	switch cfg.Type {
+	case gcpExternalAccountType:
+		if err := ValidateGCPWIFEndpoints(cfg.TokenURL, cfg.ServiceAccountImpersonationURL); err != nil {
+			return fmt.Errorf("credentials: stored gcp workload identity config for account %s is not usable: %w; save the config again", accountID, err)
+		}
+		if err := ValidateGCPUniverseDomain(cfg.UniverseDomain); err != nil {
+			return fmt.Errorf("credentials: stored gcp workload identity config for account %s is not usable: %w; save the config again", accountID, err)
+		}
+	case gcpServiceAccountType:
+		if err := ValidateGCPServiceAccountEndpoints(cfg.TokenURI, cfg.UniverseDomain); err != nil {
+			return fmt.Errorf("credentials: stored gcp service account key for account %s is not usable: %w; save the key again", accountID, err)
+		}
 	}
 	return nil
 }

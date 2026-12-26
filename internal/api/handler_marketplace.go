@@ -81,16 +81,16 @@ func (h *Handler) validateMarketplaceListRequest(ctx context.Context, req *event
 		return nil, body, NewClientError(404, "purchase not found")
 	}
 
-	// Reject explicitly non-standard classes before the RBAC call (fast path).
+	// Enforce sell-any / sell-own RBAC before revealing offering_class.
+	if err := h.authorizeSessionSell(ctx, session, action, row); err != nil {
+		return nil, body, err
+	}
+
+	// Reject explicitly non-standard classes (fast path).
 	// Empty offering_class is allowed here: the listing handler populates it
 	// lazily from AWS before performing the definitive check.
 	if isKnownNonStandardOfferingClass(row.OfferingClass) {
 		return nil, body, NewClientError(400, "only Standard Reserved Instances can be listed on the AWS Marketplace; this purchase has offering_class="+row.OfferingClass)
-	}
-
-	// Enforce sell-any / sell-own RBAC.
-	if err := h.authorizeSessionSell(ctx, session, action, row); err != nil {
-		return nil, body, err
 	}
 
 	// Reject if a listing is already active to avoid duplicate listings.
