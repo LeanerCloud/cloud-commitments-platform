@@ -1,6 +1,6 @@
 # Known Issues: Config Types and PostgreSQL Store
 
-> **Audit status (2026-04-21):** `0 still valid · 7 resolved · 0 partially fixed · 0 moved · 1 needs triage (DB rate limiter race — found in production logs)`
+> **Audit status (2026-12-26):** `0 still valid · 9 resolved · 0 needs triage`
 
 ## ~~CRITICAL: `SavePurchaseHistory` silently drops `cloud_account_id`~~ — RESOLVED
 

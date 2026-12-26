@@ -101,7 +101,7 @@ func (rl *DBRateLimiter) SetLimit(endpoint string, config RateLimitConfig) {
 // concurrent first-requests for the same id can never collide on the
 // PK (the older check-then-insert flow hit SQLSTATE 23505 in
 // production — see commit 9fa4170a1's sibling note in
-// known_issues/05_config_store_postgres.md).
+// known_issues/resolved/05_config_store_postgres.md).
 //
 // Behavior: each call increments `count` (or resets to 1 if the
 // window has expired). The returned `count` is then compared to

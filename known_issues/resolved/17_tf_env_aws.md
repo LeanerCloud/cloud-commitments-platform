@@ -1,6 +1,6 @@
 # Known Issues: Terraform AWS Environment
 
-> **Audit status (2026-04-21):** `0 still valid · 7 resolved · 1 not applicable · 0 partially fixed · 0 moved · 1 needs triage (Lambda first-invocation RDS connect timeout — found in production logs)`
+> **Audit status (2026-12-26):** `0 still valid · 7 resolved · 1 not applicable · 0 needs triage`
 
 ## ~~CRITICAL: Fargate compute platform has no multi-account support~~ — RESOLVED
 

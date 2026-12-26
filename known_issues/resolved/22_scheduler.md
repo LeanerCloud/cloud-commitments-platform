@@ -1,6 +1,6 @@
 # Known Issues: Scheduler / Collection Pipeline
 
-> **Audit status (2026-04-21):** `2 needs triage · 0 resolved (new file)`
+> **Audit status (2026-12-26):** `0 still valid · 3 resolved · 0 needs triage`
 
 Surfaced during the 2026-04-21 production troubleshooting that
 followed the Azure pager fix (commit `cbd1bdb86`) and the dedupe-by-

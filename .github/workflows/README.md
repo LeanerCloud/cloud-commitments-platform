@@ -50,9 +50,9 @@ Runs comprehensive quality checks on every pull request and push to main branch.
 - `SNYK_TOKEN` (optional - for Snyk scanning)
 - `INFRACOST_API_KEY` (optional - for cost estimation)
 
-### Required Variables
+### Go Toolchain Version
 
-- `GO_VERSION` (default: 1.26.12)
+CI reads the Go version directly from `go.mod` (`go-version-file: go.mod`).
 
 ### Example
 

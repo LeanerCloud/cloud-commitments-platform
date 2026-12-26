@@ -279,8 +279,8 @@ testutil.WaitFor(t, func() bool {
 
 ```go
 mockScheduler := &testutil.MockScheduler{
-    CollectRecommendationsFunc: func(ctx context.Context) (*scheduler.CollectResult, error) {
-        return &scheduler.CollectResult{Count: 10}, nil
+    CollectRecommendationsFunc: func(ctx context.Context, ownerToken string) (*scheduler.CollectResult, error) {
+        return &scheduler.CollectResult{Recommendations: 10}, nil
     },
 }
 

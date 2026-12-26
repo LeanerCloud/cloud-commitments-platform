@@ -396,9 +396,9 @@ The scan also reads a backslash as a plain character in a '...' literal (Postgre
   - **Code-side mitigation:** the GCP region-fetch already short-circuits
     on errors but every fetch attempt logs as `[ERROR]`. The collector
     could downgrade to `[WARN]` for permission errors specifically (so
-    the operator notices once but the noise stops) — tracked as a
-    follow-up in `known_issues/22_scheduler.md` under the silent-
-    failure entry.
+    the operator notices once but the noise stops). Tracked here only
+    (the archived `known_issues/resolved/22_scheduler.md` covers the
+    resolved silent-failure bug).
 
   The collector's account-failure-swallow bug masks this entirely: the
   GCP provider is reported as successful even when this account fails,

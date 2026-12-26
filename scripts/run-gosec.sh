@@ -35,7 +35,7 @@
 # gosec cannot read export data produced by a newer toolchain than the one it
 # was built with: such a binary scans nothing and reports 0 issues. The
 # toolchain defaults to the go directive of the root go.mod, which matches the
-# GO_VERSION that CI's setup-go installs.
+# version CI's setup-go installs via go-version-file: go.mod.
 
 set -euo pipefail
 

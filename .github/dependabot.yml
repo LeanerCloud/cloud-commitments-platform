@@ -121,7 +121,7 @@ updates:
     labels:
       - type/chore
     # A new Go minor (1.26 -> 1.27) is a toolchain move, not a routine image
-    # bump: go.mod, go.work, ci.yml's GO_VERSION and these three Dockerfiles
+    # bump: go.mod, go.work (CI reads go-version-file: go.mod) and these three Dockerfiles
     # move together, so the image is built on the Go that CI tests. #1470 moved
     # only the images, to golang 1.27.2, which also carried GO-2026-6809
     # (fixed in 1.26.10 and 1.27.3) and failed the shipped-image scan. Go
