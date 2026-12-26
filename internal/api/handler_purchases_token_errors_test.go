@@ -51,8 +51,8 @@ func tokenErrHandlerFor(t *testing.T, exec *config.PurchaseExecution, getErr err
 			store.On("GetExecutionByID", mock.Anything, tokenErrExecID).Return(nil, getErr)
 		} else {
 			store.On("GetExecutionByID", mock.Anything, tokenErrExecID).Return(exec, nil)
-			// The approver address is resolved only for a row that exists.
-			store.On("GetGlobalConfig", mock.Anything).Return(&config.GlobalConfig{NotificationEmail: &approver}, nil)
+			// approveViaToken still reads global config for purchase delay.
+			store.On("GetGlobalConfig", mock.Anything).Return(&config.GlobalConfig{NotificationEmail: &approver}, nil).Maybe()
 		}
 	}
 

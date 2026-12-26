@@ -82,11 +82,6 @@ func TestHandler_approvePurchase_PurchaseError(t *testing.T) {
 		return &config.CloudAccount{ID: id, ContactEmail: approver}, nil
 	}
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	// authorizeApprovalAction reads GetGlobalConfig only for Cc-recipient
-	// derivation; with per-account contact_email gating, the global notify
-	// mailbox no longer participates in authorization. Return an empty
-	// config so the test stays minimal.
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{}, nil)
 
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
@@ -166,9 +161,6 @@ func TestHandler_cancelPurchase_PurchaseError(t *testing.T) {
 		return &config.CloudAccount{ID: id, ContactEmail: approver}, nil
 	}
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	// See approve test above — GetGlobalConfig is no longer authorization-
-	// relevant; return an empty config to keep the test minimal.
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{}, nil)
 
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })

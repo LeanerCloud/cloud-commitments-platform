@@ -73,7 +73,7 @@ func sessionApproveHandler(t *testing.T, ctx context.Context, execID, contact st
 	t.Cleanup(func() { mockConfig.AssertExpectations(t) })
 	exec := approvalTestExec(execID, contact, mockConfig)
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{NotificationEmail: &contact}, nil)
+	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{NotificationEmail: &contact}, nil).Maybe()
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
 	mockAuth.On("ValidateSession", ctx, "sess-tok").Return(&Session{Email: "admin@example.com"}, nil)
@@ -135,7 +135,7 @@ func TestExecutedNotification_PartialDirectExecuteEmailsRevocationToken(t *testi
 	mockConfig.GetCloudAccountFn = func(_ context.Context, id string) (*config.CloudAccount, error) {
 		return &config.CloudAccount{ID: id, ContactEmail: contact}, nil
 	}
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{NotificationEmail: &contact}, nil)
+	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{NotificationEmail: &contact}, nil).Maybe()
 	mockPurchase := new(MockPurchaseManager)
 	t.Cleanup(func() { mockPurchase.AssertExpectations(t) })
 	mockPurchase.On("DirectExecute", ctx, execID, "admin@example.com", (*string)(nil)).Return(row, partialRunToken, errPartialRun)
@@ -158,7 +158,7 @@ func tokenApproveHandler(t *testing.T, ctx context.Context, execID, contact stri
 	t.Cleanup(func() { mockConfig.AssertExpectations(t) })
 	exec := approvalTestExec(execID, contact, mockConfig)
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil).Once()
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{NotificationEmail: &contact}, nil)
+	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{NotificationEmail: &contact}, nil).Maybe()
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
 	mockAuth.On("GetAllowedAccountsAPI", mock.Anything, mock.Anything).Return(nil, nil).Maybe()
@@ -242,7 +242,7 @@ func TestExecutedNotification_TokenApproveFailureWithoutTokenSendsNoEmail(t *tes
 	mockConfig := new(MockConfigStore)
 	exec := approvalTestExec(execID, contact, mockConfig)
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil).Once()
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{NotificationEmail: &contact}, nil)
+	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{NotificationEmail: &contact}, nil).Maybe()
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
 	mockAuth.On("GetAllowedAccountsAPI", mock.Anything, mock.Anything).Return(nil, nil).Maybe()

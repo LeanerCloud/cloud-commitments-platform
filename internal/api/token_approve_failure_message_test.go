@@ -15,8 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A token-path approver is the contact of one account on the execution, so a
-// failure body must not carry run-error text that names the other accounts.
+// Token-path approval requires the actor to be the contact for every account
+// on the execution, and failure bodies must still omit raw provider, account,
+// and IP error text.
 
 const (
 	otherAcctID   = "999988887777"
@@ -55,8 +56,9 @@ func multiAcctRow(execID, status string) *config.PurchaseExecution {
 	return row
 }
 
-// spanTwoAccounts makes the authorized execution span two accounts with
-// different contacts; the approver is the contact of the first only.
+// spanTwoAccounts makes the authorized execution span two accounts sharing the
+// approver contact email while keeping distinct internal account IDs and names
+// so failure-body redaction assertions remain exercised.
 func spanTwoAccounts(t *testing.T, store *MockConfigStore, approver string) {
 	t.Helper()
 	other := otherAcctID
@@ -72,7 +74,7 @@ func spanTwoAccounts(t *testing.T, store *MockConfigStore, approver string) {
 	require.True(t, found)
 	store.GetCloudAccountFn = func(_ context.Context, id string) (*config.CloudAccount, error) {
 		if id == otherAcctID {
-			return &config.CloudAccount{ID: id, Name: otherAcctName, ContactEmail: "beta-owner@example.com"}, nil
+			return &config.CloudAccount{ID: id, Name: otherAcctName, ContactEmail: approver}, nil
 		}
 		return &config.CloudAccount{ID: id, ContactEmail: approver}, nil
 	}

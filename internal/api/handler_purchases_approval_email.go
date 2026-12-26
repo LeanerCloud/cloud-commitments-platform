@@ -185,19 +185,17 @@ func approvalSendFailure(err error, responseRecipient string) (reason, recipient
 //
 // Intent: the account's contact_email is the party accountable for a
 // purchase in that account; the global notification inbox is informed for
-// visibility. So we direct the email at the contact email(s) as To, list
-// any *other* contact emails plus the global notification email as Cc,
-// and the approve/cancel token is only honored for session holders whose
-// email matches one of the authorized approvers (case-insensitive).
+// visibility. This function computes email delivery recipients (To/Cc).
+// Authorization is enforced separately by authorizeApprovalAction, which
+// requires the session actor to match the contact_email of EVERY target
+// cloud account on the execution (multi-account executions with distinct
+// owners require session RBAC instead of the email-link path).
 //
-// **Authorisation policy** (post-security-hardening): the authorized-
-// approver set is ALWAYS the per-account contact_email list, never the
-// global notification email. The global notify mailbox is informed of the
-// purchase via Cc but cannot itself approve. If no recommendation has a
-// per-account contact_email, the approver set is empty and the caller
-// must reject the approval with a clear error directing the operator to
-// set a contact email on the account. This closes the loophole where a
-// catch-all inbox could authorize spend on accounts it doesn't own.
+// **Authorisation policy** (post-security-hardening): the global notify
+// mailbox is never an authorized approver; only per-account contact emails are.
+// This function returns the contact emails for email delivery (To/Cc). Actual
+// authorization happens in authorizeApprovalAction, which requires the actor
+// to match the contact_email of EVERY target account on the execution.
 //
 // Returns ("", nil, nil, nil) when neither contact_email nor globalNotify
 // is configured — the caller surfaces a user-facing error.
@@ -339,44 +337,77 @@ func (h *Handler) lookupContactEmail(ctx context.Context, id string) (string, er
 	return strings.TrimSpace(acct.ContactEmail), nil
 }
 
+const (
+	approvalNoContactEmailMsg = "no per-account contact email configured for this execution; set the cloud account's contact_email before approving"
+	approvalUnauthorizedMsg   = "your session email is not the authorized approver for this purchase"
+)
+
+// approvalTargetAccountIDs returns every distinct cloud account targeted by
+// execution. When execution.CloudAccountID is set, it is always included
+// because single-account direct executions give it precedence over
+// recommendation-level IDs. Returns ok=false if any recommendation or an empty
+// execution has no target account.
+func approvalTargetAccountIDs(execution *config.PurchaseExecution) ([]string, bool) {
+	seen := map[string]bool{}
+	var ids []string
+	fallback := ""
+	if execution.CloudAccountID != nil {
+		fallback = strings.TrimSpace(*execution.CloudAccountID)
+	}
+	if fallback != "" {
+		seen[fallback] = true
+		ids = append(ids, fallback)
+	}
+	for i := range execution.Recommendations {
+		id := fallback
+		if recID := execution.Recommendations[i].CloudAccountID; recID != nil && strings.TrimSpace(*recID) != "" {
+			id = strings.TrimSpace(*recID)
+		}
+		if id == "" {
+			return nil, false
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, false
+	}
+	return ids, true
+}
+
 // authorizeApprovalAction returns the actor email to record on an
 // approve/cancel action, after enforcing that the session-authenticated
-// user's email is on the authorized-approver list for the given execution.
-// Returns a 403 ClientError when the session is missing or the email
-// doesn't match. The returned actor is stored as approved_by/canceled_by
-// on the execution.
-//
-// Rationale: the approve/cancel API routes are AuthPublic (token-only) for
-// backwards compatibility with the email-link flow, but the web UI now
-// redirects through login before calling this endpoint (see frontend
-// /purchases/{action}/:id). Requiring the session's email to match the
-// account's contact_email closes the gap where anyone holding the token
-// (forwarded email, shared inbox, stolen link) could act on the purchase.
+// user's email matches the contact_email of EVERY target cloud account for the
+// given execution. Returns 401 when unauthenticated, 500 on contact-email
+// lookup failure, and 403 when any target account is missing a contact_email
+// or does not match the actor.
 func (h *Handler) authorizeApprovalAction(ctx context.Context, req *events.LambdaFunctionURLRequest, execution *config.PurchaseExecution) (string, error) {
 	actor := h.tryResolveActorEmail(ctx, req)
 	if actor == "" {
 		return "", NewClientError(401, "sign in with the account's contact email to approve or cancel this purchase")
 	}
 
-	globalNotify := ""
-	if cfg, err := h.config.GetGlobalConfig(ctx); err == nil && cfg != nil && cfg.NotificationEmail != nil {
-		globalNotify = *cfg.NotificationEmail
+	targetIDs, ok := approvalTargetAccountIDs(execution)
+	if !ok {
+		return "", NewClientError(403, approvalNoContactEmailMsg)
 	}
-	_, _, approvers, err := h.resolveApprovalRecipients(ctx, execution.Recommendations, globalNotify)
-	if err != nil {
-		return "", fmt.Errorf("failed to resolve approvers: %w", err)
+	contacts := make([]string, 0, len(targetIDs))
+	for _, id := range targetIDs {
+		addr, err := h.lookupContactEmail(ctx, id)
+		if err != nil {
+			return "", NewClientError(500, "failed to resolve contact emails")
+		}
+		if addr == "" {
+			return "", NewClientError(403, approvalNoContactEmailMsg)
+		}
+		contacts = append(contacts, addr)
 	}
-	if len(approvers) == 0 {
-		// No per-account contact_email set on any of this execution's
-		// recommendations. Per the authorisation policy in
-		// resolveApprovalRecipients, the global notify mailbox is NOT a
-		// valid approver — only per-account contact emails are. Direct
-		// the operator to set the account's contact_email before approval
-		// can proceed.
-		return "", NewClientError(403, "no per-account contact email configured for this execution; set the cloud account's contact_email before approving")
+	for _, addr := range contacts {
+		if !email.ContainsAddress([]string{addr}, actor) {
+			return "", NewClientError(403, approvalUnauthorizedMsg)
+		}
 	}
-	if email.ContainsAddress(approvers, actor) {
-		return actor, nil
-	}
-	return "", NewClientError(403, "your session email is not the authorized approver for this purchase")
+	return actor, nil
 }

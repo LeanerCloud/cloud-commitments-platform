@@ -959,9 +959,6 @@ func TestHandler_HandleRequest_CancelPurchase(t *testing.T) {
 		return &config.CloudAccount{ID: id, ContactEmail: approver}, nil
 	}
 	mockConfig.On("GetExecutionByID", mock.Anything, execID).Return(exec, nil)
-	mockConfig.On("GetGlobalConfig", mock.Anything).Return(&config.GlobalConfig{
-		NotificationEmail: &approver,
-	}, nil)
 
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })

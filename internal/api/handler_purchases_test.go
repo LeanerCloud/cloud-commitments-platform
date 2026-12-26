@@ -103,9 +103,6 @@ func TestHandler_cancelPurchase(t *testing.T) {
 	t.Cleanup(func() { mockConfig.AssertExpectations(t) })
 	exec := approvalTestExec(execID, approver, mockConfig)
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{
-		NotificationEmail: &approver,
-	}, nil)
 
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
@@ -146,9 +143,6 @@ func TestHandler_approvePurchase_RejectsMismatchedSession(t *testing.T) {
 	t.Cleanup(func() { mockConfig.AssertExpectations(t) })
 	exec := approvalTestExec(execID, approver, mockConfig)
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{
-		NotificationEmail: &approver,
-	}, nil)
 
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
@@ -210,9 +204,6 @@ func TestHandler_approvePurchase_RejectsMissingContactEmail(t *testing.T) {
 		return &config.CloudAccount{ID: id /* no ContactEmail */}, nil
 	}
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{
-		NotificationEmail: &globalNotify,
-	}, nil)
 
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
@@ -639,13 +630,10 @@ func TestHandler_approveViaToken_GlobalConfigError_FailsClosed(t *testing.T) {
 	t.Cleanup(func() { mockConfig.AssertExpectations(t) })
 	exec := approvalTestExec(execID, contactEmail, mockConfig)
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	// GetGlobalConfig fails on every call. authorizeApprovalAction consumes the
-	// first call best-effort (error silently ignored, globalNotify stays "");
-	// approveViaToken must fail closed on its own call rather than executing
-	// the purchase without the configured delay. Matching all calls is correct
-	// because the first (best-effort) call also fails — contact_email on the
-	// per-account record still matches the approver, so authorizeApprovalAction
-	// succeeds despite the config failure.
+	// GetGlobalConfig fails on every call. authorizeApprovalAction does not
+	// read GetGlobalConfig (only per-account contact_email), so it succeeds;
+	// approveViaToken must fail closed on its own GetGlobalConfig call rather
+	// than executing the purchase without the configured delay.
 	mockConfig.On("GetGlobalConfig", ctx).Return(nil, errors.New("db transient error"))
 
 	mockAuth := new(MockAuthService)
@@ -991,9 +979,6 @@ func TestHandler_approvePurchase_RejectsGlobalNotifyWhenContactSet(t *testing.T)
 		},
 	}
 	mockConfig.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{
-		NotificationEmail: &globalNotify,
-	}, nil)
 	mockConfig.GetCloudAccountFn = func(_ context.Context, id string) (*config.CloudAccount, error) {
 		return &config.CloudAccount{ID: id, ContactEmail: contactEmail}, nil
 	}
@@ -3600,6 +3585,13 @@ func TestHandler_cancelPurchase_DeepLink_AdminBypassesContactEmailGate(t *testin
 		}).
 		Return(true, "canceled", nil)
 
+	// Guard before the call: authorizeApprovalAction no longer reads
+	// GetGlobalConfig, so verify no GetCloudAccount lookup runs on the
+	// admin session-authed cancel path either.
+	mockConfig.GetCloudAccountFn = func(context.Context, string) (*config.CloudAccount, error) {
+		t.Fatal("unexpected GetCloudAccount call on admin session-authed cancel path")
+		return nil, nil
+	}
 	// Token IS present in the URL — the deep-link flow always sends one.
 	// The fix's whole point is that the admin session takes the
 	// session-authed branch instead of routing through the token path.
@@ -3610,13 +3602,6 @@ func TestHandler_cancelPurchase_DeepLink_AdminBypassesContactEmailGate(t *testin
 	require.NotNil(t, capturedCancelledBy, "session-authed branch must stamp cancelledBy")
 	assert.Equal(t, session.Email, *capturedCancelledBy)
 
-	// Critical security assertion: the token branch's contact_email gate
-	// (authorizeApprovalAction -> GetGlobalConfig -> resolveApprovalRecipients)
-	// was NOT consulted. If a regression re-routed admins through the
-	// token path, GetGlobalConfig would fire because the gate fetches
-	// the global notification email; asserting it didn't is the cleanest
-	// way to pin the new branch behavior.
-	mockConfig.AssertNotCalled(t, "GetGlobalConfig", mock.Anything)
 	mockAuth.AssertExpectations(t)
 }
 
@@ -3710,6 +3695,10 @@ func TestHandler_cancelPurchase_DeepLink_TransientAuthErrorPropagates(t *testing
 	mockAuth.On("HasPermissionAPI", mock.Anything, session.UserID, "cancel-any", "purchases").
 		Return(false, errors.New("auth backend timeout"))
 
+	mockConfig.GetCloudAccountFn = func(context.Context, string) (*config.CloudAccount, error) {
+		t.Fatal("unexpected GetCloudAccount call when auth backend fails")
+		return nil, nil
+	}
 	handler := &Handler{config: mockConfig, auth: mockAuth}
 
 	_, err := handler.cancelPurchase(context.Background(), sessionCancelReq(), cancelExecID, "deep-link-token")
@@ -3719,9 +3708,6 @@ func TestHandler_cancelPurchase_DeepLink_TransientAuthErrorPropagates(t *testing
 	assert.NotContains(t, err.Error(), "contact email",
 		"the contact_email message would mislead operators about the actual failure cause")
 
-	// Token branch must NOT have been reached — GetGlobalConfig is the
-	// signature first call inside authorizeApprovalAction.
-	mockConfig.AssertNotCalled(t, "GetGlobalConfig", mock.Anything)
 	mockAuth.AssertExpectations(t)
 }
 
@@ -3745,8 +3731,6 @@ func TestHandler_cancelPurchase_DeepLink_NonPrivilegedSessionStillHitsContactGat
 	session := &Session{UserID: cancelCallerID, Email: "u1@example.com"}
 
 	handler, mockConfig, mockAuth := buildSessionCancelHandler(t, exec, session, false /*hasAny*/, false /*hasOwn*/)
-	// Token branch fetches the global config to populate the Cc list.
-	mockConfig.On("GetGlobalConfig", mock.Anything).Return(&config.GlobalConfig{}, nil)
 
 	_, err := handler.cancelPurchase(context.Background(), sessionCancelReq(), cancelExecID, "deep-link-token")
 	// The non-privileged session falls through to the contact_email gate
@@ -5972,8 +5956,6 @@ func TestHandler_revokePurchase_ValidToken(t *testing.T) {
 
 	mockStore := new(MockConfigStore)
 	mockStore.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	// authorizeApprovalAction: GetGlobalConfig for global notify
-	mockStore.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{}, nil)
 	// GetCloudAccount returns the contact email so authorizeApprovalAction can
 	// resolve the approver and verify the session's email matches.
 	mockStore.GetCloudAccountFn = func(_ context.Context, id string) (*config.CloudAccount, error) {
@@ -6034,7 +6016,6 @@ func TestHandler_revokePurchase_InvalidToken(t *testing.T) {
 	mockStore := new(MockConfigStore)
 	t.Cleanup(func() { mockStore.AssertExpectations(t) })
 	mockStore.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	mockStore.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{}, nil)
 	mockStore.GetCloudAccountFn = func(_ context.Context, id string) (*config.CloudAccount, error) {
 		return &config.CloudAccount{ID: id, ContactEmail: contactEmail}, nil
 	}
@@ -6146,7 +6127,6 @@ func TestHandler_revokePurchase_ExpiredToken(t *testing.T) {
 	mockStore := new(MockConfigStore)
 	t.Cleanup(func() { mockStore.AssertExpectations(t) })
 	mockStore.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	mockStore.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{}, nil)
 	mockStore.GetCloudAccountFn = func(_ context.Context, id string) (*config.CloudAccount, error) {
 		return &config.CloudAccount{ID: id, ContactEmail: contactEmail}, nil
 	}
@@ -6647,7 +6627,6 @@ func TestRevokePurchase_POSTPerformsRevoke(t *testing.T) {
 
 	mockStore := new(MockConfigStore)
 	mockStore.On("GetExecutionByID", ctx, execID).Return(exec, nil)
-	mockStore.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{}, nil)
 	mockStore.GetCloudAccountFn = func(_ context.Context, id string) (*config.CloudAccount, error) {
 		return &config.CloudAccount{ID: id, ContactEmail: revokerEmail}, nil
 	}
@@ -7089,7 +7068,6 @@ func TestHandler_authorizeApprovalAction_NonASCIILettersNotFolded(t *testing.T) 
 
 			mockConfig := new(MockConfigStore)
 			exec := approvalTestExec(execID, approver, mockConfig)
-			mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{NotificationEmail: &approver}, nil)
 
 			mockAuth := new(MockAuthService)
 			mockAuth.On("ValidateSession", ctx, "sess-tok").Return(&Session{Email: tc.session}, nil)
@@ -7119,7 +7097,6 @@ func TestHandler_authorizeApprovalAction_ApproverMatchIgnoresEmailCase(t *testin
 
 			mockConfig := new(MockConfigStore)
 			exec := approvalTestExec(execID, tc.contact, mockConfig)
-			mockConfig.On("GetGlobalConfig", ctx).Return(&config.GlobalConfig{}, nil)
 
 			mockAuth := new(MockAuthService)
 			mockAuth.On("ValidateSession", ctx, "sess-tok").Return(&Session{Email: tc.session}, nil)
