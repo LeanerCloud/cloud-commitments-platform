@@ -99,6 +99,9 @@ type ProcessResult struct {
 	// the due-row age cap ago (ErrDueRowTooOld, issue #712). Each one is
 	// also in Failed and Errors.
 	Stale int `json:"stale,omitempty"`
+	// Deferred counts due pending/notified rows left unexamined because less
+	// than purchaseRunBudget remained on the context deadline.
+	Deferred int `json:"deferred,omitempty"`
 }
 
 // staleApprovedThreshold is how long an execution may sit in the "approved"

@@ -60,6 +60,10 @@ func (m *Manager) RecoverStrandedApprovals(ctx context.Context) (int, error) {
 		// (or its ExecutionID fallback for legacy rows) is unique; an empty ID
 		// would map every legacy row to the same token set.
 		if redrivable(exec) {
+			if !enoughTimeFor(ctx, purchaseRunBudget) {
+				logDeferredRecovery(i, len(stranded)-i, recovered)
+				break
+			}
 			counted, driveErr := m.claimAndRedrive(ctx, exec)
 			if driveErr != nil {
 				return recovered, driveErr
@@ -295,10 +299,28 @@ func (m *Manager) ProcessScheduledPurchases(ctx context.Context) (*ProcessResult
 			continue
 		}
 
+		if !enoughTimeFor(ctx, purchaseRunBudget) {
+			result.Deferred++
+			continue
+		}
+
 		m.processOneExecution(ctx, exec, result)
+	}
+	if result.Deferred > 0 {
+		logging.Warnf("ProcessScheduledPurchases: less than %s left, deferred %d due pending/notified row(s) to the next sweep (executed=%d)",
+			purchaseRunBudget, result.Deferred, result.Executed)
 	}
 
 	return result, nil
+}
+
+func logDeferredRecovery(index, remaining, recovered int) {
+	logFn := logging.Warnf
+	if index == 0 && recovered == 0 {
+		logFn = logging.Errorf
+	}
+	logFn("RecoverStrandedApprovals: less than %s left, deferring %d remaining stranded row(s) to the next sweep (recovered=%d)",
+		purchaseRunBudget, remaining, recovered)
 }
 
 // enoughTimeFor reports whether ctx has at least budget left. A context
