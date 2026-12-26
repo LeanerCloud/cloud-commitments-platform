@@ -666,6 +666,44 @@ func TestHandler_getAnalyticsTrends_Success_ScopesByAccount(t *testing.T) {
 	assert.Len(t, resp.Service, 1)
 }
 
+func TestHandler_getAnalyticsTrends_ProviderFilterValidation(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("invalid provider returns 400", func(t *testing.T) {
+		mockSnap := new(MockAnalyticsSnapshotStore)
+		t.Cleanup(func() { mockSnap.AssertExpectations(t) })
+
+		mockAuth, req := adminAnalyticsReq(ctx)
+		t.Cleanup(func() { mockAuth.AssertExpectations(t) })
+		handler := &Handler{auth: mockAuth, analyticsSnapshots: mockSnap, config: new(MockConfigStore)}
+
+		_, err := handler.getAnalyticsTrends(ctx, req, map[string]string{"provider": "bogus"})
+		require.Error(t, err)
+		ce, ok := IsClientError(err)
+		require.True(t, ok, "invalid provider must return ClientError 400, got %v", err)
+		assert.Equal(t, 400, ce.code)
+		mockSnap.AssertNotCalled(t, "QueryMonthlyTotals", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+		mockSnap.AssertNotCalled(t, "QueryByProvider", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+		mockSnap.AssertNotCalled(t, "QueryByService", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("all normalizes to empty string", func(t *testing.T) {
+		mockSnap := new(MockAnalyticsSnapshotStore)
+		t.Cleanup(func() { mockSnap.AssertExpectations(t) })
+		mockSnap.On("QueryMonthlyTotals", ctx, mock.Anything, mock.Anything, mock.Anything).Return([]analytics.MonthlySummary{}, nil)
+		mockSnap.On("QueryByProvider", ctx, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return([]analytics.ProviderBreakdown{}, nil)
+		mockSnap.On("QueryByService", ctx, mock.Anything, mock.Anything, "", mock.Anything, mock.Anything).Return([]analytics.ServiceBreakdown{}, nil)
+
+		mockAuth, req := adminAnalyticsReq(ctx)
+		t.Cleanup(func() { mockAuth.AssertExpectations(t) })
+		handler := &Handler{auth: mockAuth, analyticsSnapshots: mockSnap, config: new(MockConfigStore)}
+
+		_, err := handler.getAnalyticsTrends(ctx, req, map[string]string{"provider": "all"})
+		require.NoError(t, err)
+	})
+}
+
 // TestHandler_getAnalyticsTrends_MonthlyCommitmentAndUsage pins issue #30 on
 // the wire: each monthly row carries total_commitment and total_usage, an
 // unknown value is omitted rather than sent as 0, and a known 0 is sent.

@@ -3866,9 +3866,10 @@ paths:
             type: string
         - name: provider
           in: query
-          description: Filters `by_service` only. Not validated; an unknown value yields no rows.
+          description: Filters `by_service` only (`aws`, `azure`, `gcp`, or `all`). Unknown values return 400.
           schema:
             type: string
+            enum: [aws, azure, gcp, all]
       responses:
         '200':
           description: Savings trends
@@ -3878,8 +3879,8 @@ paths:
                 $ref: '#/components/schemas/AnalyticsTrendsResponse'
         '400':
           description: >
-            Invalid date, start after end, range over 366 days, or a
-            restricted session omitted `account_id`.
+            Invalid date, invalid provider, start after end, range over 366
+            days, or a restricted session omitted `account_id`.
           content:
             application/json:
               schema:

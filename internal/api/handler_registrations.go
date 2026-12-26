@@ -118,7 +118,9 @@ func (h *Handler) submitRegistration(ctx context.Context, req *events.LambdaFunc
 	// Notify admins (synchronous, errors logged but not propagated).
 	if h.emailNotifier != nil {
 		to, cc, approvers := h.resolveRegistrationRecipients(ctx)
-		if notifyErr := h.emailNotifier.SendRegistrationReceivedNotification(context.Background(), email.RegistrationNotificationData{
+		notifyCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if notifyErr := h.emailNotifier.SendRegistrationReceivedNotification(notifyCtx, email.RegistrationNotificationData{
 			AccountName:    body.AccountName,
 			Provider:       body.Provider,
 			ExternalID:     body.ExternalID,

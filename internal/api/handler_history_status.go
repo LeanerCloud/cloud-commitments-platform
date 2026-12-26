@@ -111,13 +111,18 @@ func (h *Handler) expireStaleExecutions(staleExecs []config.PurchaseExecution) {
 }
 
 // expireStaleExecutionsSweep is the shared sweep body for both branches of
-// expireStaleExecutions. It deliberately uses context.Background()
-// rather than the request context: on servers the goroutine outlives the
-// request, and on Lambda the request context may carry a deadline that
+// expireStaleExecutions. It deliberately uses context.Background() bounded to
+// 30s rather than the request context: on servers the goroutine outlives the
+// request, and on Lambda the request context may carry a shorter deadline that
 // should not abort the best-effort transitions.
 func (h *Handler) expireStaleExecutionsSweep(staleExecs []config.PurchaseExecution) {
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 	for i := range staleExecs {
+		if ctx.Err() != nil {
+			logging.Warnf("history: expire sweep stopped after %d/%d executions: %v", i, len(staleExecs), ctx.Err())
+			return
+		}
 		// The suppressions go in the same transaction as the status flip: an
 		// expired step bought nothing, and leaving its rows would keep hiding
 		// recommendations nobody purchased (platform#631).

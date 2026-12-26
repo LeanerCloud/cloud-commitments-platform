@@ -39,6 +39,11 @@ func (h *Handler) getAnalyticsTrends(ctx context.Context, req *events.LambdaFunc
 		return nil, NewClientError(503, "analytics snapshots not configured")
 	}
 
+	provider, err := providerFilterParam(params["provider"])
+	if err != nil {
+		return nil, err
+	}
+
 	// Enforce allowed_accounts scope and resolve the requested account (top-bar
 	// chip UUID, raw external id, or "" for all-accessible for an unrestricted
 	// session) into the dual-column filter inputs so rows carrying only the
@@ -68,7 +73,6 @@ func (h *Handler) getAnalyticsTrends(ctx context.Context, req *events.LambdaFunc
 	if err != nil {
 		return nil, fmt.Errorf("failed to query provider breakdown: %w", err)
 	}
-	provider := params["provider"]
 	byService, err := h.analyticsSnapshots.QueryByService(ctx, accountUUIDs, accountExternalIDsByProvider, provider, start, end)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query service breakdown: %w", err)

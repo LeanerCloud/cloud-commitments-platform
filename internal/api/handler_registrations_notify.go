@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/mail"
 	"strings"
+	"time"
 
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/auth"
@@ -17,7 +18,9 @@ func (h *Handler) notifyRegistrant(reg *config.AccountRegistration, data email.R
 	if h.emailNotifier == nil || reg.ContactEmail == "" {
 		return
 	}
-	if err := h.emailNotifier.SendRegistrationDecisionNotification(context.Background(), reg.ContactEmail, data); err != nil {
+	notifyCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := h.emailNotifier.SendRegistrationDecisionNotification(notifyCtx, reg.ContactEmail, data); err != nil {
 		logging.Warnf("failed to send registration decision notification: %v", err)
 	}
 }
@@ -107,7 +110,7 @@ func (h *Handler) gatherAdminEmails(ctx context.Context) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, u := range users {
-		if u == nil || !isAdminGroupMember(u.Groups) {
+		if u == nil || !u.Active || !isAdminGroupMember(u.Groups) {
 			continue
 		}
 		addr := strings.TrimSpace(u.Email)

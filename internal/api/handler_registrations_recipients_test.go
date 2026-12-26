@@ -19,10 +19,11 @@ func TestHandler_resolveRegistrationRecipients_AdminsBecomeApprovers(t *testing.
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
 	adminGroup := []string{"00000000-0000-5000-8000-000000000001"}
 	mockAuth.On("ListUsersAPI", ctx).Return([]*auth.APIUser{
-		{Email: "admin-a@example.com", Groups: adminGroup},
-		{Email: "user@example.com", Groups: []string{"00000000-0000-5000-8000-000000000005"}}, // non-admin → filtered out
-		{Email: "admin-b@example.com", Groups: adminGroup},
-		{Email: "ADMIN-A@example.com", Groups: adminGroup}, // case dupe → dropped
+		{Email: "admin-a@example.com", Groups: adminGroup, Active: true},
+		{Email: "inactive-admin@example.com", Groups: adminGroup, Active: false},                            // deactivated → filtered out
+		{Email: "user@example.com", Groups: []string{"00000000-0000-5000-8000-000000000005"}, Active: true}, // non-admin → filtered out
+		{Email: "admin-b@example.com", Groups: adminGroup, Active: true},
+		{Email: "ADMIN-A@example.com", Groups: adminGroup, Active: true}, // case dupe → dropped
 	}, nil)
 
 	mockConfig := new(MockConfigStore)
@@ -79,7 +80,7 @@ func TestHandler_resolveRegistrationRecipients_OmitsGlobalWhenAlreadyAdmin(t *te
 	mockAuth := new(MockAuthService)
 	t.Cleanup(func() { mockAuth.AssertExpectations(t) })
 	mockAuth.On("ListUsersAPI", ctx).Return([]*auth.APIUser{
-		{Email: "admin-a@example.com", Groups: []string{"00000000-0000-5000-8000-000000000001"}},
+		{Email: "admin-a@example.com", Groups: []string{"00000000-0000-5000-8000-000000000001"}, Active: true},
 	}, nil)
 
 	mockConfig := new(MockConfigStore)

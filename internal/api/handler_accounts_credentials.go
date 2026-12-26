@@ -267,7 +267,7 @@ func gcpTokenExchangeAttempt(ctx context.Context, ts oauth2.TokenSource) (Accoun
 		}
 		return AccountTestResult{OK: true, Message: "federated credential validated (KMS-signed JWT accepted by GCP STS, SA impersonation succeeded)"}, nil, false
 	case <-tokCtx.Done():
-		return AccountTestResult{}, fmt.Errorf("timed out after 15s"), true
+		return AccountTestResult{}, fmt.Errorf("timed out after 15s"), false
 	}
 }
 
