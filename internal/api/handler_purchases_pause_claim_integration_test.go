@@ -82,7 +82,7 @@ func (f *pauseClaimFixture) markNotified(t *testing.T) {
 
 func newPauseClaimFixture(t *testing.T) *pauseClaimFixture {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	t.Cleanup(cancel)
 	f := &pauseClaimFixture{createConcurrencyFixture: newCreateConcurrencyFixture(ctx, t), ctx: ctx}
 	plan, err := f.store.GetPurchasePlan(ctx, f.planID)

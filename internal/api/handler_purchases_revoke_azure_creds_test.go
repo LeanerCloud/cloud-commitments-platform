@@ -14,9 +14,9 @@ import (
 )
 
 type azureRevokeCredStore struct {
+	err         error
 	gotCredType string
 	payload     []byte
-	err         error
 }
 
 func (s *azureRevokeCredStore) SaveCredential(context.Context, string, string, []byte) error {
