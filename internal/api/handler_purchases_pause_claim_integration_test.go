@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -58,6 +59,7 @@ func (f pauseClaimFactory) CreateAndValidateProvider(context.Context, string, *p
 type pauseClaimFixture struct {
 	*createConcurrencyFixture
 	ctx       context.Context
+	workerCtx context.Context
 	service   *pauseClaimService
 	manager   *purchase.Manager
 	execution *config.PurchaseExecution
@@ -82,9 +84,11 @@ func (f *pauseClaimFixture) markNotified(t *testing.T) {
 
 func newPauseClaimFixture(t *testing.T) *pauseClaimFixture {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
-	f := &pauseClaimFixture{createConcurrencyFixture: newCreateConcurrencyFixture(ctx, t), ctx: ctx}
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	t.Cleanup(workerCancel)
+	f := &pauseClaimFixture{createConcurrencyFixture: newCreateConcurrencyFixture(ctx, t), ctx: ctx, workerCtx: workerCtx}
 	plan, err := f.store.GetPurchasePlan(ctx, f.planID)
 	require.NoError(t, err)
 	plan.AutoPurchase = true
@@ -134,7 +138,7 @@ func newPauseClaimFixture(t *testing.T) *pauseClaimFixture {
 	require.Equal(t, f.execution.CloudAccountID, row.CloudAccountID)
 	require.NotEqual(t, common.PurchaseSourceWeb, row.Source)
 	f.request = &events.LambdaFunctionURLRequest{Headers: map[string]string{"Authorization": "Bearer admin-token"}}
-	t.Cleanup(func() { f.service.unblock(); cancel(); f.workers.Wait() })
+	t.Cleanup(func() { f.service.unblock(); cancel(); workerCancel(); f.workers.Wait() })
 	return f
 }
 
@@ -143,7 +147,7 @@ func (f *pauseClaimFixture) startWorker() <-chan error {
 	f.workers.Add(1)
 	go func() {
 		defer f.workers.Done()
-		_, err := f.manager.ProcessScheduledPurchases(f.ctx)
+		_, err := f.manager.ProcessScheduledPurchases(f.workerCtx)
 		done <- err
 	}()
 	return done
@@ -152,8 +156,9 @@ func (f *pauseClaimFixture) startWorker() <-chan error {
 // sweep runs one scheduler tick, the production worker for a due plan row.
 func (f *pauseClaimFixture) sweep(t *testing.T) *purchase.ProcessResult {
 	t.Helper()
-	result, err := f.manager.ProcessScheduledPurchases(f.ctx)
+	result, err := f.manager.ProcessScheduledPurchases(f.workerCtx)
 	require.NoError(t, err)
+	require.Zero(t, result.Deferred, "expected due row not to be deferred")
 	return result
 }
 
@@ -290,7 +295,10 @@ func TestPauseClaim_ConcurrentPauseAndWorker(t *testing.T) {
 	go func() {
 		defer f.workers.Done()
 		<-start
-		_, err := f.manager.ProcessScheduledPurchases(f.ctx)
+		res, err := f.manager.ProcessScheduledPurchases(f.workerCtx)
+		if err == nil && res != nil && res.Deferred > 0 {
+			err = fmt.Errorf("unexpected deferred due row: %d", res.Deferred)
+		}
 		worker <- err
 	}()
 	close(start)
@@ -301,7 +309,8 @@ func TestPauseClaim_ConcurrentPauseAndWorker(t *testing.T) {
 		t.Fatal("pause did not finish")
 	}
 	select {
-	case <-worker: // refused (row still pending) or lost the claim (row paused): both buy nothing
+	case err := <-worker: // refused (row still pending) or lost the claim (row paused): both buy nothing
+		require.NoError(t, err)
 	case <-f.ctx.Done():
 		t.Fatal("purchase worker did not finish")
 	}
