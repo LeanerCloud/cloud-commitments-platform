@@ -414,6 +414,13 @@ describe('Auth Module', () => {
 
     test('save profile includes new password when provided', async () => {
       (api.apiRequest as jest.Mock).mockResolvedValue({});
+      let currentUser: { id: string; email: string; groups: string[] } | null = {
+        id: 'user-1',
+        email: 'test@example.com',
+        groups: []
+      };
+      (state.getCurrentUser as jest.Mock).mockImplementation(() => currentUser);
+      (state.setCurrentUser as jest.Mock).mockImplementation((next) => { currentUser = next; });
       updateUserUI();
 
       const userEmail = document.getElementById('user-email-display') as HTMLElement;
@@ -439,6 +446,18 @@ describe('Auth Module', () => {
       const callArgs = (api.apiRequest as jest.Mock).mock.calls[0];
       const bodyData = JSON.parse(callArgs[1].body);
       expect(bodyData.new_password).toBeDefined();
+      expect(api.logout).not.toHaveBeenCalled();
+      expect(api.clearAuth).toHaveBeenCalledTimes(1);
+      expect(api.broadcastLogout).toHaveBeenCalledTimes(1);
+      expect(state.setCurrentUser).toHaveBeenCalledWith(null);
+      expect(document.getElementById('user-info')?.classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('user-email-display')?.hidden).toBe(true);
+      expect(document.getElementById('profile-modal')?.classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('login-modal')).toBeTruthy();
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({
+        message: 'Password updated. Please sign in again.',
+        kind: 'success',
+      }));
     });
   });
 

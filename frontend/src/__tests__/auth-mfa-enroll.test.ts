@@ -18,6 +18,8 @@ jest.mock('../api', () => {
   return {
     login: jest.fn(),
     logout: jest.fn(),
+    clearAuth: jest.fn(),
+    broadcastLogout: jest.fn(),
     requestPasswordReset: jest.fn(),
     resetPassword: jest.fn(),
     getResetTokenStatus: jest.fn(),

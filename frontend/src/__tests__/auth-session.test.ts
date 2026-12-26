@@ -353,5 +353,22 @@ describe('Auth Module', () => {
       // Should call logout
       expect(api.logout).toHaveBeenCalled();
     });
+
+    test('calling updateUserUI repeatedly attaches the logout click handler only once', () => {
+      (state.getCurrentUser as jest.Mock).mockReturnValue({
+        id: 'user-1',
+        email: 'test@example.com',
+        groups: []
+      });
+      (api.logout as jest.Mock).mockResolvedValue({});
+
+      updateUserUI();
+      updateUserUI();
+      updateUserUI();
+
+      document.getElementById('logout-btn')?.click();
+
+      expect(api.logout).toHaveBeenCalledTimes(1);
+    });
   });
 });

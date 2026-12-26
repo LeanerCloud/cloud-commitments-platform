@@ -165,5 +165,35 @@ describe('History Module', () => {
       expect(startInput.value).toBe('2026-04-20');
       expect(endInput.value).toBe('2026-04-27');
     });
+
+    test('drops a stale response and error once a newer load starts', async () => {
+      let resolveFirst!: (v: unknown) => void;
+      let rejectSecond!: (e: Error) => void;
+      (api.getHistory as jest.Mock)
+        .mockImplementationOnce(() => new Promise(res => { resolveFirst = res; }))
+        .mockImplementationOnce(() => new Promise((_res, rej) => { rejectSecond = rej; }))
+        .mockResolvedValueOnce({
+          summary: { total_purchases: 7, total_completed: 7 },
+          purchases: [],
+        });
+
+      console.error = jest.fn();
+
+      const first = viewPlanHistory('plan-1');
+      const second = viewPlanHistory('plan-2');
+      const third = viewPlanHistory('plan-3');
+
+      await third;
+      resolveFirst({ summary: { total_purchases: 99, total_completed: 99 }, purchases: [] });
+      await first;
+      rejectSecond(new Error('stale failure'));
+      await second;
+
+      const summary = document.getElementById('history-summary');
+      expect(summary?.textContent).toContain('7');
+      expect(summary?.textContent).not.toContain('99');
+      expect(document.getElementById('history-list')?.innerHTML).not.toContain('stale failure');
+      expect(console.error).not.toHaveBeenCalled();
+    });
   });
 });

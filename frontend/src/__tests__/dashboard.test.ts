@@ -87,17 +87,6 @@ describe('Dashboard Module', () => {
     });
   });
 
-  // Issue #185 invariant — clear account state BEFORE awaiting the
-  // account-list refetch on provider change — moved from dashboard.ts
-  // to topbar-filters.ts as part of issue #344 T2. The dashboard no
-  // longer owns the provider-change handler; it just reloads in
-  // response to state.subscribeProvider. The ordering test now lives
-  // alongside the owning module in topbar-filters.test.ts. See
-  // src/topbar-filters.ts::initTopbarFilters for the implementation.
-  describe.skip('Issue #185: provider switch clears stale account state before reload (moved to topbar-filters.test.ts)', () => {
-    test('placeholder — see topbar-filters.test.ts', () => {});
-  });
-
   // KPI tile sparklines (issue #340 T6).
   describe('sparkline helpers', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires

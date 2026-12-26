@@ -466,4 +466,44 @@ describe('Issue #494: deterministic group sort on multi-variant cells', () => {
     expect(indexOrFail(order, 'mixed'))
       .toBeLessThan(indexOrFail(order, '3y-only'));
   });
+
+  test('on_demand_monthly sort ignores null variants in mixed cells instead of treating the cell as null', async () => {
+    const cellMixed: LocalRecommendation[] = [
+      { id: 'mixed-od-null', provider: 'aws', cloud_account_id: 'a1', service: 'ec2',
+        resource_type: 'mixed-od', region: 'us-east-1', count: 1, term: 1,
+        payment: 'no-upfront', savings: 50, upfront_cost: 0, monthly_cost: 50,
+        on_demand_cost: null } as unknown as LocalRecommendation,
+      { id: 'mixed-od-100', provider: 'aws', cloud_account_id: 'a1', service: 'ec2',
+        resource_type: 'mixed-od', region: 'us-east-1', count: 1, term: 3,
+        payment: 'no-upfront', savings: 100, upfront_cost: 0, monthly_cost: 40,
+        on_demand_cost: 100 } as unknown as LocalRecommendation,
+    ];
+    const cellHigh = multiVariantCell({
+      resourceType: 'high-od', payment1y: 'no-upfront', payment3y: 'no-upfront',
+      upfront1y: 0, upfront3y: 0, onDemand: 500,
+    });
+    const cellAllNull: LocalRecommendation[] = [
+      { id: 'null-od-1', provider: 'aws', cloud_account_id: 'a1', service: 'ec2',
+        resource_type: 'allnull-od', region: 'us-east-1', count: 1, term: 1,
+        payment: 'no-upfront', savings: 0, upfront_cost: 0, monthly_cost: 50,
+        on_demand_cost: null } as unknown as LocalRecommendation,
+      { id: 'null-od-2', provider: 'aws', cloud_account_id: 'a1', service: 'ec2',
+        resource_type: 'allnull-od', region: 'us-east-1', count: 1, term: 3,
+        payment: 'no-upfront', savings: 0, upfront_cost: 0, monthly_cost: 40,
+        on_demand_cost: 0 } as unknown as LocalRecommendation,
+    ];
+    const recs = [...cellAllNull, ...cellHigh, ...cellMixed];
+
+    setupTestFixture(recs, { column: 'on_demand_monthly', direction: 'asc' });
+    await loadRecommendations();
+    let order = renderedCellOrder();
+    expect(indexOrFail(order, 'mixed-od')).toBeLessThan(indexOrFail(order, 'high-od'));
+    expect(indexOrFail(order, 'high-od')).toBeLessThan(indexOrFail(order, 'allnull-od'));
+
+    setupTestFixture(recs, { column: 'on_demand_monthly', direction: 'desc' });
+    await loadRecommendations();
+    order = renderedCellOrder();
+    expect(indexOrFail(order, 'high-od')).toBeLessThan(indexOrFail(order, 'mixed-od'));
+    expect(indexOrFail(order, 'mixed-od')).toBeLessThan(indexOrFail(order, 'allnull-od'));
+  });
 });

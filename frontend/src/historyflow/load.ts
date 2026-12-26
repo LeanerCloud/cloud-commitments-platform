@@ -53,14 +53,14 @@ export async function viewPlanHistory(planId: string): Promise<void> {
   // view:purchases; don't overwrite it with the plan's purchases.
   if (!canAccess('view', 'purchases')) return;
 
+  const generation = historyLoadGeneration;
   try {
     const filters: api.HistoryFilters = { planId };
-    const generation = historyLoadGeneration;
     const [data] = await Promise.all([
       api.getHistory(filters) as unknown as Promise<HistoryResponse>,
       refreshFourEyesMode(),
     ]);
-    if (requestEpoch !== historyState.historyMutationEpoch) return;
+    if (requestEpoch !== historyState.historyMutationEpoch || generation !== historyLoadGeneration) return;
     renderHistorySummary(data.summary ?? null);
     renderTruncationNotices(data);
     const purchases = data.purchases || [];
@@ -69,7 +69,7 @@ export async function viewPlanHistory(planId: string): Promise<void> {
     snapDateInputsToPurchases(purchases);
     updateHistoryPaging(generation, filters, data);
   } catch (error) {
-    if (requestEpoch !== historyState.historyMutationEpoch) return;
+    if (requestEpoch !== historyState.historyMutationEpoch || generation !== historyLoadGeneration) return;
     console.error('Failed to load plan history:', error);
     renderTruncationNotices({});
     const err = error as Error;

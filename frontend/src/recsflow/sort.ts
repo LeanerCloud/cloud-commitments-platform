@@ -178,11 +178,14 @@ function cellScoreFor(
     return String(ownValue(PAYMENT_ORDER, first?.payment ?? '') ?? 99);
   }
 
-  // All other numeric columns (savings, count, on_demand_monthly): preserve
-  // the established Math.max-over-variants semantics. These columns are NOT
-  // flagged by #494 and have a long history of working correctly under
-  // "best per cell" framing for a savings table.
-  if (numericKey) return Math.max(...variants.map(numericKey));
+  // All other numeric columns (savings, count, on_demand_monthly): keep the
+  // established Math.max-over-variants semantics, ignoring POSITIVE_INFINITY
+  // null sentinels in mixed cells so a single null variant does not sink the
+  // whole cell to the bottom.
+  if (numericKey) {
+    const finite = variants.map(numericKey).filter(Number.isFinite);
+    return finite.length === 0 ? Number.POSITIVE_INFINITY : Math.max(...finite);
+  }
 
   // All other string columns (provider, account, service, region,
   // resource_type): the value is invariant across a cell's variants because

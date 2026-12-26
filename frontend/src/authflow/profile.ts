@@ -9,6 +9,7 @@ import { openModal, closeModal } from '../modal';
 import { canAccess, isAdmin as permissionsIsAdmin } from '../permissions';
 import { showToast } from '../toast';
 import { renderMFASection, setProfileSecretPending } from './mfa';
+import { showLoginModal } from './login';
 import { describePasswordValidationError, setupPasswordToggle, updatePasswordRequirements } from './password';
 
 /**
@@ -87,15 +88,20 @@ export function updateUserUI(): void {
       userInfoEl.classList.add('hidden');
     }
     if (roleEl) {
+      roleEl.textContent = '';
       roleEl.classList.add('hidden');
     }
     if (userEmailEl) {
       userEmailEl.hidden = true;
     }
+    document.querySelectorAll<HTMLElement>('.admin-only, .requires-purchases').forEach(el => {
+      el.classList.remove('visible');
+    });
   }
 
   // Setup logout handler
-  if (logoutBtn) {
+  if (logoutBtn && !logoutBtn.dataset['logoutBound']) {
+    logoutBtn.dataset['logoutBound'] = 'true';
     logoutBtn.addEventListener('click', () => void logout());
   }
 }
@@ -319,6 +325,25 @@ async function saveProfile(e: Event): Promise<void> {
         new_password: newPassword ? api.base64Encode(newPassword) : undefined
       })
     });
+
+    if (newPassword) {
+      // The server revokes all sessions and API keys on password rotation, so
+      // do not call api.logout(). Clear local auth state, notify other tabs,
+      // show the login modal, and keep the toast visible (a page reload would
+      // wipe it).
+      const prevEmail = state.getCurrentUser()?.email;
+      api.clearAuth();
+      api.broadcastLogout();
+      state.setCurrentUser(null);
+      closeProfileModal();
+      updateUserUI();
+      const message = prevEmail && prevEmail !== email
+        ? 'Profile and password updated. Please sign in again.'
+        : 'Password updated. Please sign in again.';
+      showToast({ message, kind: 'success', timeout: 5_000 });
+      void showLoginModal();
+      return;
+    }
 
     // Update local state
     const currentUser = state.getCurrentUser();
