@@ -12,7 +12,9 @@ import (
 	armreservations "github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/reservations/armreservations"
 	"github.com/LeanerCloud/cloud-commitments-go/pkg/logging"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/config"
+	"github.com/LeanerCloud/cloud-commitments-platform/internal/credentials"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/ctxutil"
+	"github.com/LeanerCloud/cloud-commitments-platform/internal/oidc"
 	"github.com/LeanerCloud/cloud-commitments-platform/internal/purchase"
 )
 
@@ -28,9 +30,6 @@ func (h *Handler) getAzureRevokeFactory() azureRevokeClientFactory {
 // client's pipeline, including returnAttemptPolicy.
 func defaultAzureRevokeFactory(returnOpts *arm.ClientOptions) azureRevokeClientFactory {
 	return azureRevokeClientFactory{
-		newCredential: func() (azcore.TokenCredential, error) {
-			return azidentity.NewDefaultAzureCredential(nil)
-		},
 		newCalculateRefundClient: func(cred azcore.TokenCredential) (azureCalculateRefundClient, error) {
 			return armreservations.NewCalculateRefundClient(cred, nil)
 		},
@@ -40,9 +39,83 @@ func defaultAzureRevokeFactory(returnOpts *arm.ClientOptions) azureRevokeClientF
 	}
 }
 
-func (h *Handler) buildAzureCalculateRefundClient() (azureCalculateRefundClient, error) {
+func (h *Handler) resolveAzureRevokeCredential(ctx context.Context, record *config.PurchaseHistoryRecord) (azcore.TokenCredential, error) {
+	if h.azureRevokeFactory != nil && h.azureRevokeFactory.newCredential != nil {
+		return h.azureRevokeFactory.newCredential()
+	}
+	acct, err := h.lookupAzureRevokeAccount(ctx, record)
+	if err != nil {
+		return nil, err
+	}
+	if acct != nil {
+		return credentials.ResolveAzureTokenCredentialWithOpts(ctx, acct, h.credStore, credentials.AzureResolveOptions{
+			Signer:    h.signer,
+			IssuerURL: oidc.IssuerURL(),
+		})
+	}
+	return azidentity.NewDefaultAzureCredential(nil)
+}
+
+func (h *Handler) lookupAzureRevokeAccount(ctx context.Context, record *config.PurchaseHistoryRecord) (*config.CloudAccount, error) {
+	if record == nil {
+		return nil, nil
+	}
+	if record.CloudAccountID != nil && *record.CloudAccountID != "" {
+		return h.lookupAzureRevokeByID(ctx, *record.CloudAccountID, record)
+	}
+	if record.AccountID != "" {
+		return h.lookupAzureRevokeByExternalID(ctx, record)
+	}
+	return nil, nil
+}
+
+func (h *Handler) lookupAzureRevokeByID(ctx context.Context, id string, record *config.PurchaseHistoryRecord) (*config.CloudAccount, error) {
+	if h.config == nil {
+		return nil, fmt.Errorf("config store required to resolve azure account %s", id)
+	}
+	acct, err := h.config.GetCloudAccount(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("load azure account %s: %w", id, err)
+	}
+	if acct == nil {
+		return nil, fmt.Errorf("azure account %s not found", id)
+	}
+	if err := validateAzureRevokeAccount(acct, record); err != nil {
+		return nil, err
+	}
+	return acct, nil
+}
+
+func (h *Handler) lookupAzureRevokeByExternalID(ctx context.Context, record *config.PurchaseHistoryRecord) (*config.CloudAccount, error) {
+	if h.config == nil {
+		return nil, fmt.Errorf("config store required to resolve azure subscription %s", record.AccountID)
+	}
+	acct, err := h.config.GetCloudAccountByExternalID(ctx, "azure", record.AccountID)
+	if err != nil {
+		return nil, fmt.Errorf("lookup azure account by external id: %w", err)
+	}
+	if acct == nil {
+		return nil, fmt.Errorf("azure account for subscription %s not found", record.AccountID)
+	}
+	if err := validateAzureRevokeAccount(acct, record); err != nil {
+		return nil, err
+	}
+	return acct, nil
+}
+
+func validateAzureRevokeAccount(acct *config.CloudAccount, record *config.PurchaseHistoryRecord) error {
+	if acct.Provider != "azure" {
+		return fmt.Errorf("account %s provider %q does not match azure", acct.ID, acct.Provider)
+	}
+	if record.AccountID != "" && acct.ExternalID != "" && !strings.EqualFold(acct.ExternalID, record.AccountID) {
+		return fmt.Errorf("account %s external id does not match purchase subscription", acct.ID)
+	}
+	return nil
+}
+
+func (h *Handler) buildAzureCalculateRefundClient(ctx context.Context, record *config.PurchaseHistoryRecord) (azureCalculateRefundClient, error) {
 	factory := h.getAzureRevokeFactory()
-	cred, err := factory.newCredential()
+	cred, err := h.resolveAzureRevokeCredential(ctx, record)
 	if err != nil {
 		return nil, fmt.Errorf("obtain credential: %w", err)
 	}
@@ -55,9 +128,9 @@ func (h *Handler) buildAzureCalculateRefundClient() (azureCalculateRefundClient,
 
 // buildAzureRevokeClients constructs both clients from one credential because
 // the revoke flow calls CalculateRefund immediately before Return.
-func (h *Handler) buildAzureRevokeClients() (azureCalculateRefundClient, azureReturnClient, error) {
+func (h *Handler) buildAzureRevokeClients(ctx context.Context, record *config.PurchaseHistoryRecord) (azureCalculateRefundClient, azureReturnClient, error) {
 	factory := h.getAzureRevokeFactory()
-	cred, err := factory.newCredential()
+	cred, err := h.resolveAzureRevokeCredential(ctx, record)
 	if err != nil {
 		return nil, nil, fmt.Errorf("obtain credential: %w", err)
 	}

@@ -22,12 +22,12 @@ import (
 // (issue #290 Finding #4). No state is mutated; the result is used by the
 // frontend to populate revokeConfirmBody.
 func (h *Handler) calculateAzureRevoke(ctx context.Context, req *events.LambdaFunctionURLRequest, purchaseID string) (any, error) {
-	_, orderID, reservationID, count, err := h.validateAzureRevokeRequest(ctx, req, purchaseID)
+	record, orderID, reservationID, count, err := h.validateAzureRevokeRequest(ctx, req, purchaseID)
 	if err != nil {
 		return nil, err
 	}
 
-	calcClient, err := h.buildAzureCalculateRefundClient()
+	calcClient, err := h.buildAzureCalculateRefundClient(ctx, record)
 	if err != nil {
 		return nil, fmt.Errorf("revoke/calculate: %w", err)
 	}
@@ -179,7 +179,7 @@ func (h *Handler) revokeAzurePurchase(ctx context.Context, record *config.Purcha
 		return nil, NewClientError(422, "cannot determine Azure reservation order ID from purchase record; contact Azure Support to request a refund")
 	}
 
-	calcClient, returnClient, err := h.buildAzureRevokeClients()
+	calcClient, returnClient, err := h.buildAzureRevokeClients(ctx, record)
 	if err != nil {
 		return nil, fmt.Errorf("revoke azure: %w", err)
 	}
