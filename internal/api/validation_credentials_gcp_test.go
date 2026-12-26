@@ -49,14 +49,14 @@ func TestValidateCredentialPayload_GCPEndpointsAndUniverseDomain(t *testing.T) {
 
 	t.Run("service_account_blank_or_nonstring_fields", func(t *testing.T) {
 		for _, tc := range []struct {
-			key string
 			val interface{}
+			key string
 		}{
-			{"token_uri", ""},
-			{"token_uri", 123},
-			{"universe_domain", "   "},
-			{"universe_domain", "googleapis.com "},
-			{"universe_domain", true},
+			{val: "", key: "token_uri"},
+			{val: 123, key: "token_uri"},
+			{val: "   ", key: "universe_domain"},
+			{val: "googleapis.com ", key: "universe_domain"},
+			{val: true, key: "universe_domain"},
 		} {
 			p := baseServiceAccountPayload()
 			p[tc.key] = tc.val

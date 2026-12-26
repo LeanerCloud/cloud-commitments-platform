@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func newApprovalEmailHandler(t *testing.T, contacts map[string]string, errs map[string]error, sessionEmail string) (*Handler, *MockConfigStore) {
+func newApprovalEmailHandler(t *testing.T, contacts map[string]string, errs map[string]error, sessionEmail string) *Handler {
 	t.Helper()
 	ctx := context.Background()
 	mockConfig := new(MockConfigStore)
@@ -27,7 +27,7 @@ func newApprovalEmailHandler(t *testing.T, contacts map[string]string, errs map[
 	}
 	mockAuth := new(MockAuthService)
 	mockAuth.On("ValidateSession", ctx, "sess-tok").Return(&Session{Email: sessionEmail}, nil)
-	return &Handler{config: mockConfig, auth: mockAuth}, mockConfig
+	return &Handler{config: mockConfig, auth: mockAuth}
 }
 
 func TestAuthorizeApprovalAction_MultiAccountEnforcement(t *testing.T) {
@@ -35,7 +35,7 @@ func TestAuthorizeApprovalAction_MultiAccountEnforcement(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("multi_account_different_contacts_rejects_partial_owner", func(t *testing.T) {
-		h, _ := newApprovalEmailHandler(t, map[string]string{
+		h := newApprovalEmailHandler(t, map[string]string{
 			"acct-1": "alice@example.com",
 			"acct-2": "bob@example.com",
 		}, nil, "alice@example.com")
@@ -54,7 +54,7 @@ func TestAuthorizeApprovalAction_MultiAccountEnforcement(t *testing.T) {
 	})
 
 	t.Run("mixed_account_missing_contact_fails_closed", func(t *testing.T) {
-		h, _ := newApprovalEmailHandler(t, map[string]string{
+		h := newApprovalEmailHandler(t, map[string]string{
 			"acct-1": "alice@example.com",
 			"acct-2": "   ",
 		}, nil, "alice@example.com")
@@ -73,7 +73,7 @@ func TestAuthorizeApprovalAction_MultiAccountEnforcement(t *testing.T) {
 	})
 
 	t.Run("multi_account_same_contact_case_insensitive_succeeds", func(t *testing.T) {
-		h, _ := newApprovalEmailHandler(t, map[string]string{
+		h := newApprovalEmailHandler(t, map[string]string{
 			"acct-1": " Alice@Example.COM ",
 			"acct-2": "alice@example.com",
 		}, nil, "ALICE@example.com")
@@ -89,7 +89,7 @@ func TestAuthorizeApprovalAction_MultiAccountEnforcement(t *testing.T) {
 	})
 
 	t.Run("multi_account_lookup_error_returns_generic_500", func(t *testing.T) {
-		h, _ := newApprovalEmailHandler(t, map[string]string{
+		h := newApprovalEmailHandler(t, map[string]string{
 			"acct-1": "alice@example.com",
 		}, map[string]error{
 			"acct-2": errors.New("pq: secret db details"),
@@ -111,7 +111,7 @@ func TestAuthorizeApprovalAction_MultiAccountEnforcement(t *testing.T) {
 	})
 
 	t.Run("nil_rec_account_id_without_exec_fallback_fails_closed", func(t *testing.T) {
-		h, _ := newApprovalEmailHandler(t, map[string]string{
+		h := newApprovalEmailHandler(t, map[string]string{
 			"acct-1": "alice@example.com",
 		}, nil, "alice@example.com")
 		exec := &config.PurchaseExecution{
@@ -129,7 +129,7 @@ func TestAuthorizeApprovalAction_MultiAccountEnforcement(t *testing.T) {
 	})
 
 	t.Run("empty_recs_with_exec_fallback_checks_exec_account", func(t *testing.T) {
-		h, _ := newApprovalEmailHandler(t, map[string]string{
+		h := newApprovalEmailHandler(t, map[string]string{
 			"acct-exec": "alice@example.com",
 		}, nil, "alice@example.com")
 		exec := &config.PurchaseExecution{
@@ -141,7 +141,7 @@ func TestAuthorizeApprovalAction_MultiAccountEnforcement(t *testing.T) {
 	})
 
 	t.Run("exec_account_mismatching_rec_account_must_also_match", func(t *testing.T) {
-		h, _ := newApprovalEmailHandler(t, map[string]string{
+		h := newApprovalEmailHandler(t, map[string]string{
 			"acct-rec":  "alice@example.com",
 			"acct-exec": "bob@example.com",
 		}, nil, "alice@example.com")
@@ -160,7 +160,7 @@ func TestAuthorizeApprovalAction_MultiAccountEnforcement(t *testing.T) {
 	})
 
 	t.Run("whitespace_rec_and_exec_ids_fail_closed", func(t *testing.T) {
-		h, _ := newApprovalEmailHandler(t, map[string]string{
+		h := newApprovalEmailHandler(t, map[string]string{
 			"acct-1": "alice@example.com",
 		}, nil, "alice@example.com")
 		for _, exec := range []*config.PurchaseExecution{

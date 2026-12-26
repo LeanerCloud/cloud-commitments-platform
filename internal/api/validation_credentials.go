@@ -246,14 +246,14 @@ func validateGCPWIFEndpointKeys(payload map[string]interface{}) error {
 	if err != nil {
 		return err
 	}
-	if err := credentials.ValidateGCPWIFEndpoints(tokenURL, impersonationURL); err != nil {
+	if err = credentials.ValidateGCPWIFEndpoints(tokenURL, impersonationURL); err != nil {
 		return NewClientError(400, "credentials payload for gcp_workload_identity_config: "+err.Error())
 	}
 	universeDomain, err := optionalNonEmptyString(payload, "universe_domain")
 	if err != nil {
 		return err
 	}
-	if err := credentials.ValidateGCPUniverseDomain(universeDomain); err != nil {
+	if err = credentials.ValidateGCPUniverseDomain(universeDomain); err != nil {
 		return NewClientError(400, "credentials payload for gcp_workload_identity_config: "+err.Error())
 	}
 	return nil
