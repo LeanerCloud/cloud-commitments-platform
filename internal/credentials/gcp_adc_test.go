@@ -50,18 +50,18 @@ func TestResolveGCPADCTokenSource(t *testing.T) {
 
 	t.Run("ADC lookup error and empty project fail closed as unavailable", func(t *testing.T) {
 		acct := &config.CloudAccount{ID: "acct1", GCPAuthMode: "application_default", GCPProjectID: "host-proj"}
-		for name, fn := range map[string]func(context.Context, ...string) (*google.Credentials, error){
-			"error": func(_ context.Context, _ ...string) (*google.Credentials, error) {
-				return nil, errors.New("metadata boom")
-			},
-			"empty project": func(_ context.Context, _ ...string) (*google.Credentials, error) {
-				return &google.Credentials{ProjectID: "", TokenSource: dummyTS}, nil
-			},
-			"nil token source": func(_ context.Context, _ ...string) (*google.Credentials, error) {
-				return &google.Credentials{ProjectID: "host-proj", TokenSource: nil}, nil
-			},
+		for name, tc := range map[string]struct {
+			creds *google.Credentials
+			err   error
+		}{
+			"error":            {err: errors.New("metadata boom")},
+			"empty project":    {creds: &google.Credentials{ProjectID: "", TokenSource: dummyTS}},
+			"nil token source": {creds: &google.Credentials{ProjectID: "host-proj", TokenSource: nil}},
 		} {
 			t.Run(name, func(t *testing.T) {
+				fn := func(_ context.Context, _ ...string) (*google.Credentials, error) {
+					return tc.creds, tc.err
+				}
 				ts, err := ResolveGCPTokenSourceWithOpts(context.Background(), acct, nil, GCPResolveOptions{FindADC: fn})
 				assert.Nil(t, ts)
 				assert.ErrorIs(t, err, ErrGCPHostIdentityUnavailable)
@@ -107,15 +107,17 @@ func TestResolveGCPADCTokenSource(t *testing.T) {
 			GCPProjectID:   "cross-proj",
 			GCPClientEmail: "cudly@cross-proj.iam.gserviceaccount.com",
 		}
-		for name, fn := range map[string]func(context.Context, string, []string) (oauth2.TokenSource, error){
-			"error": func(_ context.Context, _ string, _ []string) (oauth2.TokenSource, error) {
-				return nil, errors.New("/secret/adc.json permission denied")
-			},
-			"nil": func(_ context.Context, _ string, _ []string) (oauth2.TokenSource, error) {
-				return nil, nil
-			},
+		for name, tc := range map[string]struct {
+			ts  oauth2.TokenSource
+			err error
+		}{
+			"error": {err: errors.New("/secret/adc.json permission denied")},
+			"nil":   {},
 		} {
 			t.Run(name, func(t *testing.T) {
+				fn := func(_ context.Context, _ string, _ []string) (oauth2.TokenSource, error) {
+					return tc.ts, tc.err
+				}
 				ts, err := ResolveGCPTokenSourceWithOpts(context.Background(), acct, nil, GCPResolveOptions{ImpersonateSA: fn})
 				assert.Nil(t, ts)
 				assert.ErrorIs(t, err, ErrGCPImpersonationFailed)
