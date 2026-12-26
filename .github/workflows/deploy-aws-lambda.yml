@@ -16,7 +16,8 @@
 #   - AWS_ROLE_TO_ASSUME: IAM role ARN for OIDC keyless auth
 #
 # Triggered by:
-#   - Pushes to main branch
+#   - Successful CI - Build & Test run on a main push (workflow_run), deploying
+#     that run's head commit when a deploy-relevant path changed
 #   - Manual workflow dispatch with environment selection
 #   - Release creation (auto-deploy to prod)
 #   - Workflow call from other workflows
@@ -39,24 +40,15 @@ permissions:
 # environment into different groups against one state file (#1806). The group
 # lives on `build-and-deploy` below.
 on:
-  push:
+  # Deploy main only after CI - Build & Test succeeded on that same commit. A
+  # `push` trigger ran in parallel with CI and shipped a commit whose build
+  # failed. The job guards below drop CI failures, cancellations, PR and
+  # dispatch runs, and fork PRs whose head branch happens to be named main;
+  # every checkout and image tag uses the CI run's head_sha, never the tip.
+  workflow_run:  # zizmor: ignore[dangerous-triggers] -- guarded to successful push runs of this repo's main
+    workflows: ["CI - Build & Test"]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'cmd/**'
-      - 'internal/**'
-      # Provider code lives in cloud-commitments-go, so a provider change reaches
-      # this image through the go.mod pin, not through a path filter here.
-      - 'go.mod'
-      - 'go.sum'
-      - 'frontend/**'
-      - 'Dockerfile'
-      - 'terraform/modules/compute/aws/lambda/**'
-      - '!terraform/modules/compute/aws/lambda/tests/**'
-      - 'terraform/modules/database/aws/**'
-      - 'terraform/modules/secrets/aws/**'
-      - 'terraform/modules/networking/aws/**'
-      - 'terraform/environments/aws/**'
-      - '.github/workflows/deploy-aws-lambda.yml'
   workflow_dispatch:
     inputs:
       environment:
@@ -94,8 +86,14 @@ jobs:
   prepare:
     name: Prepare Deployment
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     permissions:
       contents: read
+      actions: read  # list CI runs to find the previous main tip
     # NOTE: `target_environment` below is an OUTPUT, not an `environment:`
     # binding — this job is deliberately ungated and therefore must never hold
     # `id-token: write`. It was previously named `environment`, which made the
@@ -104,8 +102,64 @@ jobs:
     outputs:
       target_environment: ${{ steps.set-env.outputs.target_environment }}
       image_tag: ${{ steps.set-tag.outputs.tag }}
+      commit_sha: ${{ github.event.workflow_run.head_sha || github.sha }}
+      deploy: ${{ steps.paths.outputs.deploy }}
 
     steps:
+      # The old `push.paths` filter cannot be expressed on workflow_run, so the
+      # same list is applied here to the files changed since the previous main
+      # green push (the last CI-passed main run before this one), keeping multi-commit pushes
+      # covered. Any doubt about the base means deploy.
+      - name: Checkout for path check
+        if: github.event_name == 'workflow_run'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Decide whether to deploy
+        if: github.event_name == 'workflow_run'
+        id: paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CI_CREATED_AT: ${{ github.event.workflow_run.created_at }}
+        run: |
+          set -euo pipefail
+          base=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=100" \
+            --jq ".workflow_runs | map(select(.conclusion == \"success\" and .created_at < \"$CI_CREATED_AT\" and .head_sha != \"$HEAD_SHA\")) | .[0].head_sha // empty") || base=""
+          # The base is the last CI-green main push, the last commit this
+          # workflow could have deployed, so failed or cancelled pushes in
+          # between are diffed too.
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "::notice::No usable previous main tip; deploying."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only --no-renames "$base" "$HEAD_SHA" -- \
+            'cmd' \
+            'internal' \
+            'go.mod' \
+            'go.sum' \
+            'frontend' \
+            'Dockerfile' \
+            'terraform/modules/compute/aws/lambda' \
+            'terraform/modules/database/aws' \
+            'terraform/modules/secrets/aws' \
+            'terraform/modules/networking/aws' \
+            'terraform/environments/aws' \
+            '.github/workflows/deploy-aws-lambda.yml' \
+            ':(exclude)terraform/modules/compute/aws/lambda/tests')
+          if [ -n "$changed" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No deploy-relevant change between ${base} and ${HEAD_SHA}; skipping."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Determine environment
         id: set-env
         env:
@@ -122,7 +176,7 @@ jobs:
           # an explicit request and wins.
           #
           # An empty input means none was supplied, which this workflow's own
-          # `release` and `push` triggers are the legitimate causes of; every
+          # `release` and `workflow_run` triggers are the legitimate causes of; every
           # other event stops the run. Note that `release` is inherited by a
           # workflow_call from a release-triggered caller, so a caller passing
           # an EMPTY environment would resolve to prod here rather than
@@ -134,7 +188,7 @@ jobs:
             TARGET_ENVIRONMENT="$INPUT_ENVIRONMENT"
           elif [ "$EVENT_NAME" = release ]; then
             TARGET_ENVIRONMENT=prod
-          elif [ "$EVENT_NAME" = push ]; then
+          elif [ "$EVENT_NAME" = workflow_run ]; then
             TARGET_ENVIRONMENT=dev
           else
             echo "::error::No environment supplied on a '$EVENT_NAME'-triggered run; refusing to guess a deployment target."
@@ -159,7 +213,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
 
@@ -205,6 +259,7 @@ jobs:
     name: Build & Deploy
     runs-on: ubuntu-24.04-arm  # ARM runner: Docker build targets linux/arm64 (Lambda/Fargate Graviton2)
     needs: prepare
+    if: needs.prepare.outputs.deploy != 'false'
     permissions:
       # Assumes the AWS deploy role. The `environment:` binding below is what
       # scopes this job's OIDC `sub` to `repo:<org/repo>:environment:<name>`,
@@ -248,6 +303,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
           persist-credentials: false
 
       - name: Configure AWS credentials
@@ -404,7 +460,7 @@ jobs:
           FUNCTION_URL: ${{ steps.outputs.outputs.function_url }}
           FUNCTION_NAME: ${{ steps.outputs.outputs.function_name }}
           DEPLOYED_BY: ${{ github.actor }}
-          COMMIT: ${{ github.sha }}
+          COMMIT: ${{ needs.prepare.outputs.commit_sha }}
         run: |
           set -euo pipefail
 
@@ -537,7 +593,7 @@ jobs:
     name: Deployment Summary
     runs-on: ubuntu-latest
     needs: [prepare, build-and-deploy, test-deployment]
-    if: always()
+    if: always() && needs.prepare.result != 'skipped' && needs.prepare.outputs.deploy != 'false'
     permissions:
       contents: read
 

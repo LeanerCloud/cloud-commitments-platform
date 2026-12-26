@@ -16,7 +16,7 @@
 #   - KEY_VAULT_NAME: Azure Key Vault name
 #
 # Triggered by:
-#   - Pushes to main branch
+#   - Successful CI - Build & Test run on a main push (workflow_run)
 #   - Manual workflow dispatch
 #   - Workflow call from deploy-all.yml
 
@@ -34,7 +34,14 @@ permissions:
 # `build-and-deploy` below.
 
 on:
-  push:
+  # Deploy main only after CI - Build & Test succeeded on that same commit. A
+  # `push` trigger ran in parallel with CI and shipped a commit whose build
+  # failed. The job guards below drop CI failures, cancellations, PR and
+  # dispatch runs, and fork PRs whose head branch happens to be named main;
+  # every checkout and image tag uses the CI run's head_sha, never the tip.
+  workflow_run:  # zizmor: ignore[dangerous-triggers] -- guarded to successful push runs of this repo's main
+    workflows: ["CI - Build & Test"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -72,6 +79,11 @@ jobs:
   prepare:
     name: Prepare Deployment
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     permissions:
       contents: read
     # NOTE: `target_environment` below is an OUTPUT, not an `environment:`
@@ -80,6 +92,7 @@ jobs:
     # gating nothing; matches the convention deploy-aws-lambda.yml uses.
     outputs:
       target_environment: ${{ steps.set-env.outputs.target_environment }}
+      commit_sha: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Determine environment
         id: set-env
@@ -100,15 +113,15 @@ jobs:
           # `inputs` is populated on workflow_dispatch and workflow_call, the
           # only two triggers that carry an environment, so a non-empty input is
           # always an explicit request and wins. An empty input means none was
-          # supplied: under `push` that is this workflow's own main-branch
+          # supplied: under `workflow_run` that is this workflow's own main-branch
           # deploy and means dev, and every other event stops the run rather
-          # than guessing. A workflow_call from a push-triggered caller would
-          # read as `push` here too, since `github.event_name` is inherited, but
+          # than guessing. A workflow_call from a workflow_run-triggered caller would
+          # read as `workflow_run` here too, since `github.event_name` is inherited, but
           # deploy-all.yml is the only caller, has no push trigger, and
           # allowlists the value it passes.
           if [ -n "$INPUT_ENVIRONMENT" ]; then
             ENVIRONMENT="$INPUT_ENVIRONMENT"
-          elif [ "$EVENT_NAME" = push ]; then
+          elif [ "$EVENT_NAME" = workflow_run ]; then
             ENVIRONMENT=dev
           else
             echo "::error::No environment supplied on a '$EVENT_NAME'-triggered run; refusing to guess a deployment target."
@@ -178,6 +191,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
           persist-credentials: false
 
       - name: Azure Login
@@ -432,7 +446,7 @@ jobs:
           APP_URL: ${{ steps.deploy.outputs.app_url }}
           APP_NAME: ${{ steps.deploy.outputs.app_name }}
           DEPLOYED_BY: ${{ github.actor }}
-          COMMIT: ${{ github.sha }}
+          COMMIT: ${{ needs.prepare.outputs.commit_sha }}
         run: |
           set -euo pipefail
           jq -n \
@@ -506,6 +520,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
           persist-credentials: false
           sparse-checkout: scripts/wait-for-healthy.sh
 
@@ -561,7 +576,7 @@ jobs:
     name: Deployment Summary
     runs-on: ubuntu-latest
     needs: [prepare, build-and-deploy, test-deployment]
-    if: always()
+    if: always() && needs.prepare.result != 'skipped'
     permissions:
       contents: read
 
