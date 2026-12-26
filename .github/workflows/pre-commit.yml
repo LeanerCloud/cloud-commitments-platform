@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pre-commit-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   pre-commit:
     name: Run pre-commit hooks
@@ -73,18 +77,20 @@ jobs:
           terraform_wrapper: false
 
       - name: Install tflint
-        # Pinned to a release tag (not master) so a malicious or accidental
-        # change to install_linux.sh on master can't silently land on this
-        # CI runner. `curl -fsSL` makes transport errors fail loudly
-        # instead of writing an HTML error page to stdin and feeding it
-        # to bash.
+        # Download the pinned release archive directly, retry transient 5xxs,
+        # and verify its official SHA-256 checksum instead of executing a
+        # fetched install script.
         env:
           TFLINT_VERSION: v0.55.0
+          TFLINT_SHA256: a2baead74dfcbcb4fade8ba6e1a7dd29b090edec2b8c6594c1e047d6a6487363
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/tflint-install.sh \
-            "https://raw.githubusercontent.com/terraform-linters/tflint/${TFLINT_VERSION}/install_linux.sh"
-          bash /tmp/tflint-install.sh
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/tflint.zip" \
+            "https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}/tflint_linux_amd64.zip"
+          echo "${TFLINT_SHA256}  $RUNNER_TEMP/tflint.zip" | sha256sum -c -
+          unzip -o -q "$RUNNER_TEMP/tflint.zip" tflint -d /usr/local/bin
+          rm -f "$RUNNER_TEMP/tflint.zip"
+          tflint --version
 
       # Cache the tflint ruleset plugins (aws/azurerm/google) that
       # `tflint --init` downloads from the GitHub Releases API. Without

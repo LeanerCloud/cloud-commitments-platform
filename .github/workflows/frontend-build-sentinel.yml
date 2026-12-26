@@ -30,9 +30,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build frontend
+    name: Frontend build sentinel
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend
@@ -52,6 +52,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Lint
+        run: npm run lint
 
       - name: TypeScript typecheck
         run: npx tsc --noEmit

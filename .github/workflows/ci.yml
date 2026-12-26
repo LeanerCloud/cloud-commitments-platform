@@ -5,9 +5,6 @@
 #
 # Required GitHub Secrets: None (all checks run without cloud credentials)
 #
-# Required GitHub Variables:
-#   - GO_VERSION: Go version to use (default: 1.26.12)
-#
 # Triggered by:
 #   - Pull requests to main/develop
 #   - Pushes to main/develop
@@ -29,6 +26,10 @@ name: CI - Build & Test
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 on:
   pull_request:
     branches: [main, develop]
@@ -37,7 +38,6 @@ on:
   workflow_dispatch:
 
 env:
-  GO_VERSION: '1.26.12'
   DOCKER_BUILDKIT: 1
   COMPOSE_DOCKER_CLI_BUILD: 1
 
@@ -46,6 +46,7 @@ jobs:
   lint:
     name: Lint Code
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -57,7 +58,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
           cache: true
 
       - name: Install golangci-lint
@@ -183,6 +184,7 @@ jobs:
   workflow-lint:
     name: Lint Workflows
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     env:
@@ -307,6 +309,7 @@ jobs:
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -318,7 +321,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
           cache: true
 
       - name: Download dependencies
@@ -450,6 +453,7 @@ jobs:
   integration-tests:
     name: Integration Tests (${{ matrix.title }})
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -520,7 +524,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
           # The caches below replace setup-go's. Its one entry is shared by
           # every job, keyed on go.sum and saved by whichever job finishes
           # first, so it never holds this job's -race -tags=integration
@@ -778,6 +782,7 @@ jobs:
     name: Merge integration coverage
     needs: [unit-tests, integration-tests]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -833,6 +838,7 @@ jobs:
   integration-test-selection:
     name: Integration test selection self-test
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
     permissions:
       contents: read
 
@@ -845,7 +851,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
           cache: false
 
       - name: Run selection self-tests
@@ -864,6 +870,7 @@ jobs:
   docker-build:
     name: Build Docker Image (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
     permissions:
       contents: read
     strategy:
@@ -916,7 +923,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
 
       # Replaces a step that rebuilt the image with plain `docker build` (2m18s
       # on amd64) and ran `/app/cudly --version || true`, which asserted
@@ -997,6 +1004,7 @@ jobs:
   terraform-validate:
     name: Validate Terraform (${{ matrix.cloud }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     env:
@@ -1180,6 +1188,7 @@ jobs:
   security-scan:
     name: Security Scanning
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
     permissions:
       security-events: write
       contents: read
@@ -1195,7 +1204,7 @@ jobs:
         id: setup_go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
 
       - name: Assert the gosec version is pinned only in .gosec-version
         # Issue #347: the version used to be hard-coded in four files, so a
@@ -1494,6 +1503,7 @@ jobs:
   snyk-scan:
     name: Snyk Security Scan
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
@@ -1507,7 +1517,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
 
       - name: Run Snyk to check for vulnerabilities
         uses: snyk/actions/golang@9adf32b1121593767fc3c057af55b55db032dc04 # 1.0.0
@@ -1524,6 +1534,7 @@ jobs:
   e2e-tests:
     name: E2E Tests
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
     permissions:
       contents: read
 
@@ -1557,6 +1568,7 @@ jobs:
   azure-role-parity:
     name: Azure role actions parity (ARM vs TF)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -1578,6 +1590,7 @@ jobs:
   aws-iam-parity:
     name: AWS IAM actions parity (CFN vs TF)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -1599,6 +1612,7 @@ jobs:
   gcp-secret-scope:
     name: GCP Secret Manager grant scope
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -1620,6 +1634,7 @@ jobs:
   git-secrets-allowlist:
     name: git-secrets allowlist self-test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -1666,6 +1681,7 @@ jobs:
   ecr-delete-selection:
     name: ECR delete selection scope
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # This job checks out the tree and runs a shell script against it, so
     # `contents: read` is all it needs. Same shape as security-scan above,
     # which adds `security-events: write` only because it uploads SARIF.
@@ -1706,6 +1722,7 @@ jobs:
   rds-deletion-protection-scope:
     name: RDS deletion protection scope
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Same shape as ecr-delete-selection above: this job checks out the tree and
     # runs a shell script against it, so `contents: read` is all it needs.
     permissions:
@@ -1746,6 +1763,7 @@ jobs:
   cloud-sql-delete-scope:
     name: Cloud SQL delete selection scope
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Same shape as ecr-delete-selection above: this job checks out the tree and
     # runs a shell script against it, so `contents: read` is all it needs.
     permissions:
@@ -1775,6 +1793,7 @@ jobs:
   vpc-peering-delete-scope:
     name: VPC peering delete scope
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Same shape as ecr-delete-selection above: this job checks out the tree and
     # runs a shell script against it, so `contents: read` is all it needs.
     permissions:
@@ -1808,6 +1827,7 @@ jobs:
   aws-tfstate-platform-key:
     name: AWS Terraform state namespace per platform
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Same shape as ecr-delete-selection above: this job checks out the tree and
     # runs a shell script against it, so `contents: read` is all it needs.
     permissions:
@@ -1845,6 +1865,7 @@ jobs:
   tfstate-concurrency-group:
     name: Azure/GCP Terraform state concurrency groups
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Same shape as ecr-delete-selection above: this job checks out the tree and
     # runs a shell script against it, so `contents: read` is all it needs.
     permissions:
@@ -1869,6 +1890,7 @@ jobs:
   rollback-ecr-registry:
     name: Rollback ECR registry check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -1892,6 +1914,7 @@ jobs:
   azure-kv-access-policy:
     name: Azure Key Vault grant model
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -1904,7 +1927,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: go.mod
           cache: true
 
       - name: Assert no Key Vault access policies
@@ -1931,6 +1954,7 @@ jobs:
   migration-down-gate:
     name: Database migration down gate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -1951,6 +1975,7 @@ jobs:
   gcp-import-dev-state:
     name: GCP dev state import configuration
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -1971,6 +1996,7 @@ jobs:
   gitignore-make-artifacts:
     name: Gitignore covers Make artifacts
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -1992,6 +2018,7 @@ jobs:
   tf-deploy-wrapper:
     name: Terraform deploy wrapper
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -2177,6 +2204,7 @@ jobs:
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs:
       - lint
       - workflow-lint
